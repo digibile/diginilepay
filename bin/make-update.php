@@ -65,7 +65,16 @@ foreach ($del as $d) {
         exit(1);
     }
 }
+$key = (string) (getenv('UPDATE_SIGNING_KEY') ?: \App\Core\Env::get('UPDATE_SIGNING_KEY', ''));
+if (strlen($key) < 32) {
+    fwrite(STDERR, "خطا: UPDATE_SIGNING_KEY باید حداقل ۳۲ نویسه باشد؛ بسته بدون امضا ساخته نمی‌شود.\n");
+    exit(1);
+}
 $json = json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+if (!is_string($json)) {
+    fwrite(STDERR, "ساخت manifest ناموفق بود.\n");
+    exit(1);
+}
 $zip = new ZipArchive();
 @unlink($opt['out']);
 if ($zip->open($opt['out'], ZipArchive::CREATE) !== true) {
@@ -73,12 +82,7 @@ if ($zip->open($opt['out'], ZipArchive::CREATE) !== true) {
     exit(1);
 }
 $zip->addFromString('manifest.json', $json);
-$key = (string) (getenv('UPDATE_SIGNING_KEY') ?: \App\Core\Env::get('UPDATE_SIGNING_KEY', ''));
-if (strlen($key) >= 32) {
-    $zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key));
-} else {
-    fwrite(STDERR, "هشدار: UPDATE_SIGNING_KEY تنظیم نشده؛ بسته بدون امضا ساخته شد.\n");
-}
+$zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key));
 foreach (array_keys($files) as $p) {
     $zip->addFile($root . '/' . $p, 'payload/' . $p);
 }
