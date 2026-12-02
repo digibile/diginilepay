@@ -36,6 +36,7 @@ jobs:
           set -euo pipefail
 
           if [ "${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
+            UPDATE_SIGNING_KEY="$(php -r 'echo bin2hex(random_bytes(32));')"
             production_signed=false
             echo "production_signed=false" >> "$GITHUB_OUTPUT"
             echo "development_package=true" >> "$GITHUB_OUTPUT"
