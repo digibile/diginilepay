@@ -122,6 +122,24 @@ final class UpdateController extends Controller
         $out(['ok' => true]);
     }
 
+    /** لغو آپلود ناقص و حذف تکه‌های همان شناسه؛ هیچ مسیر دلخواهی از کاربر پذیرفته نمی‌شود. */
+    public function abort(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!UpdateService::enabled() || !preg_match('/^[a-f0-9]{32}$/', (string) ($_POST['id'] ?? ''))) {
+            echo json_encode(['ok' => false, 'error' => 'شناسه آپلود نامعتبر است.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $dir = UpdateService::dir('up-' . $_POST['id']);
+        $ok = true;
+        foreach (glob($dir . '/*.part') ?: [] as $part) {
+            if (is_file($part) && !@unlink($part)) $ok = false;
+        }
+        if (is_dir($dir) && !@rmdir($dir)) $ok = false;
+        echo json_encode(['ok' => $ok], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     /** پایان آپلود تکه‌ای: چسباندن، بررسی اندازه و بررسی بسته */
     public function finish(): void
     {
