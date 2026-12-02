@@ -40,12 +40,12 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD | grep -E '[.]php$' || true)
-          if [ "\${#files[@]}" -eq 0 ]; then
+          if [ "${#files[@]}" -eq 0 ]; then
             echo "No changed PHP files."
           else
-            for file in "\${files[@]}"; do
-              echo "Linting \${file}"
-              php -l "\${file}"
+            for file in "${files[@]}"; do
+              echo "Linting ${file}"
+              php -l "${file}"
             done
           fi
 
