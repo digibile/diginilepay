@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * ساخت بسته‌ی به‌روزرسانی امضاشده برای نصب از پنل (/updates).
  *   php bin/make-update.php --name="نام" --version=2026.11.25 --out=update.zip [--desc="توضیح"] [--delete=مسیر ...] مسیر1 مسیر2 ...
- * مسیرها نسبت به ریشه‌ی پروژه‌اند (فایل یا پوشه). امضا: UPDATE_SIGNING_KEY از .env یا متغیر محیطی؛ بدون کلید بسته‌ی بدون امضا ساخته می‌شود.
+ * مسیرها نسبت به ریشه‌ی پروژه‌اند (فایل یا پوشه). کلید UPDATE_SIGNING_KEY حداقل ۳۲ نویسه و برای ساخت بسته الزامی است.
  */
 require dirname(__DIR__) . '/app/bootstrap.php';
 
@@ -65,6 +65,10 @@ foreach ($del as $d) {
         exit(1);
     }
 }
+if ($manifest['files'] === [] && $del === []) {
+    fwrite(STDERR, "هیچ فایل مجازی برای بسته باقی نمانده است.\n");
+    exit(1);
+}
 $key = (string) (getenv('UPDATE_SIGNING_KEY') ?: \App\Core\Env::get('UPDATE_SIGNING_KEY', ''));
 if (strlen($key) < 32) {
     fwrite(STDERR, "خطا: UPDATE_SIGNING_KEY باید حداقل ۳۲ نویسه باشد؛ بسته بدون امضا ساخته نمی‌شود.\n");
@@ -81,10 +85,13 @@ if ($zip->open($opt['out'], ZipArchive::CREATE) !== true) {
     fwrite(STDERR, "ساخت zip ممکن نشد\n");
     exit(1);
 }
-$zip->addFromString('manifest.json', $json);
-$zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key));
+$ok = $zip->addFromString('manifest.json', $json) && $zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key));
 foreach (array_keys($files) as $p) {
-    $zip->addFile($root . '/' . $p, 'payload/' . $p);
+    $ok = $zip->addFile($root . '/' . $p, 'payload/' . $p) && $ok;
 }
-$zip->close();
-echo 'بسته ساخته شد: ' . $opt['out'] . ' (' . count($files) . " فایل، " . (strlen($key) >= 32 ? 'امضاشده' : 'بدون امضا') . ")\n";
+if (!$ok || !$zip->close()) {
+    @unlink($opt['out']);
+    fwrite(STDERR, "نوشتن کامل بسته ZIP ناموفق بود.\n");
+    exit(1);
+}
+echo 'بسته ساخته شد: ' . $opt['out'] . ' (' . count($files) . " فایل، " . 'امضاشده' . ")\n";
