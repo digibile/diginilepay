@@ -216,21 +216,45 @@ final class UpdateService
             }
             $unpacked = 0;
             $payload = [];
+            $entryNames = [];
+            $manifestCount = 0;
+            $signatureCount = 0;
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $st = $zip->statIndex($i);
                 $n = (string) ($st['name'] ?? '');
                 if (str_ends_with($n, '/')) {
                     continue;
                 }
-                $unpacked += (int) $st['size'];
-                if ($n === 'manifest.json' || $n === 'manifest.sig') {
+                if (isset($entryNames[$n])) {
+                    $res['errors'][] = 'نام تکراری فایل در بسته مجاز نیست: ' . self::safe($n);
+                    continue;
+                }
+                $entryNames[$n] = true;
+                $unpacked += (int) ($st['size'] ?? 0);
+                if ($n === 'manifest.json') {
+                    $manifestCount++;
+                    continue;
+                }
+                if ($n === 'manifest.sig') {
+                    $signatureCount++;
                     continue;
                 }
                 if (!str_starts_with($n, 'payload/')) {
                     $res['errors'][] = 'مسیر غیرمجاز در بسته: ' . self::safe($n);
                     continue;
                 }
-                $payload[substr($n, 8)] = $i;
+                $relative = substr($n, 8);
+                if ($relative === '') {
+                    $res['errors'][] = 'مسیر خالی در payload مجاز نیست.';
+                    continue;
+                }
+                $payload[$relative] = $i;
+            }
+            if ($manifestCount !== 1) {
+                $res['errors'][] = 'بسته باید دقیقاً یک manifest.json داشته باشد.';
+            }
+            if ($signatureCount > 1) {
+                $res['errors'][] = 'بسته نباید بیش از یک manifest.sig داشته باشد.';
             }
             if ($unpacked > self::MAX_UNPACKED) {
                 return $err('حجم بازشده‌ی بسته بیش از حد مجاز است.');
