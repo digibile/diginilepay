@@ -1,1 +1,14 @@
 .apply__missing--one { columns: 1; }
+
+.sms-provider-catalog__group { margin-top: var(--sp-5); }
+.sms-provider-catalog__group h3 { margin: 0 0 var(--sp-3); font-size: 1rem; }
+.sms-provider-tile { align-items: center; min-width: 0; }
+.sms-provider-tile__body { display: grid; gap: 3px; min-width: 0; }
+.sms-provider-tile__body strong { overflow-wrap: anywhere; }
+.sms-provider-tile__body small { color: var(--c-muted); }
+.sms-provider-tile__caps { font-size: .75rem; }
+.sms-provider-tile > .badge { margin-inline-start: auto; flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .sms-provider-tile { align-items: flex-start; flex-wrap: wrap; }
+  .sms-provider-tile > .badge { margin-inline-start: 0; }
+}
