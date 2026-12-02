@@ -11,9 +11,9 @@ use App\Core\UserError;
 /**
  * نصب بسته‌ی به‌روزرسانی (ZIP) از پنل مدیریت، با کنترل کامل و لاگ.
  *
- * قالب بسته:  manifest.json  +  manifest.sig (اختیاری ولی توصیه‌شده)  +  payload/<مسیر نسبی فایل‌ها>
+ * قالب بسته:  manifest.json  +  manifest.sig (الزامی در حالت عادی)  +  payload/<مسیر نسبی فایل‌ها>
  *   manifest: {"name","version","description","created_at","files":{"مسیر":"sha256"},"delete":["مسیر"]}
- *   manifest.sig = HMAC-SHA256(بایت‌های manifest.json, UPDATE_SIGNING_KEY)  (اگر کلید در .env باشد، الزامی است)
+ *   manifest.sig = HMAC-SHA256(بایت‌های manifest.json, UPDATE_SIGNING_KEY)؛ کلید حداقل ۳۲ نویسه‌ای در حالت عادی الزامی است.
  * مراحل: بررسی ساختار و امضا ← مقایسه‌ی هش ← بررسی نحو PHP (بدون اجرای کد) ← پشتیبان ← کپی ← اجرای مهاجرت‌ها ← بازگردانی خودکار فایل‌ها در صورت خطا.
  * محدودیت: مهاجرت‌های دیتابیس برگشت‌پذیر نیستند (DDL در MySQL تراکنشی نیست)؛ پیش از نصب از دیتابیس پشتیبان بگیرید.
  * این مسیر اجرای کد روی سرور است؛ فقط با UPDATE_ENABLED=1 در .env، مجوز system.update و تأیید رمز کاربر فعال می‌شود.
@@ -450,7 +450,7 @@ final class UpdateService
             $restoreIndex = ['version' => 2, 'project' => $touched, 'mirror_root' => $mirrorRoot, 'mirrors' => $mirrorTouched];
             $indexBytes = json_encode($restoreIndex, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             if (!is_string($indexBytes) || file_put_contents($backup . '/index.json', $indexBytes, LOCK_EX) === false) {
-                throw new \\RuntimeException('ثبت فهرست پشتیبان ناموفق بود؛ نصب متوقف شد.');
+                throw new \RuntimeException('ثبت فهرست پشتیبان ناموفق بود؛ نصب متوقف شد.');
             }
             $say('پشتیبان فایل‌های پروژه (' . count($touched) . ') و mirror (' . count($mirrorTouched) . ') ثبت شد.');
             foreach ($changes as $f) {
@@ -583,7 +583,7 @@ final class UpdateService
                 $all = @unlink($dest) && $all;
             }
         }
-        if (isset($touched['mirrors']) && is_array($touched['mirrors'])) {
+        if (isset($touched['mirrors']) && is_array($touched['mirrors']) && $touched['mirrors'] !== []) {
             $root = (string) ($touched['mirror_root'] ?? '');
             $rootReal = $root !== '' ? realpath($root) : false;
             if ($rootReal === false || !is_dir($rootReal)) {
