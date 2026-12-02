@@ -201,7 +201,7 @@ final class UpdateController extends Controller
         if (!$r || !$r['ok']) {
             $this->fail('/updates', $r ? $r['errors'] : ['بسته‌ی بررسی‌شده پیدا نشد؛ دوباره آپلود کنید.']);
         }
-        $this->view('updates/review', ['title' => 'بررسی بسته‌ی به‌روزرسانی', 'r' => $r, 't' => $t, 'curVersion' => \App\Core\\Version::CURRENT], 'updates');
+        $this->view('updates/review', ['title' => 'بررسی بسته‌ی به‌روزرسانی', 'r' => $r, 't' => $t, 'curVersion' => \App\Core\Version::CURRENT], 'updates');
     }
 
     public function install(): void
