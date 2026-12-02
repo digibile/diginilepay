@@ -39,8 +39,8 @@ final class GatewayCatalog
             // ----- واسط‌های ایرانی (فقط تعریف) -----
             'payir' => self::c('پی‌آی‌آر', 'aggregator', 'IR', 'پآ', '#5e35b1', $key),
             'nextpay' => self::c('نکست‌پی', 'aggregator', 'IR', 'نپ', '#43a047', $key),
-            'vandar' => ['label' => 'وندار', 'group' => 'aggregator', 'region' => 'IR', 'status' => 'implemented', 'bank' => null, 'abbr' => 'وی', 'color' => '#00897b', 'sandbox' => false, 'fields' => ['api_key' => ['کلید API', true], 'unit' => ['واحد مبلغ: rial یا toman (در صورت نیاز؛ پیش‌فرض rial)', false]], 'integ' => ['api_key' => 'vandar_api_key', 'unit' => 'vandar_unit']],
-            'payping' => ['label' => 'پی‌پینگ', 'group' => 'aggregator', 'region' => 'IR', 'status' => 'implemented', 'bank' => null, 'abbr' => 'پپ', 'color' => '#3949ab', 'sandbox' => false, 'fields' => ['token' => ['توکن دسترسی', true], 'unit' => ['واحد مبلغ: toman یا rial (در صورت نیاز؛ پیش‌فرض toman)', false]], 'integ' => ['token' => 'payping_token', 'unit' => 'payping_unit']],
+            'vandar' => ['label' => 'وندار', 'group' => 'aggregator', 'region' => 'IR', 'status' => 'implemented', 'bank' => null, 'abbr' => 'وی', 'color' => '#00897b', 'sandbox' => false, 'fields' => ['api_key' => ['کلید API', true], 'unit' => ['واحد مبلغ: rial یا toman (اختیاری؛ پیش‌فرض rial)', false]], 'integ' => ['api_key' => 'vandar_api_key', 'unit' => 'vandar_unit']],
+            'payping' => ['label' => 'پی‌پینگ', 'group' => 'aggregator', 'region' => 'IR', 'status' => 'implemented', 'bank' => null, 'abbr' => 'پپ', 'color' => '#3949ab', 'sandbox' => false, 'fields' => ['token' => ['توکن دسترسی', true], 'unit' => ['واحد مبلغ: toman یا rial (اختیاری؛ پیش‌فرض toman)', false]], 'integ' => ['token' => 'payping_token', 'unit' => 'payping_unit']],
             'sizpay' => self::c('سیزپی', 'aggregator', 'IR', 'سز', '#6d4c41', $term + ['key' => ['کلید/رمز', true]]),
             'bitpay' => self::c('بیت‌پی', 'aggregator', 'IR', 'بپ', '#f57c00', $key),
             'payfa' => self::c('پی‌فا', 'aggregator', 'IR', 'فا', '#7cb342', $key),
