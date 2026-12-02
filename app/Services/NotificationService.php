@@ -44,6 +44,10 @@ final class NotificationService
             'ghasedak' => self::make('GhasedakDriver', $cid),
             'payamito' => self::make('PayamitoDriver', $cid),
             'magfa' => self::make('MagfaDriver', $cid),
+            'twilio' => self::make('TwilioDriver', $cid),
+            'vonage' => self::make('VonageDriver', $cid),
+            'infobip' => self::make('InfobipDriver', $cid),
+            'plivo' => self::make('PlivoDriver', $cid),
             'custom' => self::make('CustomWebhookDriver', $cid),
             default => null,
         };
