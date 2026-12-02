@@ -122,6 +122,24 @@ final class UpdateController extends Controller
         $out(['ok' => true]);
     }
 
+    /** لغو آپلود ناقص و حذف تکه‌های همان شناسه؛ هیچ مسیر دلخواهی از کاربر پذیرفته نمی‌شود. */
+    public function abort(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!UpdateService::enabled() || !preg_match('/^[a-f0-9]{32}$/', (string) ($_POST['id'] ?? ''))) {
+            echo json_encode(['ok' => false, 'error' => 'شناسه آپلود نامعتبر است.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $dir = UpdateService::dir('up-' . $_POST['id']);
+        $ok = true;
+        foreach (glob($dir . '/*.part') ?: [] as $part) {
+            if (is_file($part) && !@unlink($part)) $ok = false;
+        }
+        if (is_dir($dir) && !@rmdir($dir)) $ok = false;
+        echo json_encode(['ok' => $ok], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     /** پایان آپلود تکه‌ای: چسباندن، بررسی اندازه و بررسی بسته */
     public function finish(): void
     {
@@ -136,26 +154,36 @@ final class UpdateController extends Controller
         $id = (string) ($_POST['id'] ?? '');
         $n = (int) ($_POST['n'] ?? 0);
         $size = (int) ($_POST['size'] ?? 0);
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
-            $out(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
+        $maxChunks = (int) ceil(UpdateService::maxZip() / (128 * 1024)) + 1;
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1 || $n > $maxChunks || $size < 100 || $size > UpdateService::maxZip()) {
+            $out(['ok' => false, 'error' => 'پارامتر یا اندازه‌ی بسته نامعتبر است.']);
         }
         $dir = UpdateService::dir('up-' . $id);
         $asm = UpdateService::dir() . '/asm-' . $id . '.zip';
-        $w = fopen($asm, 'wb');
+        if (is_link($asm) || (file_exists($asm) && !is_file($asm))) {
+            $out(['ok' => false, 'error' => 'مسیر فایل موقت آپلود نامعتبر است.']);
+        }
+        $w = @fopen($asm, 'wb');
         if (!$w) {
             $out(['ok' => false, 'error' => 'ساخت فایل موقت ممکن نشد.']);
         }
         $total = 0;
         for ($k = 0; $k < $n; $k++) {
             $p = $dir . '/' . $k . '.part';
-            $r = is_file($p) ? fopen($p, 'rb') : false;
+            $r = is_file($p) && !is_link($p) && (int) @filesize($p) <= UpdateService::chunkBytes() + 1024 ? fopen($p, 'rb') : false;
             if (!$r) {
                 fclose($w);
                 @unlink($asm);
-                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد؛ آپلود را دوباره شروع کنید.']);
+                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد یا اندازه/مسیر آن نامعتبر است؛ آپلود را دوباره شروع کنید.']);
             }
-            $total += (int) stream_copy_to_stream($r, $w);
+            $copied = (int) stream_copy_to_stream($r, $w);
             fclose($r);
+            $total += $copied;
+            if ($total > UpdateService::maxZip()) {
+                fclose($w);
+                @unlink($asm);
+                $out(['ok' => false, 'error' => 'حجم بسته از سقف مجاز بیشتر است.']);
+            }
         }
         fclose($w);
         array_map('unlink', glob($dir . '/*') ?: []);
@@ -216,6 +244,24 @@ final class UpdateController extends Controller
         Audit::log('update.install', 'system', $r['id'] ?: null, ['ok' => $r['ok']]);
         $r['ok'] ? $this->flash('success', 'به‌روزرسانی با موفقیت نصب شد.') : $this->flash('error', 'نصب ناموفق بود و فایل‌ها به حالت قبل برگشتند: ' . $r['error']);
         $this->redirect($r['id'] ? '/updates/' . $r['id'] : '/updates');
+    }
+
+    /** دانلود بسته‌ی اصلی آرشیوشده؛ دسترسی همان مجوز system.update را دارد. */
+    public function download(array $p): void
+    {
+        $id = (int) ($p['id'] ?? 0);
+        $row = DB::one('SELECT id, name, version FROM system_updates WHERE id = ?', [$id]);
+        $file = BASE_PATH . '/storage/updates/archive/' . $id . '.zip';
+        if (!$row || $id < 1 || !is_file($file) || is_link($file)) {
+            $this->notFound();
+            return;
+        }
+        header('Content-Type: application/zip');
+        header('Content-Length: ' . (string) filesize($file));
+        header('Content-Disposition: attachment; filename="update-' . $id . '-' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $row['version']) . '.zip"');
+        header('X-Content-Type-Options: nosniff');
+        readfile($file);
+        exit;
     }
 
     public function show(array $p): void
