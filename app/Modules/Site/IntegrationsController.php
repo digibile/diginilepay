@@ -208,7 +208,7 @@ final class IntegrationsController extends Controller
 
     public function testSms(): void
     {
-        $mobile = \App\Core\Fields::mobile($this->input('test_sms'));
+        $mobile = SmsManager::normalizeRecipient($this->input('test_sms'));
         if ($mobile === '') {
             $this->fail($this->back('sms'), ['شماره معتبر وارد کنید؛ ایران: 09121234567، بین‌المللی: +4915112345678.']);
         }
@@ -225,7 +225,7 @@ final class IntegrationsController extends Controller
 
     public function testOtp(): void
     {
-        $mobile = \App\Core\Fields::mobile($this->input('test_sms'));
+        $mobile = SmsManager::normalizeRecipient($this->input('test_sms'));
         if ($mobile === '') {
             $this->fail($this->back('sms'), ['شماره معتبر وارد کنید؛ ایران: 09121234567، بین‌المللی: +4915112345678.']);
         }
