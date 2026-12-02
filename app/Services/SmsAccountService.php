@@ -53,6 +53,47 @@ final class SmsAccountService
         return is_array($a) ? array_map('strval', $a) : [];
     }
 
+    /**
+     * به‌روزرسانی حساب بدون افشای کلیدهای قبلی؛ ورودی خالی مقدار فعلی را نگه می‌دارد.
+     * برای حذف آگاهانه‌ی یک مقدار، نام فیلد در clear_fields ارسال می‌شود.
+     * @throws UserError
+     */
+    public static function update(int $cid, int $id, string $label, int $priority, bool $allowOtp, array $in): void
+    {
+        $row = DB::one('SELECT provider FROM sms_provider_accounts WHERE id = ? AND company_id = ?', [$id, $cid]);
+        if ($row === null) {
+            throw new UserError('حساب پیامک پیدا نشد.');
+        }
+        $provider = (string) $row['provider'];
+        $label = trim($label);
+        if (mb_strlen($label) < 2 || mb_strlen($label) > 80) {
+            throw new UserError('نام حساب را وارد کنید (۲ تا ۸۰ نویسه).');
+        }
+
+        $vals = self::settings($cid, $id);
+        $clear = is_array($in['clear_fields'] ?? null) ? array_fill_keys(array_map('strval', $in['clear_fields']), true) : [];
+        foreach (self::fieldsFor($provider) as $key => [$lab, $secret]) {
+            if (isset($clear[$key])) {
+                unset($vals[$key]);
+            }
+            $value = trim((string) ($in[$key] ?? ''));
+            if ($value !== '') {
+                if (mb_strlen($value) > 1000) {
+                    throw new UserError($lab . ' بیش از حد طولانی است.');
+                }
+                $vals[$key] = $value;
+            }
+            if (isset(self::FIELDS[$provider][$key]) && ($vals[$key] ?? '') === '' && $key !== 'sms_sender' && !str_ends_with($key, '_sender') && !str_ends_with($key, '_domain') && !str_contains($lab, 'اختیاری')) {
+                throw new UserError($lab . ' را وارد کنید یا مقدار قبلی را حفظ کنید.');
+            }
+        }
+
+        DB::exec(
+            'UPDATE sms_provider_accounts SET label = ?, priority = ?, allow_otp = ?, settings_enc = ? WHERE id = ? AND company_id = ?',
+            [$label, max(1, min(999, $priority)), $allowOtp ? 1 : 0, Crypto::encrypt((string) json_encode($vals, JSON_UNESCAPED_UNICODE)), $id, $cid]
+        );
+    }
+
     /** @param array<string,string> $in @throws UserError */
     public static function create(int $cid, int $userId, string $provider, string $label, int $priority, bool $allowOtp, array $in): int
     {
