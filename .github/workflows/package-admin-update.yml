@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/installer-repair-1.0.49
   workflow_dispatch:
 
 permissions:
@@ -35,7 +36,7 @@ jobs:
           import subprocess
           import zipfile
 
-          BASE = "285613c05766d246027fead111d60c60ef0c7224"
+          BASE = "c21eac429684362b48c939082c73a03af92f4944"
           ROOT = pathlib.Path(".")
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
@@ -45,7 +46,7 @@ jobs:
           if not match:
               raise SystemExit("Cannot read semantic application version.")
           version = match.group(1)
-          if version != "1.0.48":
+          if version != "1.0.49":
               raise SystemExit(f"Unexpected package version: {version}")
 
           changed = subprocess.check_output(
@@ -101,7 +102,7 @@ jobs:
               manifest, ensure_ascii=False, separators=(",", ":")
           ).encode("utf-8")
 
-          out = DIST / f"diginilepay-update-{version}.zip"
+          out = DIST / f"diginilepay-{version}-update.zip"
           key = os.environ.get("UPDATE_SIGNING_KEY", "")
           if key and len(key) < 32:
               raise SystemExit("UPDATE_SIGNING_KEY exists but is shorter than 32 characters.")
@@ -149,9 +150,9 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-admin-update-1.0.48
+          name: diginilepay-1.0.49-update
           path: |
-            dist/diginilepay-update-1.0.48.zip
-            dist/diginilepay-update-1.0.48.zip.sha256
+            dist/diginilepay-1.0.49-update.zip
+            dist/diginilepay-1.0.49-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
