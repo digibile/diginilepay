@@ -396,7 +396,10 @@ final class UpdateService
             $log[] = '[' . date('H:i:s') . '] ' . $m;
         };
         $backup = '';
-        $touched = [];   // path => existed(bool)
+        $touched = [];   // مسیرهای داخل پروژه => وجود قبلی
+        $mirrorTouched = []; // مسیرهای public mirror => وجود قبلی
+        $mirrorRoot = rtrim((string) Env::get('PUBLIC_MIRROR', ''), '/');
+        $restoreIndex = [];
         try {
             $ins = self::inspect($zipPath, $token, $mode);   // بازبینی کامل درست پیش از نصب
             if (!$ins['ok']) {
@@ -438,8 +441,18 @@ final class UpdateService
                 $touched[$d] = true;
                 self::copyTo(BASE_PATH . '/' . $d, $backup . '/files/' . $d);
             }
-            file_put_contents($backup . '/index.json', json_encode($touched, JSON_UNESCAPED_UNICODE));
-            $say('پشتیبان فایل‌ها گرفته شد (' . count($touched) . ' مسیر) در storage/updates/backup/' . $id);
+            // فایل‌های mirror نیز پیش از جایگزینی پشتیبان‌گیری می‌شوند.
+            foreach ($changes as $f) {
+                if (str_starts_with($f['path'], 'public/assets/')) {
+                    self::backupMirrorAsset($f['path'], $backup, $mirrorRoot, $mirrorTouched);
+                }
+            }
+            $restoreIndex = ['version' => 2, 'project' => $touched, 'mirror_root' => $mirrorRoot, 'mirrors' => $mirrorTouched];
+            $indexBytes = json_encode($restoreIndex, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (!is_string($indexBytes) || file_put_contents($backup . '/index.json', $indexBytes, LOCK_EX) === false) {
+                throw new \\RuntimeException('ثبت فهرست پشتیبان ناموفق بود؛ نصب متوقف شد.');
+            }
+            $say('پشتیبان فایل‌های پروژه (' . count($touched) . ') و mirror (' . count($mirrorTouched) . ') ثبت شد.');
             foreach ($changes as $f) {
                 $data = (string) $zip->getFromName('payload/' . $f['path']);
                 $dest = BASE_PATH . '/' . $f['path'];
@@ -485,7 +498,7 @@ final class UpdateService
             $say('خطا: ' . mb_substr($msg, 0, 400));
             if ($touched) {
                 $say('بازگردانی خودکار فایل‌ها…');
-                $say(self::restore($backup, $touched) ? 'فایل‌ها به حالت قبل برگشت.' : 'هشدار: بازگردانی کامل نشد؛ storage/updates/backup/' . $id . ' را دستی بررسی کنید.');
+                $say(self::restore($backup, $restoreIndex ?: $touched) ? 'فایل‌های پروژه و mirror به حالت قبل برگشتند.' : 'هشدار: بازگردانی کامل نشد؛ storage/updates/backup/' . $id . ' را دستی بررسی کنید.');
                 if (function_exists('opcache_reset')) {
                     @opcache_reset();
                 }
@@ -555,17 +568,65 @@ final class UpdateService
 
     private static function restore(string $backup, array $touched): bool
     {
+        // پشتیبانی از فهرست‌های قدیمی و ساختار نسخه ۲ که mirror را نیز ثبت می‌کند.
+        $project = isset($touched['project']) && is_array($touched['project']) ? $touched['project'] : $touched;
         $all = true;
-        foreach ($touched as $p => $existed) {
+        foreach ($project as $p => $existed) {
+            if (!is_string($p) || !self::pathAllowed($p, true)) { $all = false; continue; }
             $dest = BASE_PATH . '/' . $p;
+            if (is_link($dest)) { $all = false; continue; }
             if ($existed) {
                 $src = $backup . '/files/' . $p;
-                $all = is_file($src) && @copy($src, $dest) && $all;
+                if (!is_file($src) || is_link($src) || !is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) { $all = false; continue; }
+                $all = @copy($src, $dest) && $all;
             } elseif (is_file($dest)) {
                 $all = @unlink($dest) && $all;
             }
         }
+        if (isset($touched['mirrors']) && is_array($touched['mirrors'])) {
+            $root = (string) ($touched['mirror_root'] ?? '');
+            $rootReal = $root !== '' ? realpath($root) : false;
+            if ($rootReal === false || !is_dir($rootReal)) {
+                return false;
+            }
+            foreach ($touched['mirrors'] as $rel => $existed) {
+                if (!is_string($rel) || !preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $rel) || str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, '//')) { $all = false; continue; }
+                $dest = $rootReal . '/' . $rel;
+                if (is_link($dest)) { $all = false; continue; }
+                $parent = dirname($dest);
+                $parentReal = realpath($parent);
+                if ($parentReal !== false && $parentReal !== $rootReal && !str_starts_with($parentReal, $rootReal . DIRECTORY_SEPARATOR)) { $all = false; continue; }
+                if ($existed) {
+                    $src = $backup . '/mirror/files/' . $rel;
+                    if (!is_file($src) || is_link($src)) { $all = false; continue; }
+                    if (!is_dir($parent) && !@mkdir($parent, 0755, true)) { $all = false; continue; }
+                    $all = @copy($src, $dest) && $all;
+                } elseif (is_file($dest)) {
+                    $all = @unlink($dest) && $all;
+                }
+            }
+        }
         return $all;
+    }
+
+    /** پیش از تغییر دارایی، نسخه قبلی آن در PUBLIC_MIRROR را در پشتیبان عملیات نگه می‌دارد. */
+    private static function backupMirrorAsset(string $path, string $backup, string $root, array &$touched): void
+    {
+        if ($root === '' || !str_starts_with($path, 'public/assets/')) return;
+        $rootReal = realpath($root);
+        if ($rootReal === false || !is_dir($rootReal)) return;
+        $rel = substr($path, 7);
+        if (!preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $rel) || str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, '//')) {
+            throw new \\RuntimeException('مسیر PUBLIC_MIRROR نامعتبر است: ' . $path);
+        }
+        $dest = $rootReal . '/' . $rel;
+        if (is_link($dest)) throw new \\RuntimeException('فایل mirror پیوند نمادین است؛ نصب متوقف شد: ' . $rel);
+        $parentReal = realpath(dirname($dest));
+        if ($parentReal !== false && $parentReal !== $rootReal && !str_starts_with($parentReal, $rootReal . DIRECTORY_SEPARATOR)) {
+            throw new \\RuntimeException('مسیر mirror خارج از ریشه است: ' . $rel);
+        }
+        $touched[$rel] = is_file($dest);
+        if ($touched[$rel]) self::copyTo($dest, $backup . '/mirror/files/' . $rel);
     }
 
     /**
