@@ -87,7 +87,7 @@ jobs:
             '
             PACKAGE="diginilepay-1.0.50-update.zip"
           else
-            UPDATE_ALLOW_UNSIGNED=1 php -r '
+            env -u UPDATE_SIGNING_KEY UPDATE_ALLOW_UNSIGNED=1 php -r '
             require "app/bootstrap.php";
             $result = \App\Services\UpdateService::inspect("diginilepay-1.0.50-codespaces-dev.zip", null, "preview");
             if (!$result["ok"] || $result["signed"]) {
