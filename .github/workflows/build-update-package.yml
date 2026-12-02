@@ -52,12 +52,12 @@ jobs:
             routes/parts/updates.php
           php -r '
           require "app/bootstrap.php";
-          $result = \\App\\Services\\UpdateService::inspect("diginilepay-1.0.50-update.zip", null, "preview");
+          $result = \App\Services\UpdateService::inspect("diginilepay-1.0.50-update.zip", null, "preview");
           if (!$result["ok"] || !$result["signed"]) {
-              fwrite(STDERR, "Installer validation failed: " . implode(" | ", $result["errors"]) . "\\n");
+              fwrite(STDERR, "Installer validation failed: " . implode(" | ", $result["errors"]) . "\n");
               exit(1);
           }
-          echo "Installer validation passed; signature and payload hashes are valid.\\n";
+          echo "Installer validation passed; signature and payload hashes are valid.\n";
           '
           unzip -t diginilepay-1.0.50-update.zip
           php -r '$z=new ZipArchive(); if($z->open("diginilepay-1.0.50-update.zip")!==true || $z->locateName("manifest.sig")===false){fwrite(STDERR,"Missing manifest signature\n");exit(1);} echo "Signed package verified\n";'
