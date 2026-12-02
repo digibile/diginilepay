@@ -1,0 +1,62 @@
+name: Build signed v1.0.50 update package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/update-recovery-v150
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, zip, pdo_mysql
+          coverage: none
+      - name: Require signing secret
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ "${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
+            echo "::error::Repository secret UPDATE_SIGNING_KEY is missing or shorter than 32 characters."
+            exit 1
+          fi
+      - name: Build and verify signed package
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          php -l bin/make-update.php
+          php -l bin/recover-update.php
+          php -l app/Services/UpdateService.php
+          php -l app/Modules/Site/UpdateController.php
+          php bin/make-update.php \
+            --name=diginilepay \
+            --version=1.0.50 \
+            --out=diginilepay-1.0.50-update.zip \
+            --desc="Signed update recovery, mirror rollback and upload retry" \
+            DEPLOY.md \
+            app/Core/Version.php \
+            app/Modules/Site/UpdateController.php \
+            app/Services/UpdateService.php \
+            bin/recover-update.php \
+            public/assets/js/pages/updates.js \
+            resources/views/updates/index.php \
+            routes/parts/updates.php
+          unzip -t diginilepay-1.0.50-update.zip
+          php -r '$z=new ZipArchive(); if($z->open("diginilepay-1.0.50-update.zip")!==true || $z->locateName("manifest.sig")===false){fwrite(STDERR,"Missing manifest signature\n");exit(1);} echo "Signed package verified\n";'
+          sha256sum diginilepay-1.0.50-update.zip
+      - name: Upload update package
+        uses: actions/upload-artifact@v4
+        with:
+          name: diginilepay-1.0.50-update
+          path: diginilepay-1.0.50-update.zip
+          if-no-files-found: error
+          retention-days: 14
