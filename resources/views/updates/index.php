@@ -7,7 +7,7 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
     <p>هر قابلیت یا اصلاح تازه‌ای که ساخته شود به‌صورت یک فایل ZIP تحویل می‌شود. آن را اینجا آپلود می‌کنید؛ سامانه ابتدا بسته را بررسی می‌کند (امضا، هش، نحو PHP، مسیرهای مجاز)، فهرست تغییرات را نشان می‌دهد و نوع عملیات را از شما می‌گیرد. پیش از تغییر، از فایل‌ها و دیتابیس پشتیبان گرفته می‌شود؛ مهاجرت‌های جدید اجرا می‌شوند و در صورت خطا فایل‌های برنامه خودکار بازگردانی می‌شوند. لاگ کامل هر نصب پایین همین صفحه می‌ماند.</p>
     <ul class="upd-check">
         <li><?= $enabled ? '✔' : '✖' ?> فعال‌سازی: <code class="ltr">UPDATE_ENABLED=1</code> در فایل <code class="ltr">.env</code></li>
-        <li><?= $signed ? '✔ امضای بسته الزامی است' : '⚠ امضا الزامی نیست' ?> — توصیه: <code class="ltr">UPDATE_SIGNING_KEY</code> (حداقل ۳۲ نویسه‌ی تصادفی) در <code class="ltr">.env</code>؛ بسته‌ها را با <code class="ltr">php bin/make-update.php</code> امضا کنید.</li>
+        <li><?= $signed ? '✔ کلید امضای بسته تنظیم شده است' : '✖ کلید امضا تنظیم نشده؛ نصب بسته متوقف می‌شود' ?> — در محیط واقعی مقدار محرمانه‌ی تصادفی حداقل ۳۲ نویسه‌ای برای <code class="ltr">UPDATE_SIGNING_KEY</code> در <code class="ltr">.env</code> لازم است؛ بسته‌ها با <code class="ltr">php bin/make-update.php</code> امضا می‌شوند.</li>
         <li><?= $zipOk ? '✔' : '✖' ?> افزونه‌ی zip در PHP</li>
         <li><?= $writable ? '✔' : '✖' ?> دسترسی نوشتن روی پوشه‌ی <code class="ltr">app</code> و <code class="ltr">storage/updates</code> برای کاربر وب‌سرور</li>
     </ul>
