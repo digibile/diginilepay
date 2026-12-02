@@ -160,7 +160,10 @@ final class UpdateController extends Controller
         }
         $dir = UpdateService::dir('up-' . $id);
         $asm = UpdateService::dir() . '/asm-' . $id . '.zip';
-        $w = fopen($asm, 'wb');
+        if (is_link($asm) || (file_exists($asm) && !is_file($asm))) {
+            $out(['ok' => false, 'error' => 'مسیر فایل موقت آپلود نامعتبر است.']);
+        }
+        $w = @fopen($asm, 'wb');
         if (!$w) {
             $out(['ok' => false, 'error' => 'ساخت فایل موقت ممکن نشد.']);
         }
