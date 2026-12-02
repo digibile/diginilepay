@@ -108,7 +108,7 @@ final class UpdateService
     {
         $out = [];
         foreach (glob(self::dir('incoming') . '/*.zip') ?: [] as $f) {
-            if (is_file($f) && preg_match('/^[A-Za-z0-9._\-]{1,100}\.zip$/', basename($f))) {
+            if (is_file($f) && !is_link($f) && preg_match('/^[A-Za-z0-9._\-]{1,100}\.zip$/', basename($f))) {
                 $out[] = ['name' => basename($f), 'size' => (int) filesize($f)];
             }
         }
@@ -651,38 +651,103 @@ final class UpdateService
     private static function restore(string $backup, array $touched): bool
     {
         // پشتیبانی از فهرست‌های قدیمی و ساختار نسخه ۲ که mirror را نیز ثبت می‌کند.
+        if (is_link($backup)) return false;
+        $backupReal = realpath($backup);
+        if ($backupReal === false || !is_dir($backupReal)) return false;
         $project = isset($touched['project']) && is_array($touched['project']) ? $touched['project'] : $touched;
         $all = true;
         foreach ($project as $p => $existed) {
-            if (!is_string($p) || !self::pathAllowed($p)) { $all = false; continue; }
+            if (!is_string($p) || !self::pathAllowed($p) || !self::safeProjectPath($p)) {
+                $all = false;
+                continue;
+            }
             $dest = BASE_PATH . '/' . $p;
-            if (is_link($dest)) { $all = false; continue; }
             if ($existed) {
-                $src = $backup . '/files/' . $p;
-                if (!is_file($src) || is_link($src) || !is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) { $all = false; continue; }
-                $all = @copy($src, $dest) && $all;
+                $src = $backupReal . '/files/' . $p;
+                $srcReal = realpath($src);
+                $filesRoot = realpath($backupReal . '/files');
+                if ($srcReal === false || $filesRoot === false || is_link($src) ||
+                    !str_starts_with($srcReal, $filesRoot . DIRECTORY_SEPARATOR)) {
+                    $all = false;
+                    continue;
+                }
+                if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
+                    $all = false;
+                    continue;
+                }
+                if (!self::safeProjectPath($p)) {
+                    $all = false;
+                    continue;
+                }
+                $tmp = $dest . '.restore-' . bin2hex(random_bytes(4));
+                if (!@copy($srcReal, $tmp) || !@rename($tmp, $dest)) {
+                    @unlink($tmp);
+                    $all = false;
+                }
             } elseif (is_file($dest)) {
                 $all = @unlink($dest) && $all;
             }
         }
         if (isset($touched['mirrors']) && is_array($touched['mirrors']) && $touched['mirrors'] !== []) {
             $root = (string) ($touched['mirror_root'] ?? '');
-            $rootReal = $root !== '' ? realpath($root) : false;
+            $rootReal = $root !== '' && !is_link($root) ? realpath($root) : false;
             if ($rootReal === false || !is_dir($rootReal)) {
                 return false;
             }
             foreach ($touched['mirrors'] as $rel => $existed) {
-                if (!is_string($rel) || !preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $rel) || str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, '//')) { $all = false; continue; }
+                if (!is_string($rel) || !str_starts_with($rel, 'assets/') ||
+                    !preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $rel) ||
+                    str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, '//')) {
+                    $all = false;
+                    continue;
+                }
+                $parts = explode('/', $rel);
+                $cursor = $rootReal;
+                $safe = true;
+                foreach ($parts as $index => $part) {
+                    $cursor .= DIRECTORY_SEPARATOR . $part;
+                    if (is_link($cursor) || ($index < count($parts) - 1 && file_exists($cursor) && !is_dir($cursor))) {
+                        $safe = false;
+                        break;
+                    }
+                    if ($index < count($parts) - 1 && is_dir($cursor)) {
+                        $real = realpath($cursor);
+                        if ($real === false || ($real !== $rootReal && !str_starts_with($real, $rootReal . DIRECTORY_SEPARATOR))) {
+                            $safe = false;
+                            break;
+                        }
+                        $cursor = $real;
+                    }
+                }
+                if (!$safe) {
+                    $all = false;
+                    continue;
+                }
                 $dest = $rootReal . '/' . $rel;
-                if (is_link($dest)) { $all = false; continue; }
                 $parent = dirname($dest);
-                $parentReal = realpath($parent);
-                if ($parentReal !== false && $parentReal !== $rootReal && !str_starts_with($parentReal, $rootReal . DIRECTORY_SEPARATOR)) { $all = false; continue; }
                 if ($existed) {
-                    $src = $backup . '/mirror/files/' . $rel;
-                    if (!is_file($src) || is_link($src)) { $all = false; continue; }
-                    if (!is_dir($parent) && !@mkdir($parent, 0755, true)) { $all = false; continue; }
-                    $all = @copy($src, $dest) && $all;
+                    $src = $backupReal . '/mirror/files/' . $rel;
+                    $srcReal = realpath($src);
+                    $mirrorBackup = realpath($backupReal . '/mirror/files');
+                    if ($srcReal === false || $mirrorBackup === false || is_link($src) ||
+                        !str_starts_with($srcReal, $mirrorBackup . DIRECTORY_SEPARATOR)) {
+                        $all = false;
+                        continue;
+                    }
+                    if (!is_dir($parent) && !@mkdir($parent, 0755, true)) {
+                        $all = false;
+                        continue;
+                    }
+                    $parentReal = realpath($parent);
+                    if ($parentReal === false || ($parentReal !== $rootReal && !str_starts_with($parentReal, $rootReal . DIRECTORY_SEPARATOR))) {
+                        $all = false;
+                        continue;
+                    }
+                    $tmp = $dest . '.restore-' . bin2hex(random_bytes(4));
+                    if (!@copy($srcReal, $tmp) || !@rename($tmp, $dest)) {
+                        @unlink($tmp);
+                        $all = false;
+                    }
                 } elseif (is_file($dest)) {
                     $all = @unlink($dest) && $all;
                 }
