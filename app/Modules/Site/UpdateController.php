@@ -218,6 +218,24 @@ final class UpdateController extends Controller
         $this->redirect($r['id'] ? '/updates/' . $r['id'] : '/updates');
     }
 
+    /** دانلود بسته‌ی اصلی آرشیوشده؛ دسترسی همان مجوز system.update را دارد. */
+    public function download(array $p): void
+    {
+        $id = (int) ($p['id'] ?? 0);
+        $row = DB::one('SELECT id, name, version FROM system_updates WHERE id = ?', [$id]);
+        $file = BASE_PATH . '/storage/updates/archive/' . $id . '.zip';
+        if (!$row || $id < 1 || !is_file($file) || is_link($file)) {
+            $this->notFound();
+            return;
+        }
+        header('Content-Type: application/zip');
+        header('Content-Length: ' . (string) filesize($file));
+        header('Content-Disposition: attachment; filename="update-' . $id . '-' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $row['version']) . '.zip"');
+        header('X-Content-Type-Options: nosniff');
+        readfile($file);
+        exit;
+    }
+
     public function show(array $p): void
     {
         $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [(int) $p['id']]) ?? $this->notFound();
