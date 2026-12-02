@@ -171,7 +171,7 @@ final class UpdateController extends Controller
             if (!$r) {
                 fclose($w);
                 @unlink($asm);
-                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k + 0 . ' پیدا نشد یا اندازه/مسیر آن نامعتبر است؛ آپلود را دوباره شروع کنید.']);
+                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد یا اندازه/مسیر آن نامعتبر است؛ آپلود را دوباره شروع کنید.']);
             }
             $copied = (int) stream_copy_to_stream($r, $w);
             fclose($r);
