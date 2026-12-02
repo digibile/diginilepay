@@ -16,18 +16,31 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Build deployment archive
+      - name: Prepare clean deployment tree
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          zip -qr dist/diginilepay-enhanced-cpanel.zip . \
-            -x '.git/*' '.github/*' '.env' 'storage/logs/*' 'storage/uploads/*' \
-               'storage/backups/*' 'storage/updates/*' 'storage/voice/*' \
-               'digi-bile-pay-cpanel-v1.0.47-full.zip' 'dist/*'
-          unzip -tq dist/diginilepay-enhanced-cpanel.zip
-          echo "Archive created:"
-          ls -lh dist/diginilepay-enhanced-cpanel.zip
+          STAGE="$RUNNER_TEMP/diginilepay-package"
+          mkdir -p "$STAGE" "$GITHUB_WORKSPACE/dist"
+          git archive HEAD | tar -x -C "$STAGE"
+
+          # Never package runtime secrets or user-generated data.
+          find "$STAGE" -type f \( -name '.env' -o -name '.env.*' \) ! -name '.env.example' -delete
+          rm -rf "$STAGE/storage/logs" "$STAGE/storage/uploads" "$STAGE/storage/backups" "$STAGE/storage/updates" "$STAGE/storage/voice"
+          rm -f "$STAGE/digi-bile-pay-cpanel-v1.0.47-full.zip"
+
+          # Keep the application files at the ZIP root for cPanel extraction.
+          (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" .)
+          unzip -tq "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip"
+
+          FILE_COUNT="$(unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | wc -l)"
+          if [ "$FILE_COUNT" -lt 100 ]; then
+            echo "Archive is unexpectedly small ($FILE_COUNT entries)." >&2
+            exit 1
+          fi
+          unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | grep -Eq '(^|/)index.php$'
+          echo "Packaged $FILE_COUNT entries:"
+          ls -lh "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip"
       - name: Upload deployment ZIP
         uses: actions/upload-artifact@v4
         with:
