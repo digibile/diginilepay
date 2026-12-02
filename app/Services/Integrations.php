@@ -87,6 +87,23 @@ final class Integrations
         'sms_magfa_sender' => ['شماره‌ی خط مگفا', 'SMS_MAGFA_SENDER', false, ''],
         'sms_custom_url' => ['آدرس وب‌سرویس پیامک دلخواه (POST JSON)', 'SMS_CUSTOM_URL', false, ''],
         'sms_custom_token' => ['توکن وب‌سرویس پیامک دلخواه', 'SMS_CUSTOM_TOKEN', true, ''],
+        // ---- سرویس‌دهندگان بین‌المللی پیامک ----
+        'sms_twilio_account_sid' => ['Twilio Account SID', 'SMS_TWILIO_ACCOUNT_SID', false, ''],
+        'sms_twilio_auth_token' => ['Twilio Auth Token', 'SMS_TWILIO_AUTH_TOKEN', true, ''],
+        'sms_twilio_api_key' => ['Twilio API Key SID', 'SMS_TWILIO_API_KEY', false, ''],
+        'sms_twilio_api_secret' => ['Twilio API Key Secret', 'SMS_TWILIO_API_SECRET', true, ''],
+        'sms_twilio_sender' => ['Twilio Sender', 'SMS_TWILIO_SENDER', false, ''],
+        'sms_twilio_messaging_service_sid' => ['Twilio Messaging Service SID', 'SMS_TWILIO_MESSAGING_SERVICE_SID', false, ''],
+        'sms_vonage_api_key' => ['Vonage API Key', 'SMS_VONAGE_API_KEY', false, ''],
+        'sms_vonage_api_secret' => ['Vonage API Secret', 'SMS_VONAGE_API_SECRET', true, ''],
+        'sms_vonage_sender' => ['Vonage Sender ID', 'SMS_VONAGE_SENDER', false, ''],
+        'sms_infobip_base_url' => ['Infobip Base URL', 'SMS_INFOBIP_BASE_URL', false, ''],
+        'sms_infobip_api_key' => ['Infobip API Key', 'SMS_INFOBIP_API_KEY', true, ''],
+        'sms_infobip_sender' => ['Infobip Sender', 'SMS_INFOBIP_SENDER', false, ''],
+        'sms_plivo_auth_id' => ['Plivo Auth ID', 'SMS_PLIVO_AUTH_ID', false, ''],
+        'sms_plivo_auth_token' => ['Plivo Auth Token', 'SMS_PLIVO_AUTH_TOKEN', true, ''],
+        'sms_plivo_sender' => ['Plivo Sender', 'SMS_PLIVO_SENDER', false, ''],
+
         // ---- ایمیل ----
         'email_driver' => ['سرویس ایمیل', 'EMAIL_DRIVER', false, 'off'],
         'email_smtp_host' => ['میزبان SMTP', 'EMAIL_SMTP_HOST', false, ''],
