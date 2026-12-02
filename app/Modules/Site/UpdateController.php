@@ -154,8 +154,9 @@ final class UpdateController extends Controller
         $id = (string) ($_POST['id'] ?? '');
         $n = (int) ($_POST['n'] ?? 0);
         $size = (int) ($_POST['size'] ?? 0);
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
-            $out(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
+        $maxChunks = (int) ceil(UpdateService::maxZip() / (128 * 1024)) + 1;
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1 || $n > $maxChunks || $size < 100 || $size > UpdateService::maxZip()) {
+            $out(['ok' => false, 'error' => 'پارامتر یا اندازه‌ی بسته نامعتبر است.']);
         }
         $dir = UpdateService::dir('up-' . $id);
         $asm = UpdateService::dir() . '/asm-' . $id . '.zip';
@@ -166,14 +167,20 @@ final class UpdateController extends Controller
         $total = 0;
         for ($k = 0; $k < $n; $k++) {
             $p = $dir . '/' . $k . '.part';
-            $r = is_file($p) ? fopen($p, 'rb') : false;
+            $r = is_file($p) && !is_link($p) && (int) @filesize($p) <= UpdateService::chunkBytes() + 1024 ? fopen($p, 'rb') : false;
             if (!$r) {
                 fclose($w);
                 @unlink($asm);
-                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد؛ آپلود را دوباره شروع کنید.']);
+                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k + 0 . ' پیدا نشد یا اندازه/مسیر آن نامعتبر است؛ آپلود را دوباره شروع کنید.']);
             }
-            $total += (int) stream_copy_to_stream($r, $w);
+            $copied = (int) stream_copy_to_stream($r, $w);
             fclose($r);
+            $total += $copied;
+            if ($total > UpdateService::maxZip()) {
+                fclose($w);
+                @unlink($asm);
+                $out(['ok' => false, 'error' => 'حجم بسته از سقف مجاز بیشتر است.']);
+            }
         }
         fclose($w);
         array_map('unlink', glob($dir . '/*') ?: []);
