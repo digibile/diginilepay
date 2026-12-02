@@ -11,10 +11,13 @@ permissions:
 
 jobs:
   php-lint:
+    name: PHP syntax and package prerequisites
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -22,15 +25,17 @@ jobs:
           extensions: mbstring, zip, pdo_mysql
           coverage: none
       - name: Check whitespace errors
+        shell: bash
         run: |
-          git fetch origin main --depth=1
+          set -euo pipefail
+          git fetch --no-tags origin main
           git diff --check origin/main...HEAD
       - name: Lint changed PHP files
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD | grep -E '[.]php$' || true)
-          if (("${#files[@]}" == 0)); then
+          if [ "${#files[@]}" -eq 0 ]; then
             echo "No changed PHP files."
             exit 0
           fi
