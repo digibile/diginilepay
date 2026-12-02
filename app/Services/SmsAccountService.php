@@ -20,6 +20,7 @@ final class SmsAccountService
         'ghasedak' => ['sms_ghasedak_key' => ['کلید API', true], 'sms_ghasedak_sender' => ['خط فرستنده', false]],
         'payamito' => ['sms_payamito_user' => ['نام کاربری', false], 'sms_payamito_pass' => ['رمز', true], 'sms_payamito_sender' => ['خط فرستنده', false]],
         'magfa' => ['sms_magfa_user' => ['نام کاربری', false], 'sms_magfa_pass' => ['رمز', true], 'sms_magfa_domain' => ['دامنه', false], 'sms_magfa_sender' => ['خط فرستنده', false]],
+        'custom' => ['sms_custom_url' => ['آدرس وب‌سرویس HTTPS', false], 'sms_custom_token' => ['توکن Bearer (اختیاری)', true]],
     ];
     private const COMMON = ['sms_otp_template' => ['کد/نام پترن کد تأیید', false], 'sms_otp_var' => ['نام متغیر کد', false]];
 
@@ -67,7 +68,7 @@ final class SmsAccountService
             $v = trim((string) ($in[$k] ?? ''));
             if ($v !== '') {
                 $vals[$k] = $v;
-            } elseif (isset(self::FIELDS[$provider][$k]) && $k !== 'sms_sender' && !str_ends_with($k, '_sender') && !str_ends_with($k, '_domain')) {
+            } elseif (isset(self::FIELDS[$provider][$k]) && $k !== 'sms_sender' && !str_ends_with($k, '_sender') && !str_ends_with($k, '_domain') && !str_contains($lab, 'اختیاری')) {
                 throw new UserError($lab . ' را وارد کنید.');
             }
         }
