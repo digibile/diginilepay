@@ -33,7 +33,7 @@ $add = static function (string $rel) use (&$files, $root): void {
     $rel = ltrim(str_replace('\\', '/', $rel), './');
     $full = $root . '/' . $rel;
     if (is_link($full)) {
-        fwrite(STDERR, "پیوند نمادین در ورودی بسته مجاز نیست: $rel\\n");
+        fwrite(STDERR, "پیوند نمادین در ورودی بسته مجاز نیست: $rel\n");
         exit(1);
     }
     if (is_dir($full)) {
@@ -41,7 +41,7 @@ $add = static function (string $rel) use (&$files, $root): void {
         foreach ($it as $f) {
             $path = $f->getPathname();
             if (is_link($path)) {
-                fwrite(STDERR, "پوشه یا فایل پیوند نمادین در ورودی بسته مجاز نیست: " . substr($path, strlen($root) + 1) . "\\n");
+                fwrite(STDERR, "پوشه یا فایل پیوند نمادین در ورودی بسته مجاز نیست: " . substr($path, strlen($root) + 1) . "\n");
                 exit(1);
             }
             if ($f->isFile()) {
