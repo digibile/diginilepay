@@ -56,7 +56,7 @@ final class SmsManager
         $id = DB::insert('INSERT INTO sms_messages (company_id, request_id, msg_type, recipient, body, template, status, notification_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$companyId, $rid, $type, $mobile, $stored, $o['template'] ?? null, 'queued', $o['notification_id'] ?? null, $o['user_id'] ?? null, $now]);
         self::event($id, 'queued', null);
-        if (!preg_match('/^09\d{9}$/', $mobile)) {
+        if (!preg_match('/^09\d{9}$/', $mobile) && !preg_match('/^\+[1-9]\d{7,14}$/', $mobile)) {
             return self::finish($id, 'rejected', 'bad_number', 'شماره‌ی موبایل معتبر نیست.', '', 'text', 0);
         }
         $chain = SmsAccountService::chain($companyId, $type === 'otp');
