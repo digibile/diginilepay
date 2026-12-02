@@ -30,12 +30,12 @@ jobs:
       - name: Build, inspect and verify package
         id: build
         env:
-          UPDATE_SIGNING_KEY: \${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         shell: bash
         run: |
           set -euo pipefail
 
-          if [ "\${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
+          if [ "${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
             UPDATE_SIGNING_KEY="$(php -r 'echo bin2hex(random_bytes(32));')"
             echo "production_signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No repository signing secret. Running full package tests with a temporary CI-only key; no release artifact will be published."
