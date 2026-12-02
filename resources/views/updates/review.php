@@ -5,6 +5,7 @@ $m = $r['manifest'];
 <section class="card">
     <div class="card__head"><h2><?= e($m['name']) ?> <small class="ltr"><?= e($m['version']) ?></small></h2><a class="btn btn--ghost btn--sm" href="/updates" data-keep-label>انصراف</a></div>
     <?php if ($m['description'] !== ''): ?><p><?= e($m['description']) ?></p><?php endif; ?>
+    <p class="hint">نسخه‌ی نصب‌شده: <strong class="ltr"><?= e($curVersion ?? '') ?></strong> · نسخه‌ی بسته: <strong class="ltr"><?= e($m['version']) ?></strong></p>
     <p class="hint">SHA-256 بسته: <code class="ltr"><?= e($r['sha256']) ?></code> · <?= $r['signed'] ? 'امضا تأیید شد ✔' : 'بدون امضا ⚠' ?></p>
     <?php foreach ($r['warnings'] as $w): ?><div class="notice notice--warning"><?= e($w) ?></div><?php endforeach; ?>
     <div class="table-wrap"><table class="table">
@@ -15,8 +16,14 @@ $m = $r['manifest'];
         </tbody></table></div>
     <?php if ($r['migrations']): ?><p>مهاجرت‌های دیتابیس که اجرا می‌شود: <?php foreach ($r['migrations'] as $mg): ?><code class="ltr"><?= e($mg) ?></code> <?php endforeach; ?></p>
     <div class="notice notice--warning">پیش از نصب از دیتابیس پشتیبان بگیرید؛ مهاجرت‌ها برگشت‌پذیر نیستند.</div><?php endif; ?>
-    <form class="form" method="post" action="/updates/install" data-confirm="بسته نصب شود؟"><?= csrf_field() ?><input type="hidden" name="t" value="<?= e($t) ?>">
+    <form class="form" method="post" action="/updates/install" data-confirm="عملیات انتخاب‌شده اجرا شود؟"><?= csrf_field() ?><input type="hidden" name="t" value="<?= e($t) ?>">
+        <div class="field"><label for="upd_mode">نوع عملیات</label><select class="input" id="upd_mode" name="mode" required>
+            <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') > 0): ?><option value="upgrade" selected>ارتقا به نسخه‌ی جدیدتر</option>
+            <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option><option value="reinstall">نصب مجدد همین نسخه</option>
+            <?php else: ?><option value="downgrade" selected>بازگشت آگاهانه به نسخه‌ی قدیمی‌تر</option><?php endif; ?>
+        </select></div>
+        <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') < 0): ?><div class="notice notice--warning">این عملیات کد برنامه را به نسخه‌ی قدیمی‌تر برمی‌گرداند. مهاجرت‌های دیتابیس معکوس نمی‌شوند؛ پیش از ادامه پشتیبان دیتابیس بررسی شود.</div><?php endif; ?>
         <div class="field"><label for="upd_pw">رمز عبور فعلی شما (برای تأیید)</label><input class="input input--ltr" id="upd_pw" name="current_password" type="password" autocomplete="current-password" required></div>
-        <button class="btn btn--primary" type="submit" data-keep-label>نصب بسته</button>
+        <button class="btn btn--primary" type="submit" data-keep-label>اجرای عملیات انتخاب‌شده</button>
     </form>
 </section>

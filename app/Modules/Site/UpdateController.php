@@ -201,7 +201,7 @@ final class UpdateController extends Controller
         if (!$r || !$r['ok']) {
             $this->fail('/updates', $r ? $r['errors'] : ['بسته‌ی بررسی‌شده پیدا نشد؛ دوباره آپلود کنید.']);
         }
-        $this->view('updates/review', ['title' => 'بررسی بسته‌ی به‌روزرسانی', 'r' => $r, 't' => $t], 'updates');
+        $this->view('updates/review', ['title' => 'بررسی بسته‌ی به‌روزرسانی', 'r' => $r, 't' => $t, 'curVersion' => \\App\\Core\\Version::CURRENT], 'updates');
     }
 
     public function install(): void
@@ -211,7 +211,8 @@ final class UpdateController extends Controller
         if (!$this->passwordOk()) {
             $this->fail('/updates/review?t=' . rawurlencode($t), ['رمز عبور فعلی نادرست است.']);
         }
-        $r = UpdateService::install($t, Auth::id());
+        $mode = $this->input('mode');
+        $r = UpdateService::install($t, Auth::id(), $mode);
         Audit::log('update.install', 'system', $r['id'] ?: null, ['ok' => $r['ok']]);
         $r['ok'] ? $this->flash('success', 'به‌روزرسانی با موفقیت نصب شد.') : $this->flash('error', 'نصب ناموفق بود و فایل‌ها به حالت قبل برگشتند: ' . $r['error']);
         $this->redirect($r['id'] ? '/updates/' . $r['id'] : '/updates');

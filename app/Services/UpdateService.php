@@ -188,9 +188,10 @@ final class UpdateService
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
      */
-    public static function inspect(string $zipFile, ?string $token = null): array
+    public static function inspect(string $zipFile, ?string $token = null, string $mode = 'preview'): array
     {
-        $res = ['ok' => false, 'errors' => [], 'warnings' => [], 'token' => '', 'manifest' => [], 'files' => [], 'migrations' => [], 'sha256' => '', 'signed' => false];
+        if (!in_array($mode, ['preview', 'upgrade', 'repair', 'reinstall', 'downgrade'], true)) $mode = 'preview';
+        $res = ['ok' => false, 'errors' => [], 'warnings' => [], 'token' => '', 'manifest' => [], 'files' => [], 'migrations' => [], 'sha256' => '', 'signed' => false, 'mode' => $mode];
         $err = static function (string $m) use (&$res): array {
             $res['errors'][] = $m;
             return $res;
@@ -304,11 +305,30 @@ final class UpdateService
                     $res['manifest']['delete'][] = $d;
                 }
             }
-            if ($res['errors'] === [] && !self::downgradeAllowed() && preg_match('/^\d+\.\d+\.\d+$/', $ver) && preg_match('/^\d+\.\d+\.\d+$/', \App\Core\Version::CURRENT) && version_compare($ver, \App\Core\Version::CURRENT, '<=')) {
-                $res['errors'][] = 'نسخه‌ی این بسته (' . $ver . ') از نسخه‌ی نصب‌شده (' . \App\Core\Version::CURRENT . ') قدیمی‌تر یا برابر است. بسته‌ها تجمعی‌اند: فقط جدیدترین را نصب کنید؛ نصب بسته‌ی قدیمی‌تر، فایل‌های جدیدتر را با کد قدیمی جایگزین می‌کند و باعث خطای 500 می‌شود.';
+            if ($res['errors'] === [] && $mode !== 'preview') {
+                $cmp = version_compare($ver, \\App\\Core\\Version::CURRENT);
+                $valid = match ($mode) {
+                    'upgrade' => $cmp > 0,
+                    'repair', 'reinstall' => $cmp === 0,
+                    'downgrade' => $cmp < 0,
+                    default => false,
+                };
+                if (!$valid) {
+                    $res['errors'][] = match ($mode) {
+                        'upgrade' => 'برای ارتقا، نسخه‌ی بسته باید از نسخه‌ی نصب‌شده جدیدتر باشد.',
+                        'repair', 'reinstall' => 'تعمیر یا نصب مجدد فقط برای همان نسخه‌ی نصب‌شده مجاز است.',
+                        'downgrade' => 'برای بازگشت نسخه، باید نسخه‌ی بسته قدیمی‌تر از نسخه‌ی نصب‌شده باشد.',
+                        default => 'حالت نصب نامعتبر است.',
+                    };
+                }
             }
-            if ($res['errors'] === [] && DB::scalar("SELECT 1 FROM system_updates WHERE name = ? AND version = ? AND status = 'applied'", [$name, $ver])) {
-                $res['errors'][] = 'این نسخه قبلاً نصب شده است.';
+            if ($res['errors'] === [] && $mode === 'upgrade' && DB::scalar("SELECT 1 FROM system_updates WHERE name = ? AND version = ? AND status = 'applied'", [$name, $ver])) {
+                $res['errors'][] = 'این نسخه قبلاً نصب شده است؛ برای همان نسخه، حالت «تعمیر» یا «نصب مجدد» را انتخاب کنید.';
+            }
+            if ($mode === 'preview' && preg_match('/^\\d+\\.\\d+\\.\\d+$/', $ver) && preg_match('/^\\d+\\.\\d+\\.\\d+$/', \\App\\Core\\Version::CURRENT)) {
+                $cmp = version_compare($ver, \\App\\Core\\Version::CURRENT);
+                if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ می‌توانید تعمیر یا نصب مجدد را انتخاب کنید.';
+                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ نصب آن فقط با انتخاب آگاهانه‌ی «بازگشت به نسخه قدیمی‌تر» انجام می‌شود.';
             }
             if ($res['errors'] === [] && !array_filter($res['files'], static fn ($f) => $f['status'] !== 'same') && !$res['manifest']['delete']) {
                 $res['warnings'][] = 'همه‌ی فایل‌ها با نسخه‌ی فعلی یکی است؛ تغییری اعمال نمی‌شود.';
@@ -348,8 +368,9 @@ final class UpdateService
     }
 
     /** @return array{ok:bool,id:int,log:list<string>,error:string} */
-    public static function install(string $token, int $userId): array
+    public static function install(string $token, int $userId, string $mode = 'upgrade'): array
     {
+        if (!in_array($mode, ['upgrade', 'repair', 'reinstall', 'downgrade'], true)) return ['ok' => false, 'id' => 0, 'log' => [], 'error' => 'حالت نصب نامعتبر است.'];
         $out = ['ok' => false, 'id' => 0, 'log' => [], 'error' => ''];
         if (!self::enabled()) {
             $out['error'] = 'به‌روزرسانی از پنل غیرفعال است (UPDATE_ENABLED=1 در .env).';
@@ -373,16 +394,18 @@ final class UpdateService
         $backup = '';
         $touched = [];   // path => existed(bool)
         try {
-            $ins = self::inspect($zipPath, $token);   // بازبینی کامل درست پیش از نصب
+            $ins = self::inspect($zipPath, $token, $mode);   // بازبینی کامل درست پیش از نصب
             if (!$ins['ok']) {
                 throw new UserError('بررسی نهایی ناموفق: ' . implode(' | ', $ins['errors']));
             }
             $m = $ins['manifest'];
             $id = DB::insert('INSERT INTO system_updates (name, version, description, status, files_count, migrations, package_sha256, signed, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$m['name'], $m['version'], $m['description'], 'running', count($ins['files']), implode(',', $ins['migrations']), $ins['sha256'], $ins['signed'] ? 1 : 0, $userId, date('Y-m-d H:i:s')]);
-            $say("شروع نصب «{$m['name']}» نسخه‌ی {$m['version']} (بسته {$ins['sha256']})");
+            $say("شروع عملیات «{$m['name']}» نسخه‌ی {$m['version']} با حالت {$mode} (بسته {$ins['sha256']})");
             $say($ins['signed'] ? 'امضای بسته تأیید شد.' : 'هشدار: بسته بدون امضا نصب می‌شود.');
             $say('بررسی هش و نحو PHP: همه‌ی ' . count($ins['files']) . ' فایل سالم است.');
+            $dbBackup = BackupService::run(30);
+            $say('پشتیبان دیتابیس پیش از تغییر ساخته شد: ' . basename($dbBackup['file']) . '؛ جدول‌ها: ' . $dbBackup['tables'] . '؛ ردیف‌ها: ' . $dbBackup['rows'] . '؛ حجم: ' . $dbBackup['bytes'] . ' بایت.');
             $zip = new \ZipArchive();
             $zip->open($zipPath);
             $backup = self::dir('backup') . '/' . $id;
