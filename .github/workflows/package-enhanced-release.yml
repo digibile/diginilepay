@@ -3,6 +3,7 @@ name: Build enhanced cPanel release ZIP
 on:
   push:
     branches:
+      - main
       - feature/sms-gateway-admin-enhancement
   workflow_dispatch:
 
