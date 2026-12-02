@@ -251,6 +251,9 @@ final class UpdateService
         if (!class_exists(\ZipArchive::class)) {
             return $err('افزونه‌ی zip در PHP این سرور فعال نیست.');
         }
+        if (!is_file($zipFile) || is_link($zipFile)) {
+            return $err('مسیر فایل بسته نامعتبر است یا پیوند نمادین است.');
+        }
         $size = (int) @filesize($zipFile);
         if ($size < 100 || $size > self::maxZip()) {
             return $err('اندازه‌ی فایل نامعتبر است (حداکثر ' . (self::maxZip() >> 20) . ' مگابایت).');
@@ -467,9 +470,15 @@ final class UpdateService
             $out['error'] = 'بسته‌ی بررسی‌شده پیدا نشد؛ دوباره آپلود کنید.';
             return $out;
         }
-        $lockF = fopen(self::dir() . '/.lock', 'c');
+        $lockPath = self::dir() . '/.lock';
+        if (is_link($lockPath)) {
+            $out['error'] = 'فایل قفل به‌روزرسانی نباید پیوند نمادین باشد.';
+            return $out;
+        }
+        $lockF = @fopen($lockPath, 'c');
         if (!$lockF || !flock($lockF, LOCK_EX | LOCK_NB)) {
-            $out['error'] = 'یک به‌روزرسانی دیگر در حال اجراست.';
+            if (is_resource($lockF)) fclose($lockF);
+            $out['error'] = 'یک به‌روزرسانی دیگر در حال اجراست یا قفل قابل ایجاد نیست.';
             return $out;
         }
         $id = 0;
