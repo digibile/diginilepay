@@ -146,29 +146,29 @@ final class UpdateService
         $storage = BASE_PATH . '/storage';
         $base = $storage . '/updates';
         if (is_link($storage) || is_link($base)) {
-            throw new \\RuntimeException('مسیر storage/updates نباید پیوند نمادین باشد.');
+            throw new \RuntimeException('مسیر storage/updates نباید پیوند نمادین باشد.');
         }
         if (!is_dir($storage) || (!is_dir($base) && !@mkdir($base, 0750, true) && !is_dir($base))) {
-            throw new \\RuntimeException('ساخت پوشه storage/updates ممکن نشد.');
+            throw new \RuntimeException('ساخت پوشه storage/updates ممکن نشد.');
         }
         $storageReal = realpath($storage);
         $baseReal = realpath($base);
         if ($storageReal === false || $baseReal === false || !str_starts_with($baseReal, $storageReal . DIRECTORY_SEPARATOR)) {
-            throw new \\RuntimeException('مسیر storage/updates خارج از محدوده‌ی مجاز است.');
+            throw new \RuntimeException('مسیر storage/updates خارج از محدوده‌ی مجاز است.');
         }
         if ($sub === '') {
             return $baseReal;
         }
         if (!preg_match('/^[A-Za-z0-9._-]{1,100}$/', $sub) || $sub === '.' || $sub === '..') {
-            throw new \\RuntimeException('نام زیرپوشه‌ی به‌روزرسانی نامعتبر است.');
+            throw new \RuntimeException('نام زیرپوشه‌ی به‌روزرسانی نامعتبر است.');
         }
         $d = $baseReal . '/' . $sub;
         if (is_link($d) || (!is_dir($d) && !@mkdir($d, 0750, true) && !is_dir($d))) {
-            throw new \\RuntimeException('ساخت پوشه‌ی به‌روزرسانی ممکن نشد یا مسیر آن پیوند نمادین است.');
+            throw new \RuntimeException('ساخت پوشه‌ی به‌روزرسانی ممکن نشد یا مسیر آن پیوند نمادین است.');
         }
         $real = realpath($d);
         if ($real === false || !str_starts_with($real, $baseReal . DIRECTORY_SEPARATOR)) {
-            throw new \\RuntimeException('زیرپوشه‌ی به‌روزرسانی خارج از محدوده‌ی مجاز است.');
+            throw new \RuntimeException('زیرپوشه‌ی به‌روزرسانی خارج از محدوده‌ی مجاز است.');
         }
         return $real;
     }
