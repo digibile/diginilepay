@@ -11,6 +11,7 @@ return static function (\App\Core\Router $r): void {
     $r->post('/updates/local', [$c, 'local'], 'system.update');
     $r->get('/updates/review', [$c, 'review'], 'system.update');
     $r->post('/updates/install', [$c, 'install'], 'system.update');
+    $r->get('/updates/{id}/download', [$c, 'download'], 'system.update');
     $r->get('/updates/{id}', [$c, 'show'], 'system.update');
     $r->post('/updates/{id}/rollback', [$c, 'rollback'], 'system.update');
 };
