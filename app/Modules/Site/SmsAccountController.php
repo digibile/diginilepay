@@ -39,6 +39,44 @@ final class SmsAccountController extends Controller
         return $out;
     }
 
+    public function edit(array $p): void
+    {
+        $id = (int) $p['id'];
+        $account = DB::one('SELECT id, provider, label, priority, allow_otp, is_active FROM sms_provider_accounts WHERE id = ? AND company_id = ?', [$id, $this->cid()]);
+        if ($account === null) {
+            $this->notFound();
+        }
+        $provider = (string) $account['provider'];
+        $catalog = \App\Services\Sms\SmsProviderRegistry::all();
+        $this->view('sms/account-form', [
+            'title' => 'ویرایش حساب پیامک',
+            'account' => $account,
+            'providerLabel' => $catalog[$provider]['label'] ?? $provider,
+            'fields' => SmsAccountService::fieldsFor($provider),
+            'configured' => array_fill_keys(array_keys(SmsAccountService::settings($this->cid(), $id)), true),
+        ], 'notifications');
+    }
+
+    public function update(array $p): void
+    {
+        $id = (int) $p['id'];
+        try {
+            SmsAccountService::update(
+                $this->cid(),
+                $id,
+                $this->input('label'),
+                (int) $this->input('priority', '10'),
+                $this->input('allow_otp') === '1',
+                $_POST
+            );
+        } catch (UserError $e) {
+            $this->fail('/sms/accounts/' . $id . '/edit', [$e->getMessage()]);
+        }
+        Audit::log('sms.account_update', 'company', $this->cid(), ['id' => $id]);
+        $this->flash('success', 'تنظیمات حساب پیامک ذخیره شد؛ کلیدهای قبلی فقط در صورت درخواست جایگزین یا پاک می‌شوند.');
+        $this->redirect('/sms/accounts');
+    }
+
     public function store(): void
     {
         try {
