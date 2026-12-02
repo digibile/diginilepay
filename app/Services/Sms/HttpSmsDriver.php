@@ -25,10 +25,25 @@ abstract class HttpSmsDriver implements SmsDriver
     /** 0912… ← ورودی؛ قالب‌ها: local=09xxxxxxxxx ، intl=989xxxxxxxxx ، plus=+989xxxxxxxxx */
     protected static function mobile(string $m, string $fmt = 'local'): string
     {
-        $d = substr(preg_replace('/\D/', '', $m) ?? '', -10);
-        return match ($fmt) { 'intl' => '98' . $d, 'plus' => '+98' . $d, default => '0' . $d };
+        $raw = trim($m);
+        $d = preg_replace('/\\D/', '', $raw) ?? '';
+        if (str_starts_with($raw, '+') || str_starts_with($d, '00')) {
+            if (str_starts_with($d, '00')) {
+                $d = substr($d, 2);
+            }
+            return $fmt === 'intl' ? $d : '+' . $d;
+        }
+        if (str_starts_with($d, '98') && strlen($d) === 12) {
+            $national = substr($d, 2);
+        } elseif (strlen($d) === 11 && str_starts_with($d, '09')) {
+            $national = substr($d, 1);
+        } elseif (strlen($d) === 10 && str_starts_with($d, '9')) {
+            $national = $d;
+        } else {
+            $national = substr($d, -10);
+        }
+        return match ($fmt) { 'intl' => '98' . $national, 'plus' => '+98' . $national, default => '0' . $national };
     }
-
     /** @param array<string,string> $headers @return array{0:int,1:?array,2:string} [http, json, curlError] */
     protected function request(string $url, array $headers, string $body, ?string $basicAuth = null): array
     {
