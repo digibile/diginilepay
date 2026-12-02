@@ -1,47 +1,56 @@
-name: Update package safety checks
+name: Update recovery CI
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
   push:
-    branches: [feature/update-recovery-v150]
+    branches:
+      - feature/update-recovery-v150
 
 permissions:
   contents: read
 
 jobs:
-  php-lint:
-    name: PHP syntax and package prerequisites
+  validate:
+    name: PHP syntax and repository checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: mbstring, zip, pdo_mysql
           coverage: none
-      - name: Check whitespace errors
+
+      - name: Check patch whitespace
         shell: bash
         run: |
           set -euo pipefail
           git fetch --no-tags origin main
           git diff --check origin/main...HEAD
+
       - name: Lint changed PHP files
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD | grep -E '[.]php$' || true)
-          if [ "${#files[@]}" -eq 0 ]; then
+          if [ "\${#files[@]}" -eq 0 ]; then
             echo "No changed PHP files."
-            exit 0
+          else
+            for file in "\${files[@]}"; do
+              echo "Linting \${file}"
+              php -l "\${file}"
+            done
           fi
-          for file in "${files[@]}"; do
-            echo "Linting ${file}"
-            php -l "${file}"
-          done
-      - name: Verify ZIP extension
-        run: php -r 'exit(class_exists("ZipArchive") ? 0 : 1);'
+
+      - name: Verify runtime prerequisites
+        run: |
+          php -r 'exit(class_exists("ZipArchive") ? 0 : 1);'
+          php -r 'exit(extension_loaded("mbstring") ? 0 : 1);'
+          php -r 'exit(extension_loaded("pdo_mysql") ? 0 : 1);'
