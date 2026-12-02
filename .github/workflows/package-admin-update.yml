@@ -1,0 +1,157 @@
+name: Build admin-panel update ZIP
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and validate admin update package
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime
+          import hashlib
+          import hmac
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import zipfile
+
+          BASE = "285613c05766d246027fead111d60c60ef0c7224"
+          ROOT = pathlib.Path(".")
+          DIST = pathlib.Path("dist")
+          DIST.mkdir(exist_ok=True)
+
+          version_text = (ROOT / "app/Core/Version.php").read_text(encoding="utf-8")
+          match = re.search(r"CURRENT\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'", version_text)
+          if not match:
+              raise SystemExit("Cannot read semantic application version.")
+          version = match.group(1)
+          if version != "1.0.48":
+              raise SystemExit(f"Unexpected package version: {version}")
+
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-only", "--diff-filter=ACMRT", BASE, "HEAD"],
+              text=True
+          ).splitlines()
+          if "app/Core/Version.php" not in changed:
+              changed.append("app/Core/Version.php")
+
+          roots = ("app/", "resources/", "routes/", "public/assets/",
+                   "database/migrations/", "bin/", "tests/", "docs/")
+          exact = {"README.md", "DEPLOY.md", "CHANGELOG.md"}
+          extensions = {"php", "js", "css", "sql", "md", "json", "svg",
+                        "png", "jpg", "jpeg", "webp", "woff2", "txt",
+                        "sh", "bat", "html"}
+
+          def allowed(path):
+              p = pathlib.PurePosixPath(path)
+              if (not path or path.startswith("/") or ".." in p.parts
+                      or "//" in path or any(part.startswith(".") for part in p.parts)):
+                  return False
+              if path == "public/index.php" or path.startswith("storage/"):
+                  return False
+              if path.startswith("public/") and p.suffix.lower().lstrip(".") in {"php", "sh", "bat", "html"}:
+                  return False
+              if p.suffix.lower().lstrip(".") not in extensions:
+                  return False
+              return path in exact or path.startswith(roots)
+
+          files = {}
+          for path in sorted(set(changed)):
+              if not allowed(path):
+                  continue
+              source = ROOT / path
+              if not source.is_file():
+                  raise SystemExit(f"Changed file is missing: {path}")
+              data = source.read_bytes()
+              files[path] = data
+          if "app/Core/Version.php" not in files:
+              raise SystemExit("Version.php is missing from the payload.")
+          if not files:
+              raise SystemExit("No eligible application files found for update.")
+
+          manifest = {
+              "name": "DigiBilePay",
+              "version": version,
+              "description": "به‌روزرسانی پیامک و درگاه‌های پرداخت؛ بدون تغییر داده‌ها و تنظیمات نصب‌شده",
+              "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
+              "delete": []
+          }
+          manifest_bytes = json.dumps(
+              manifest, ensure_ascii=False, separators=(",", ":")
+          ).encode("utf-8")
+
+          out = DIST / f"diginilepay-update-{version}.zip"
+          key = os.environ.get("UPDATE_SIGNING_KEY", "")
+          if key and len(key) < 32:
+              raise SystemExit("UPDATE_SIGNING_KEY exists but is shorter than 32 characters.")
+          with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+              archive.writestr("manifest.json", manifest_bytes)
+              if len(key) >= 32:
+                  archive.writestr("manifest.sig", hmac.new(key.encode(), manifest_bytes, hashlib.sha256).hexdigest())
+              for path, data in files.items():
+                  archive.writestr("payload/" + path, data)
+
+          # Validate ZIP structure, manifest, every payload hash and updater path policy.
+          with zipfile.ZipFile(out, "r") as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC failure: {bad}")
+              loaded = json.loads(archive.read("manifest.json"))
+              expected_names = {"manifest.json"} | ({"manifest.sig"} if len(key) >= 32 else set())
+              for path, digest in loaded["files"].items():
+                  name = "payload/" + path
+                  expected_names.add(name)
+                  data = archive.read(name)
+                  if hashlib.sha256(data).hexdigest() != digest:
+                      raise SystemExit(f"SHA256 mismatch: {path}")
+                  if not allowed(path):
+                      raise SystemExit(f"Updater path policy rejected: {path}")
+              if set(archive.namelist()) != expected_names:
+                  raise SystemExit("Unexpected ZIP entries.")
+              if len(key) >= 32:
+                  signature = archive.read("manifest.sig").decode().strip()
+                  expected = hmac.new(key.encode(), archive.read("manifest.json"), hashlib.sha256).hexdigest()
+                  if not hmac.compare_digest(signature, expected):
+                      raise SystemExit("HMAC signature validation failed.")
+
+          digest = hashlib.sha256(out.read_bytes()).hexdigest()
+          (DIST / (out.name + ".sha256")).write_text(
+              f"{digest}  {out.name}\n", encoding="ascii"
+          )
+          print(f"UPDATE_VERSION={version}")
+          print(f"UPDATE_FILES={len(files)}")
+          print(f"UPDATE_SIGNED={'yes' if len(key) >= 32 else 'no'}")
+          print(f"UPDATE_SHA256={digest}")
+          print(f"UPDATE_ZIP={out}")
+          PY
+
+      - name: Upload admin-panel update ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: diginilepay-admin-update-1.0.48
+          path: |
+            dist/diginilepay-update-1.0.48.zip
+            dist/diginilepay-update-1.0.48.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
