@@ -327,15 +327,17 @@ final class UpdateService
             $res['manifest'] = ['name' => mb_substr($name, 0, 80), 'version' => $ver, 'description' => mb_substr((string) ($m['description'] ?? ''), 0, 500), 'created_at' => (string) ($m['created_at'] ?? ''), 'delete' => []];
             // امضا
             $sig = $zip->getFromName('manifest.sig');
-            if (strlen(self::key()) < 32) {
+            if (!is_string($sig) || trim($sig) === '') {
                 if (Env::get('UPDATE_ALLOW_UNSIGNED') === '1') {
                     $res['warnings'][] = 'هشدار امنیتی: نصب بسته‌ی بدون امضا با اجازه‌ی صریح UPDATE_ALLOW_UNSIGNED فعال شده است.';
                 } else {
-                    $res['errors'][] = 'کلید امضای سرور تنظیم نشده است؛ UPDATE_SIGNING_KEY باید حداقل ۳۲ نویسه باشد.';
+                    $res['errors'][] = 'امضای بسته وجود ندارد؛ نصب بسته‌ی بدون امضا ممنوع است.';
                 }
+            } elseif (strlen(self::key()) < 32) {
+                $res['errors'][] = 'کلید امضای سرور تنظیم نشده است؛ UPDATE_SIGNING_KEY باید حداقل ۳۲ نویسه باشد.';
             } else {
                 $calc = hash_hmac('sha256', (string) $raw, self::key());
-                if (!is_string($sig) || !hash_equals($calc, trim($sig))) {
+                if (!hash_equals($calc, trim($sig))) {
                     $res['errors'][] = 'امضای بسته با کلید سرور (UPDATE_SIGNING_KEY) نمی‌خواند؛ بسته معتبر نیست.';
                 } else {
                     $res['signed'] = true;
