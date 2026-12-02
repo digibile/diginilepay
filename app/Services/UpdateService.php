@@ -405,12 +405,12 @@ final class UpdateService
             // نگهداری خود بسته برای آرشیو و دانلود مجدد از پنل؛ فایل تا پایان عملیات حذف نمی‌شود.
             $archiveDir = self::dir('archive');
             if (!is_dir($archiveDir) && !@mkdir($archiveDir, 0750, true) && !is_dir($archiveDir)) {
-                throw new \\RuntimeException('ساخت آرشیو بسته‌های نصب‌شده ممکن نشد.');
+                throw new \RuntimeException('ساخت آرشیو بسته‌های نصب‌شده ممکن نشد.');
             }
             $archiveFile = $archiveDir . '/' . $id . '.zip';
             if (!@copy($zipPath, $archiveFile) || !hash_equals($ins['sha256'], (string) @hash_file('sha256', $archiveFile))) {
                 @unlink($archiveFile);
-                throw new \\RuntimeException('ذخیره یا کنترل صحت بسته در آرشیو ناموفق بود.');
+                throw new \RuntimeException('ذخیره یا کنترل صحت بسته در آرشیو ناموفق بود.');
             }
             @chmod($archiveFile, 0640);
             $say('بسته اصلی در آرشیو نسخه‌ها نگهداری شد: storage/updates/archive/' . $id . '.zip');
