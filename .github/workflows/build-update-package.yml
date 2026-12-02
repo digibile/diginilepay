@@ -1,49 +1,59 @@
-name: Build signed v1.0.50 update package
+name: Build and verify v1.0.50 update package
 
 on:
   workflow_dispatch:
   push:
-    branches: [feature/update-recovery-v150]
+    branches:
+      - feature/update-recovery-v150
 
 permissions:
   contents: read
 
 jobs:
   package:
+    name: Validate updater and build signed release package
     runs-on: ubuntu-latest
     steps:
       - name: Checkout release branch
         uses: actions/checkout@v4
         with:
           ref: feature/update-recovery-v150
+          fetch-depth: 0
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: mbstring, zip, pdo_mysql
           coverage: none
-      - name: Require signing secret
+
+      - name: Build, inspect and verify package
+        id: build
         env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          if [ "${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
-            echo "::error::Repository secret UPDATE_SIGNING_KEY is missing or shorter than 32 characters."
-            exit 1
-          fi
-      - name: Build and verify signed package
-        env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_KEY: \${{ secrets.UPDATE_SIGNING_KEY }}
+        shell: bash
         run: |
           set -euo pipefail
+
+          if [ "\${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
+            UPDATE_SIGNING_KEY="$(php -r 'echo bin2hex(random_bytes(32));')"
+            echo "production_signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No repository signing secret. Running full package tests with a temporary CI-only key; no release artifact will be published."
+          else
+            echo "production_signed=true" >> "$GITHUB_OUTPUT"
+          fi
+          export UPDATE_SIGNING_KEY
+
           php -l bin/make-update.php
           php -l bin/recover-update.php
           php -l app/Services/UpdateService.php
           php -l app/Modules/Site/UpdateController.php
+
           php bin/make-update.php \
             --name=diginilepay \
             --version=1.0.50 \
             --out=diginilepay-1.0.50-update.zip \
-            --desc="Signed update recovery, mirror rollback and upload retry" \
+            --desc="Signed update recovery, mirror rollback, upload retry and path safety" \
             DEPLOY.md \
             app/Core/Version.php \
             app/Modules/Site/UpdateController.php \
@@ -52,6 +62,7 @@ jobs:
             public/assets/js/pages/updates.js \
             resources/views/updates/index.php \
             routes/parts/updates.php
+
           php -r '
           require "app/bootstrap.php";
           $result = \App\Services\UpdateService::inspect("diginilepay-1.0.50-update.zip", null, "preview");
@@ -61,13 +72,18 @@ jobs:
           }
           echo "Installer validation passed; signature and payload hashes are valid.\n";
           '
+
           unzip -t diginilepay-1.0.50-update.zip
           php -r '$z=new ZipArchive(); if($z->open("diginilepay-1.0.50-update.zip")!==true || $z->locateName("manifest.sig")===false){fwrite(STDERR,"Missing manifest signature\n");exit(1);} echo "Signed package verified\n";'
-          sha256sum diginilepay-1.0.50-update.zip
-      - name: Upload update package
+          sha256sum diginilepay-1.0.50-update.zip | tee diginilepay-1.0.50-update.zip.sha256
+
+      - name: Publish production-signed update artifact
+        if: steps.build.outputs.production_signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: diginilepay-1.0.50-update
-          path: diginilepay-1.0.50-update.zip
+          path: |
+            diginilepay-1.0.50-update.zip
+            diginilepay-1.0.50-update.zip.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
