@@ -306,7 +306,7 @@ final class UpdateService
                 }
             }
             if ($res['errors'] === [] && $mode !== 'preview') {
-                $cmp = version_compare($ver, \\App\\Core\\Version::CURRENT);
+                $cmp = version_compare($ver, \App\Core\\Version::CURRENT);
                 $valid = match ($mode) {
                     'upgrade' => $cmp > 0,
                     'repair', 'reinstall' => $cmp === 0,
@@ -325,8 +325,8 @@ final class UpdateService
             if ($res['errors'] === [] && $mode === 'upgrade' && DB::scalar("SELECT 1 FROM system_updates WHERE name = ? AND version = ? AND status = 'applied'", [$name, $ver])) {
                 $res['errors'][] = 'این نسخه قبلاً نصب شده است؛ برای همان نسخه، حالت «تعمیر» یا «نصب مجدد» را انتخاب کنید.';
             }
-            if ($mode === 'preview' && preg_match('/^\\d+\\.\\d+\\.\\d+$/', $ver) && preg_match('/^\\d+\\.\\d+\\.\\d+$/', \\App\\Core\\Version::CURRENT)) {
-                $cmp = version_compare($ver, \\App\\Core\\Version::CURRENT);
+            if ($mode === 'preview' && preg_match('/^\\d+\\.\\d+\\.\\d+$/', $ver) && preg_match('/^\\d+\\.\\d+\\.\\d+$/', \App\Core\\Version::CURRENT)) {
+                $cmp = version_compare($ver, \App\Core\\Version::CURRENT);
                 if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ می‌توانید تعمیر یا نصب مجدد را انتخاب کنید.';
                 if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ نصب آن فقط با انتخاب آگاهانه‌ی «بازگشت به نسخه قدیمی‌تر» انجام می‌شود.';
             }
