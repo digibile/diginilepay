@@ -402,6 +402,18 @@ final class UpdateService
             $id = DB::insert('INSERT INTO system_updates (name, version, description, status, files_count, migrations, package_sha256, signed, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$m['name'], $m['version'], $m['description'], 'running', count($ins['files']), implode(',', $ins['migrations']), $ins['sha256'], $ins['signed'] ? 1 : 0, $userId, date('Y-m-d H:i:s')]);
             $say("شروع عملیات «{$m['name']}» نسخه‌ی {$m['version']} با حالت {$mode} (بسته {$ins['sha256']})");
+            // نگهداری خود بسته برای آرشیو و دانلود مجدد از پنل؛ فایل تا پایان عملیات حذف نمی‌شود.
+            $archiveDir = self::dir('archive');
+            if (!is_dir($archiveDir) && !@mkdir($archiveDir, 0750, true) && !is_dir($archiveDir)) {
+                throw new \\RuntimeException('ساخت آرشیو بسته‌های نصب‌شده ممکن نشد.');
+            }
+            $archiveFile = $archiveDir . '/' . $id . '.zip';
+            if (!@copy($zipPath, $archiveFile) || !hash_equals($ins['sha256'], (string) @hash_file('sha256', $archiveFile))) {
+                @unlink($archiveFile);
+                throw new \\RuntimeException('ذخیره یا کنترل صحت بسته در آرشیو ناموفق بود.');
+            }
+            @chmod($archiveFile, 0640);
+            $say('بسته اصلی در آرشیو نسخه‌ها نگهداری شد: storage/updates/archive/' . $id . '.zip');
             $say($ins['signed'] ? 'امضای بسته تأیید شد.' : 'هشدار: بسته بدون امضا نصب می‌شود.');
             $say('بررسی هش و نحو PHP: همه‌ی ' . count($ins['files']) . ' فایل سالم است.');
             $dbBackup = BackupService::run(30);
