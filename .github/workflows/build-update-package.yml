@@ -35,12 +35,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ "${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
-            UPDATE_SIGNING_KEY="$(php -r 'echo bin2hex(random_bytes(32));')"
+          if [ "\${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
             echo "production_signed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No repository signing secret. Running full package tests with a temporary CI-only key; no release artifact will be published."
+            echo "development_package=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::No repository signing secret. Building an explicitly unsigned Codespaces-only development package; it must not be used on production."
           else
             echo "production_signed=true" >> "$GITHUB_OUTPUT"
+            echo "development_package=false" >> "$GITHUB_OUTPUT"
           fi
           export UPDATE_SIGNING_KEY
 
@@ -51,33 +52,64 @@ jobs:
           php -l tests/update-package-security.php
           php tests/update-package-security.php
 
-          php bin/make-update.php \
-            --name=diginilepay \
-            --version=1.0.50 \
-            --out=diginilepay-1.0.50-update.zip \
-            --desc="Signed update recovery, mirror rollback, upload retry and path safety" \
-            DEPLOY.md \
-            app/Core/Version.php \
-            app/Modules/Site/UpdateController.php \
-            app/Services/UpdateService.php \
-            bin/recover-update.php \
-            public/assets/js/pages/updates.js \
-            resources/views/updates/index.php \
-            routes/parts/updates.php
+          if [ "$production_signed" = "true" ]; then
+            php bin/make-update.php \
+              --name=diginilepay \
+              --version=1.0.50 \
+              --out=diginilepay-1.0.50-update.zip \
+              --desc="Signed update recovery, mirror rollback, upload retry and path safety" \
+              DEPLOY.md app/Core/Version.php app/Modules/Site/UpdateController.php \
+              app/Services/UpdateService.php bin/recover-update.php \
+              public/assets/js/pages/updates.js resources/views/updates/index.php routes/parts/updates.php
+          else
+            UPDATE_ALLOW_UNSIGNED=1 php bin/make-update.php --unsigned-dev \
+              --name=diginilepay \
+              --version=1.0.50 \
+              --out=diginilepay-1.0.50-codespaces-dev.zip \
+              --desc="UNSIGNED DEVELOPMENT ONLY: update recovery, mirror rollback, upload retry and path safety" \
+              DEPLOY.md app/Core/Version.php app/Modules/Site/UpdateController.php \
+              app/Services/UpdateService.php bin/recover-update.php \
+              public/assets/js/pages/updates.js resources/views/updates/index.php routes/parts/updates.php
+          fi
 
-          php -r '
-          require "app/bootstrap.php";
-          $result = \App\Services\UpdateService::inspect("diginilepay-1.0.50-update.zip", null, "preview");
-          if (!$result["ok"] || !$result["signed"]) {
-              fwrite(STDERR, "Installer validation failed: " . implode(" | ", $result["errors"]) . "\n");
-              exit(1);
-          }
-          echo "Installer validation passed; signature and payload hashes are valid.\n";
-          '
+          if [ "$production_signed" = "true" ]; then
+            php -r '
+            require "app/bootstrap.php";
+            $result = \App\Services\UpdateService::inspect("diginilepay-1.0.50-update.zip", null, "preview");
+            if (!$result["ok"] || !$result["signed"]) {
+                fwrite(STDERR, "Installer validation failed: " . implode(" | ", $result["errors"]) . "\n");
+                exit(1);
+            }
+            echo "Production signature and payload hashes are valid.\n";
+            '
+            PACKAGE="diginilepay-1.0.50-update.zip"
+          else
+            UPDATE_ALLOW_UNSIGNED=1 php -r '
+            require "app/bootstrap.php";
+            $result = \App\Services\UpdateService::inspect("diginilepay-1.0.50-codespaces-dev.zip", null, "preview");
+            if (!$result["ok"] || $result["signed"]) {
+                fwrite(STDERR, "Development package validation failed: " . implode(" | ", $result["errors"]) . "\n");
+                exit(1);
+            }
+            echo "Unsigned development package validated by installer in explicit dev mode.\n";
+            '
+            PACKAGE="diginilepay-1.0.50-codespaces-dev.zip"
+          fi
 
-          unzip -t diginilepay-1.0.50-update.zip
-          php -r '$z=new ZipArchive(); if($z->open("diginilepay-1.0.50-update.zip")!==true || $z->locateName("manifest.sig")===false){fwrite(STDERR,"Missing manifest signature\n");exit(1);} echo "Signed package verified\n";'
-          sha256sum diginilepay-1.0.50-update.zip | tee diginilepay-1.0.50-update.zip.sha256
+          unzip -t "$PACKAGE"
+          sha256sum "$PACKAGE" | tee "$PACKAGE.sha256"
+          echo "package_file=$PACKAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish development-only Codespaces artifact
+        if: steps.build.outputs.development_package == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: diginilepay-1.0.50-codespaces-dev
+          path: |
+            diginilepay-1.0.50-codespaces-dev.zip
+            diginilepay-1.0.50-codespaces-dev.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publish production-signed update artifact
         if: steps.build.outputs.production_signed == 'true'
