@@ -2,21 +2,27 @@
 declare(strict_types=1);
 
 /**
- * بازیابی اضطراری فایل‌های یک به‌روزرسانی، بدون بارگذاری برنامه یا اتصال دیتابیس.
+ * بازیابی اضطراری فایل‌های پروژه و PUBLIC_MIRROR بدون بوت‌استرپ یا دیتابیس.
  * اجرا از ریشه پروژه: php bin/recover-update.php <update-id>
- * این ابزار فقط فایل‌ها را برمی‌گرداند؛ مهاجرت‌های دیتابیس را معکوس نمی‌کند.
+ * مهاجرت دیتابیس را معکوس نمی‌کند.
  */
 $root = dirname(__DIR__);
 $base = realpath($root);
 $id = $argv[1] ?? '';
-if (!preg_match('/^[1-9][0-9]{0,18}$/', $id)) {
-    fwrite(STDERR, "شناسه به‌روزرسانی نامعتبر است.\n");
+if ($base === false || !preg_match('/^[1-9][0-9]{0,18}$/', $id)) {
+    fwrite(STDERR, "شناسه به‌روزرسانی یا ریشه پروژه نامعتبر است.\n");
     exit(2);
 }
-$backup = $root . '/storage/updates/backup/' . $id;
-$indexFile = $backup . '/index.json';
+$backupBase = $base . '/storage/updates/backup';
+$backup = $backupBase . '/' . $id;
+$backupReal = realpath($backup);
+if (is_link($backup) || $backupReal === false || !str_starts_with($backupReal, $backupBase . DIRECTORY_SEPARATOR)) {
+    fwrite(STDERR, "پوشه پشتیبان پیدا نشد یا خارج از مسیر مجاز است.\n");
+    exit(3);
+}
+$indexFile = $backupReal . '/index.json';
 if (!is_file($indexFile) || is_link($indexFile)) {
-    fwrite(STDERR, "فهرست پشتیبان پیدا نشد یا امن نیست: {$indexFile}\n");
+    fwrite(STDERR, "فهرست پشتیبان پیدا نشد یا امن نیست.\n");
     exit(3);
 }
 $index = json_decode((string) file_get_contents($indexFile), true);
@@ -24,54 +30,89 @@ if (!is_array($index) || $index === []) {
     fwrite(STDERR, "فهرست پشتیبان خالی یا خراب است.\n");
     exit(4);
 }
+// نسخه‌های قدیمی index یک آرایه ساده بودند؛ نسخه ۲ پروژه و mirror را جدا ثبت می‌کند.
+$project = isset($index['project']) && is_array($index['project']) ? $index['project'] : $index;
+$mirrors = isset($index['mirrors']) && is_array($index['mirrors']) ? $index['mirrors'] : [];
 $failed = [];
-foreach ($index as $relative => $existed) {
-    if (!is_string($relative) || $relative === '' || str_contains($relative, "\0") ||
-        str_starts_with($relative, '/') || preg_match('~(^|/)\.\.?(/|$)~', $relative) ||
-        !preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $relative)) {
-        $failed[] = "مسیر نامعتبر: " . (string) $relative;
-        continue;
+$validRelative = static function ($relative): bool {
+    return is_string($relative) && $relative !== '' &&
+        !str_contains($relative, "\0") && !str_starts_with($relative, '/') &&
+        !str_contains($relative, '..') && !str_contains($relative, '//') &&
+        (bool) preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $relative);
+};
+$restoreSet = static function (array $items, string $destinationRoot, string $backupFiles, string $label) use ($base, &$failed, $validRelative): void {
+    $destRootReal = realpath($destinationRoot);
+    if ($destRootReal === false || !is_dir($destRootReal)) {
+        $failed[] = "ریشه مقصد {$label} در دسترس نیست.";
+        return;
     }
-    $target = $root . '/' . $relative;
-    if (is_link($target)) {
-        $failed[] = "مقصد پیوند نمادین است و برای امنیت رد شد: {$relative}";
-        continue;
-    }
-    $parent = dirname($target);
-    $parentReal = realpath($parent);
-    if ($parentReal !== false && ($parentReal !== $base && !str_starts_with($parentReal, $base . DIRECTORY_SEPARATOR))) {
-        $failed[] = "مسیر خارج از پروژه: {$relative}";
-        continue;
-    }
-    if ($existed) {
-        $source = $backup . '/files/' . $relative;
-        if (!is_file($source) || is_link($source)) {
-            $failed[] = "فایل پشتیبان موجود نیست: {$relative}";
+    foreach ($items as $relative => $existed) {
+        if (!$validRelative($relative)) {
+            $failed[] = "مسیر نامعتبر در {$label}: " . (string) $relative;
             continue;
         }
-        if (!is_dir($parent) && !mkdir($parent, 0755, true) && !is_dir($parent)) {
-            $failed[] = "ساخت پوشه ممکن نشد: {$relative}";
+        $target = $destRootReal . '/' . $relative;
+        if (is_link($target)) {
+            $failed[] = "مقصد پیوند نمادین است و رد شد: {$relative}";
             continue;
         }
-        $tmp = $target . '.restore-' . bin2hex(random_bytes(4));
-        if (!copy($source, $tmp) || !rename($tmp, $target)) {
-            @unlink($tmp);
-            $failed[] = "بازگردانی ناموفق: {$relative}";
+        $parent = dirname($target);
+        $parentReal = realpath($parent);
+        if ($parentReal !== false && $parentReal !== $destRootReal && !str_starts_with($parentReal, $destRootReal . DIRECTORY_SEPARATOR)) {
+            $failed[] = "مسیر مقصد خارج از ریشه است: {$relative}";
             continue;
         }
-    } elseif (is_file($target) && !unlink($target)) {
-        $failed[] = "حذف فایل تازه نصب‌شده ناموفق: {$relative}";
+        if ($existed) {
+            $source = $backupFiles . '/' . $relative;
+            if (!is_file($source) || is_link($source)) {
+                $failed[] = "فایل پشتیبان موجود نیست: {$relative}";
+                continue;
+            }
+            $sourceReal = realpath($source);
+            $backupReal = realpath($backupFiles);
+            if ($sourceReal === false || $backupReal === false || !str_starts_with($sourceReal, $backupReal . DIRECTORY_SEPARATOR)) {
+                $failed[] = "مسیر فایل پشتیبان خارج از محدوده است: {$relative}";
+                continue;
+            }
+            if (!is_dir($parent) && !mkdir($parent, 0755, true) && !is_dir($parent)) {
+                $failed[] = "ساخت پوشه ممکن نشد: {$relative}";
+                continue;
+            }
+            $parentReal = realpath($parent);
+            if ($parentReal === false || ($parentReal !== $destRootReal && !str_starts_with($parentReal, $destRootReal . DIRECTORY_SEPARATOR))) {
+                $failed[] = "پوشه مقصد از ریشه مجاز خارج شد: {$relative}";
+                continue;
+            }
+            $tmp = $target . '.restore-' . bin2hex(random_bytes(4));
+            if (!copy($sourceReal, $tmp) || !rename($tmp, $target)) {
+                @unlink($tmp);
+                $failed[] = "بازگردانی ناموفق: {$relative}";
+                continue;
+            }
+        } elseif (is_file($target) && !unlink($target)) {
+            $failed[] = "حذف فایل تازه نصب‌شده ناموفق: {$relative}";
+        }
+    }
+};
+$restoreSet($project, $base, $backupReal . '/files', 'پروژه');
+if ($mirrors !== []) {
+    $mirrorRoot = (string) ($index['mirror_root'] ?? '');
+    $mirrorReal = $mirrorRoot !== '' ? realpath($mirrorRoot) : false;
+    if ($mirrorReal === false || !is_dir($mirrorReal)) {
+        $failed[] = "ریشه PUBLIC_MIRROR ثبت‌شده در پشتیبان پیدا نشد؛ mirror بازگردانی نشد.";
+    } else {
+        $restoreSet($mirrors, $mirrorReal, $backupReal . '/mirror/files', 'PUBLIC_MIRROR');
     }
 }
-$log = '[' . date('c') . '] Emergency file recovery #' . $id . ': ' . ($failed ? 'PARTIAL' : 'OK') . "\n" . implode("\n", $failed) . "\n";
-@file_put_contents($root . '/storage/logs/update-recovery.log', $log, FILE_APPEND | LOCK_EX);
-if (function_exists('opcache_reset')) {
-    @opcache_reset();
-}
+$logDir = $base . '/storage/logs';
+if (!is_dir($logDir)) @mkdir($logDir, 0750, true);
+$log = '[' . date('c') . '] Emergency recovery #' . $id . ': ' . ($failed ? 'PARTIAL' : 'OK') . "\n" . implode("\n", $failed) . "\n";
+@file_put_contents($logDir . '/update-recovery.log', $log, FILE_APPEND | LOCK_EX);
+if (function_exists('opcache_reset')) @opcache_reset();
 if ($failed) {
     fwrite(STDERR, implode("\n", $failed) . "\n");
-    fwrite(STDERR, "بازیابی کامل نشد. دیتابیس و مسیر PUBLIC_MIRROR جداگانه بررسی شوند.\n");
+    fwrite(STDERR, "بازیابی کامل نشد. دیتابیس همچنان جداگانه باید بررسی شود.\n");
     exit(5);
 }
-echo "فایل‌های نسخه پیشین برای به‌روزرسانی #{$id} بازیابی شدند.\n";
-echo "توجه: این فرمان دیتابیس و PUBLIC_MIRROR را بازنمی‌گرداند.\n";
+echo "فایل‌های پروژه و PUBLIC_MIRROR برای به‌روزرسانی #{$id} بازیابی شدند.\n";
+echo "توجه: این فرمان دیتابیس و مهاجرت‌ها را بازنمی‌گرداند.\n";
