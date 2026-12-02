@@ -93,7 +93,7 @@ jobs:
           manifest = {
               "name": "DigiBilePay",
               "version": version,
-              "description": "به‌روزرسانی پیامک و درگاه‌های پرداخت؛ بدون تغییر داده‌ها و تنظیمات نصب‌شده",
+              "description": "نسخه ۱.۰.۴۹: انتخاب ارتقا، تعمیر نصب ناقص یا نصب مجدد همان نسخه؛ بازگشت کنترل‌شده به نسخه قدیمی؛ تهیه پشتیبان دیتابیس و فایل‌ها پیش از تغییر؛ نمایش اختلاف نسخه و فهرست فایل‌ها پیش از تأیید. داده‌ها و تنظیمات نصب‌شده در بسته قرار نمی‌گیرند.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
