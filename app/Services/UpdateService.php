@@ -611,27 +611,52 @@ final class UpdateService
     /** بازگردانی فایل‌های آخرین به‌روزرسانی نصب‌شده (مهاجرت‌ها برنمی‌گردند). */
     public static function rollback(int $id, int $userId): array
     {
-        $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
-        if (!$row || $row['status'] !== 'applied') {
-            return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+        $lockPath = self::dir() . '/.lock';
+        if (is_link($lockPath)) {
+            return ['ok' => false, 'error' => 'فایل قفل به‌روزرسانی نامعتبر است.'];
         }
-        if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
-            return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+        $lockF = @fopen($lockPath, 'c');
+        if (!$lockF || !flock($lockF, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lockF)) fclose($lockF);
+            return ['ok' => false, 'error' => 'یک به‌روزرسانی دیگر در حال اجراست یا قفل قابل ایجاد نیست.'];
         }
-        $dir = self::dir('backup') . '/' . $id;
-        $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
-        if (!is_array($idx)) {
-            return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
+        try {
+            $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
+            if (!$row || $row['status'] !== 'applied') {
+                return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+            }
+            if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
+                return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+            }
+            $backupRoot = self::dir('backup');
+            $dir = $backupRoot . '/' . $id;
+            $indexFile = $dir . '/index.json';
+            if (is_link($dir) || is_link($indexFile) || !is_file($indexFile)) {
+                return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد یا مسیر آن امن نیست.'];
+            }
+            $dirReal = realpath($dir);
+            $backupRootReal = realpath($backupRoot);
+            if ($dirReal === false || $backupRootReal === false ||
+                !str_starts_with($dirReal, $backupRootReal . DIRECTORY_SEPARATOR)) {
+                return ['ok' => false, 'error' => 'مسیر پشتیبان خارج از محدوده‌ی مجاز است.'];
+            }
+            $idx = json_decode((string) file_get_contents($indexFile), true);
+            if (!is_array($idx)) {
+                return ['ok' => false, 'error' => 'فهرست پشتیبان خراب است.'];
+            }
+            $log = (array) preg_split('/\n/', (string) $row['log']);
+            $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
+            $ok = self::restore($dirReal, $idx);
+            $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
+            return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
+        } finally {
+            flock($lockF, LOCK_UN);
+            fclose($lockF);
         }
-        $log = (array) preg_split('/\n/', (string) $row['log']);
-        $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
-        $ok = self::restore($dir, $idx);
-        $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
-        }
-        self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
-        return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
     }
 
     /** @param array<string,bool> $touched */
