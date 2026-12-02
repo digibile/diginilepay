@@ -48,6 +48,8 @@ jobs:
           php -l bin/recover-update.php
           php -l app/Services/UpdateService.php
           php -l app/Modules/Site/UpdateController.php
+          php -l tests/update-package-security.php
+          php tests/update-package-security.php
 
           php bin/make-update.php \
             --name=diginilepay \
