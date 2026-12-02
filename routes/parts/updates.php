@@ -7,6 +7,7 @@ return static function (\App\Core\Router $r): void {
     $r->post('/updates/upload', [$c, 'upload'], 'system.update');
     $r->post('/updates/limits', [$c, 'saveLimits'], 'system.update');
     $r->post('/updates/chunk', [$c, 'chunk'], 'system.update');
+    $r->post('/updates/abort', [$c, 'abort'], 'system.update');
     $r->post('/updates/finish', [$c, 'finish'], 'system.update');
     $r->post('/updates/local', [$c, 'local'], 'system.update');
     $r->get('/updates/review', [$c, 'review'], 'system.update');
