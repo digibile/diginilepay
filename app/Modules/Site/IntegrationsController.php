@@ -210,7 +210,7 @@ final class IntegrationsController extends Controller
     {
         $mobile = \App\Core\Fields::mobile($this->input('test_sms'));
         if ($mobile === '') {
-            $this->fail($this->back('sms'), ['شمارهٔ موبایل معتبر وارد کنید (مثال: 09121234567).']);
+            $this->fail($this->back('sms'), ['شماره معتبر وارد کنید؛ ایران: 09121234567، بین‌المللی: +4915112345678.']);
         }
         $d = NotificationService::driver($this->cid());
         if (!$d) {
@@ -227,7 +227,7 @@ final class IntegrationsController extends Controller
     {
         $mobile = \App\Core\Fields::mobile($this->input('test_sms'));
         if ($mobile === '') {
-            $this->fail($this->back('sms'), ['شمارهٔ موبایل معتبر وارد کنید (مثال: 09121234567).']);
+            $this->fail($this->back('sms'), ['شماره معتبر وارد کنید؛ ایران: 09121234567، بین‌المللی: +4915112345678.']);
         }
         $d = NotificationService::driver($this->cid());
         if (!$d) {
