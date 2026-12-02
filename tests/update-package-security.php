@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/app/bootstrap.php';
-
 use App\Core\Version;
 use App\Services\UpdateService;
+
+require dirname(__DIR__) . '/app/bootstrap.php';
 
 $key = (string) (getenv('UPDATE_SIGNING_KEY') ?: '');
 if (strlen($key) < 32) {
