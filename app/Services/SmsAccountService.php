@@ -20,6 +20,10 @@ final class SmsAccountService
         'ghasedak' => ['sms_ghasedak_key' => ['کلید API', true], 'sms_ghasedak_sender' => ['خط فرستنده', false]],
         'payamito' => ['sms_payamito_user' => ['نام کاربری', false], 'sms_payamito_pass' => ['رمز', true], 'sms_payamito_sender' => ['خط فرستنده', false]],
         'magfa' => ['sms_magfa_user' => ['نام کاربری', false], 'sms_magfa_pass' => ['رمز', true], 'sms_magfa_domain' => ['دامنه', false], 'sms_magfa_sender' => ['خط فرستنده', false]],
+        'twilio' => ['sms_twilio_account_sid' => ['Account SID', false], 'sms_twilio_auth_token' => ['Auth Token (یا API Key/Secret)', true], 'sms_twilio_api_key' => ['API Key SID (اختیاری)', false], 'sms_twilio_api_secret' => ['API Key Secret (اختیاری)', true], 'sms_twilio_sender' => ['شماره فرستنده (اگر Messaging Service ندارید)', false], 'sms_twilio_messaging_service_sid' => ['Messaging Service SID (اختیاری)', false]],
+        'vonage' => ['sms_vonage_api_key' => ['API Key', false], 'sms_vonage_api_secret' => ['API Secret', true], 'sms_vonage_sender' => ['شناسه فرستنده', false]],
+        'infobip' => ['sms_infobip_base_url' => ['Base URL حساب Infobip (مثلاً https://xxxx.api.infobip.com)', false], 'sms_infobip_api_key' => ['API Key', true], 'sms_infobip_sender' => ['شناسه فرستنده', false]],
+        'plivo' => ['sms_plivo_auth_id' => ['Auth ID', false], 'sms_plivo_auth_token' => ['Auth Token', true], 'sms_plivo_sender' => ['شماره یا شناسه فرستنده', false]],
         'custom' => ['sms_custom_url' => ['آدرس وب‌سرویس HTTPS', false], 'sms_custom_token' => ['توکن Bearer (اختیاری)', true]],
     ];
     private const COMMON = ['sms_otp_template' => ['کد/نام پترن کد تأیید', false], 'sms_otp_var' => ['نام متغیر کد', false]];
