@@ -109,7 +109,7 @@ final class SmsAccountController extends Controller
     {
         $mobile = \App\Core\Fields::mobile($this->input('mobile'));
         if ($mobile === '') {
-            $this->fail('/sms/accounts', ['شماره‌ی موبایل معتبر وارد کنید (مثال: 09121234567؛ با یا بدون صفر/‎+98 هم پذیرفته می‌شود).']);
+            $this->fail('/sms/accounts', ['شماره معتبر وارد کنید؛ ایران: 09121234567، بین‌المللی: +4915112345678.']);
         }
         if (!DB::scalar('SELECT 1 FROM sms_provider_accounts WHERE id = ? AND company_id = ?', [$p['id'], $this->cid()])) {
             $this->notFound();
