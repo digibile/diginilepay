@@ -140,23 +140,81 @@ final class OrderController extends Controller
         $commission = (int) round($total * (float) $merchant['commission_percent'] / 100);
         try {
             $orderId = DB::tx(function () use ($merchant, $customer, $type, $plan, $qty, $products, $total, $commission) {
+                $lockedCustomer = DB::one(
+                    'SELECT * FROM customers WHERE id = ? AND company_id = ? FOR UPDATE',
+                    [$customer['id'], $this->cid()]
+                );
+                if (!$lockedCustomer || $lockedCustomer['status'] !== 'active') {
+                    throw new UserError('مشتری فعال نیست.');
+                }
+                $customer = $lockedCustomer;
+
+                $lockedMerchant = DB::one(
+                    'SELECT * FROM merchants WHERE id = ? AND company_id = ? FOR UPDATE',
+                    [$merchant['id'], $this->cid()]
+                );
+                if (!$lockedMerchant || $lockedMerchant['status'] !== 'active') {
+                    throw new UserError('فروشنده در دسترس نیست.');
+                }
+                $merchant = $lockedMerchant;
+                $commission = (int) round($total * (float) $merchant['commission_percent'] / 100);
+
                 if ($type === 'installment') {
-                    $lockedCustomer = DB::one(
-                        'SELECT credit_limit, status FROM customers WHERE id = ? AND company_id = ? FOR UPDATE',
-                        [$customer['id'], $this->cid()]
+                    $lockedPlan = DB::one(
+                        'SELECT * FROM loan_plans WHERE id = ? AND company_id = ? AND is_active = 1 FOR UPDATE',
+                        [$plan['id'], $this->cid()]
                     );
-                    if (!$lockedCustomer || $lockedCustomer['status'] !== 'active') {
-                        throw new UserError('مشتری فعال نیست.');
+                    if (!$lockedPlan) {
+                        throw new UserError('طرح اقساطی دیگر فعال نیست.');
                     }
-                    $available = CreditService::available($this->cid(), (int) $customer['id'], (int) $lockedCustomer['credit_limit']);
+                    if ($total < (int) $lockedPlan['min_amount'] || $total > (int) $lockedPlan['max_amount']) {
+                        throw new UserError('مبلغ سفارش پس از تغییر طرح از بازه مجاز خارج شده است.');
+                    }
+                    $lockedPlan['months'] = \App\Services\PlanRules::resolveMonths($lockedPlan, (string) $plan['months']);
+                    $plan = $lockedPlan;
+                    $planErrors = \App\Services\PlanRules::applicantErrors($plan, $customer);
+                    if ($planErrors) {
+                        throw new UserError($planErrors[0]);
+                    }
+                    $available = CreditService::available($this->cid(), (int) $customer['id'], (int) $customer['credit_limit']);
                     if ($total > $available) {
                         throw new UserError('مبلغ سفارش از اعتبار آزاد مشتری (' . number_format($available) . ' ریال) بیشتر است.');
                     }
-                    $policy = CreditService::checkPolicy($this->cid(), (int) $customer['id'], $total, (int) $lockedCustomer['credit_limit']);
+                    $policy = CreditService::checkPolicy($this->cid(), (int) $customer['id'], $total, (int) $customer['credit_limit']);
                     if ($policy) {
                         throw new UserError($policy[0]);
                     }
                 }
+
+                $productIds = array_keys($qty);
+                $in = implode(',', array_fill(0, count($productIds), '?'));
+                $lockedRows = DB::all(
+                    "SELECT id, name, price, stock FROM products
+                     WHERE company_id = ? AND merchant_id = ? AND status = 'active' AND id IN ($in)
+                     FOR UPDATE",
+                    [$this->cid(), $merchant['id'], ...$productIds]
+                );
+                if (count($lockedRows) !== count($qty)) {
+                    throw new UserError('یکی از کالاها غیرفعال شده یا به فروشنده‌ی دیگری منتقل شده است.');
+                }
+                $lockedProducts = [];
+                foreach ($lockedRows as $row) {
+                    $lockedProducts[(int) $row['id']] = $row;
+                }
+                foreach ($qty as $pid => $q) {
+                    $current = $lockedProducts[$pid] ?? null;
+                    if (!$current) {
+                        throw new UserError('یکی از کالاهای سفارش دیگر در دسترس نیست.');
+                    }
+                    if ((int) $current['price'] !== (int) $products[$pid]['price']) {
+                        throw new UserError('قیمت یکی از کالاها تغییر کرده است؛ صفحه را تازه کنید و دوباره سفارش دهید.');
+                    }
+                    if ($q > (int) $current['stock']) {
+                        throw new UserError('موجودی «' . $current['name'] . '» کافی نیست.');
+                    }
+                    $products[$pid] = $current;
+                }
+
                 foreach ($qty as $pid => $q) {
                     $n = DB::exec(
                         "UPDATE products SET stock = stock - ? WHERE id = ? AND company_id = ? AND status = 'active' AND stock >= ?",

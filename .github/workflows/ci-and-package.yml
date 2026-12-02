@@ -77,7 +77,7 @@ jobs:
 
       - name: Build panel update ZIP
         run: |
-          php bin/make-update.php --name=diginilepay --version=1.0.48 --desc="اصلاحات پایداری، رزرو اعتبار و پرداخت" --out=diginilepay-1.0.48-update.zip app/Core/Version.php app/Modules/Lending/LoanController.php app/Modules/Commerce/OrderController.php app/Services/PaymentLinkService.php resources/views/pay/show.php app/Services/UpdateService.php app/Services/BackupService.php app/Modules/Site/UpdateController.php tests/run.php README.md DEPLOY.md CHANGELOG.md
+          php bin/make-update.php --name=diginilepay --version=1.0.48 --desc="اصلاحات پایداری، رزرو اعتبار و پرداخت" --out=diginilepay-1.0.48-update.zip app/Core/Version.php app/Modules/Lending/LoanController.php app/Modules/Commerce/OrderController.php app/Services/PaymentLinkService.php app/Services/CollectionService.php resources/views/pay/show.php app/Services/UpdateService.php app/Services/BackupService.php app/Modules/Site/UpdateController.php tests/run.php README.md DEPLOY.md CHANGELOG.md
           test -s diginilepay-1.0.48-update.zip
 
       - name: Upload panel update ZIP

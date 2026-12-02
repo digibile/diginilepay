@@ -104,10 +104,13 @@ final class CollectionService
         }
         // شرط موجودی در خود UPDATE از برداشت منفی و رقابت هم‌زمان جلوگیری می‌کند
         $n = DB::exec(
-            'UPDATE customers SET wallet_balance = wallet_balance - ? WHERE id = ? AND company_id = ? AND wallet_balance >= ?',
+            'UPDATE customers SET wallet_balance = wallet_balance - ? WHERE id = ? AND company_id = ? AND wallet_balance >= ? AND wallet_locked = 0',
             [$amount, $customerId, $companyId, $amount]
         );
         if ($n !== 1) {
+            if ((int) DB::scalar('SELECT wallet_locked FROM customers WHERE id = ? AND company_id = ?', [$customerId, $companyId]) === 1) {
+                return 'کیف پول قفل است؛ ابتدا قفل را باز کنید.';
+            }
             return 'موجودی کیف پول کافی نیست.';
         }
         $balance = (int) DB::scalar('SELECT wallet_balance FROM customers WHERE id = ? AND company_id = ?', [$customerId, $companyId]);
