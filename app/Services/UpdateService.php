@@ -617,13 +617,13 @@ final class UpdateService
         if ($rootReal === false || !is_dir($rootReal)) return;
         $rel = substr($path, 7);
         if (!preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $rel) || str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, '//')) {
-            throw new \\RuntimeException('مسیر PUBLIC_MIRROR نامعتبر است: ' . $path);
+            throw new \RuntimeException('مسیر PUBLIC_MIRROR نامعتبر است: ' . $path);
         }
         $dest = $rootReal . '/' . $rel;
-        if (is_link($dest)) throw new \\RuntimeException('فایل mirror پیوند نمادین است؛ نصب متوقف شد: ' . $rel);
+        if (is_link($dest)) throw new \RuntimeException('فایل mirror پیوند نمادین است؛ نصب متوقف شد: ' . $rel);
         $parentReal = realpath(dirname($dest));
         if ($parentReal !== false && $parentReal !== $rootReal && !str_starts_with($parentReal, $rootReal . DIRECTORY_SEPARATOR)) {
-            throw new \\RuntimeException('مسیر mirror خارج از ریشه است: ' . $rel);
+            throw new \RuntimeException('مسیر mirror خارج از ریشه است: ' . $rel);
         }
         $touched[$rel] = is_file($dest);
         if ($touched[$rel]) self::copyTo($dest, $backup . '/mirror/files/' . $rel);
@@ -639,24 +639,24 @@ final class UpdateService
         if ($root === '' || !str_starts_with($path, 'public/assets/')) return;
         $rootReal = realpath($root);
         if ($rootReal === false || !is_dir($rootReal)) {
-            throw new \\RuntimeException('PUBLIC_MIRROR تنظیم شده اما پوشه آن در دسترس نیست.');
+            throw new \RuntimeException('PUBLIC_MIRROR تنظیم شده اما پوشه آن در دسترس نیست.');
         }
         $rel = substr($path, 7);
         if (!preg_match('~^[A-Za-z0-9._/-]{1,200}$~', $rel) || str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, '//')) {
-            throw new \\RuntimeException('مسیر PUBLIC_MIRROR نامعتبر است: ' . $path);
+            throw new \RuntimeException('مسیر PUBLIC_MIRROR نامعتبر است: ' . $path);
         }
         $dest = $rootReal . '/' . $rel;
-        if (is_link($dest)) throw new \\RuntimeException('مقصد PUBLIC_MIRROR پیوند نمادین است: ' . $rel);
+        if (is_link($dest)) throw new \RuntimeException('مقصد PUBLIC_MIRROR پیوند نمادین است: ' . $rel);
         $parent = dirname($dest);
         if (!is_dir($parent) && !@mkdir($parent, 0755, true) && !is_dir($parent)) {
-            throw new \\RuntimeException('ساخت پوشه PUBLIC_MIRROR ممکن نشد: ' . $rel);
+            throw new \RuntimeException('ساخت پوشه PUBLIC_MIRROR ممکن نشد: ' . $rel);
         }
         $parentReal = realpath($parent);
         if ($parentReal === false || ($parentReal !== $rootReal && !str_starts_with($parentReal, $rootReal . DIRECTORY_SEPARATOR))) {
-            throw new \\RuntimeException('مسیر PUBLIC_MIRROR خارج از ریشه مجاز است: ' . $rel);
+            throw new \RuntimeException('مسیر PUBLIC_MIRROR خارج از ریشه مجاز است: ' . $rel);
         }
         if (@file_put_contents($dest, $data, LOCK_EX) === false) {
-            throw new \\RuntimeException('کپی در PUBLIC_MIRROR ناموفق بود: ' . $path);
+            throw new \RuntimeException('کپی در PUBLIC_MIRROR ناموفق بود: ' . $path);
         }
         @chmod($dest, 0644);
     }
