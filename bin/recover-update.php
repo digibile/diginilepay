@@ -33,6 +33,10 @@ foreach ($index as $relative => $existed) {
         continue;
     }
     $target = $root . '/' . $relative;
+    if (is_link($target)) {
+        $failed[] = "مقصد پیوند نمادین است و برای امنیت رد شد: {$relative}";
+        continue;
+    }
     $parent = dirname($target);
     $parentReal = realpath($parent);
     if ($parentReal !== false && ($parentReal !== $base && !str_starts_with($parentReal, $base . DIRECTORY_SEPARATOR))) {
