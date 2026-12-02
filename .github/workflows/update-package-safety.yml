@@ -22,7 +22,7 @@ jobs:
           extensions: mbstring, zip, pdo_mysql
           coverage: none
       - name: Check whitespace errors
-        run: git diff --check
+        run: git diff --check origin/main...HEAD
       - name: Lint changed PHP files
         shell: bash
         run: |
