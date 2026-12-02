@@ -166,7 +166,7 @@ final class Integrations
         'voice_webrtc_stun' => ['سرور STUN (اختیاری)', 'VOICE_WEBRTC_STUN', false, ''],
         'voice_retention_days' => ['نگهداری فایل صوتی (روز)', 'VOICE_RETENTION_DAYS', false, '30'],
     ];
-    public const SMS_DRIVERS = ['off' => 'غیرفعال', 'kavenegar' => 'کاوه‌نگار', 'ippanel' => 'آی‌پی‌پنل (فراز اس‌ام‌اس)', 'melipayamak' => 'ملی‌پیامک (فراپیامک)', 'smsir' => 'sms.ir', 'ghasedak' => 'قاصدک', 'payamito' => 'پیامیتو', 'magfa' => 'مگفا', 'custom' => 'وب‌سرویس دلخواه (POST JSON)', 'log' => 'ثبت در فایل (آزمایشی)'];
+    public const SMS_DRIVERS = ['off' => 'غیرفعال', 'kavenegar' => 'کاوه‌نگار', 'ippanel' => 'آی‌پی‌پنل (فراز اس‌ام‌اس)', 'melipayamak' => 'ملی‌پیامک (فراپیامک)', 'smsir' => 'sms.ir', 'ghasedak' => 'قاصدک', 'payamito' => 'پیامیتو', 'magfa' => 'مگفا', 'twilio' => 'Twilio', 'vonage' => 'Vonage', 'infobip' => 'Infobip', 'plivo' => 'Plivo', 'custom' => 'وب‌سرویس دلخواه (POST JSON)', 'log' => 'ثبت در فایل (آزمایشی)'];
     public const EMAIL_DRIVERS = ['off' => 'غیرفعال', 'smtp' => 'SMTP (هر سرویس ایمیل)', 'log' => 'ثبت در فایل (آزمایشی)'];
     public const VOICE_PROVIDERS = ['webhook' => 'وب‌هوک عمومی (مرکز تلفن شما به سامانه درخواست می‌زند)', 'asterisk_ari' => 'Asterisk / Issabel / ElastiX (ARI)', 'log' => 'شبیه‌ساز آزمایشی (فقط توسعه)'];
     public const PBX_TYPES = ['asterisk' => 'Asterisk', 'freepbx' => 'FreePBX', 'issabel' => 'Issabel / ElastiX', 'vitalpbx' => 'VitalPBX', 'other' => 'سایر (وب‌هوک عمومی)'];
