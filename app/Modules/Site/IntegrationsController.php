@@ -155,6 +155,9 @@ final class IntegrationsController extends Controller
                     if ($need === 'zibal_merchant' && ($out['zibal_sandbox'] ?? '0') === '1') {
                         $given = true;
                     }
+                    if ($need === 'sms_twilio_sender' && $chosen === 'twilio' && (($out['sms_twilio_messaging_service_sid'] ?? '') !== '' || Integrations::get('sms_twilio_messaging_service_sid', $cid) !== '')) {
+                        $given = true;
+                    }
                     if (!$given) {
                         $errors[] = 'برای «' . (Cat::fields()[$driverKey]['options'][$chosen] ?? $chosen) . '»، «' . Integrations::KEYS[$need][0] . '» را وارد کنید.';
                     }
