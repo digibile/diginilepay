@@ -47,6 +47,27 @@ final class IntegrationCatalog
                 $smsProviders('ghasedak', [['key' => 'sms_ghasedak_key', 'type' => 'secret', 'wide' => true], ['key' => 'sms_ghasedak_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[0-9A-Za-z+\-]{3,20}$/']]),
                 $smsProviders('payamito', [['key' => 'sms_payamito_user', 'type' => 'text', 'ltr' => true], ['key' => 'sms_payamito_pass', 'type' => 'secret'], ['key' => 'sms_payamito_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[0-9A-Za-z+\-]{3,20}$/']]),
                 $smsProviders('magfa', [['key' => 'sms_magfa_user', 'type' => 'text', 'ltr' => true], ['key' => 'sms_magfa_pass', 'type' => 'secret'], ['key' => 'sms_magfa_domain', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[0-9A-Za-z.\-_]{1,60}$/'], ['key' => 'sms_magfa_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[0-9A-Za-z+\-]{3,20}$/']]),
+                $smsProviders('twilio', [
+                    ['key' => 'sms_twilio_account_sid', 'type' => 'text', 'ltr' => true, 'pattern' => '/^AC[0-9a-fA-F]{32}$/'],
+                    ['key' => 'sms_twilio_auth_token', 'type' => 'secret', 'wide' => true],
+                    ['key' => 'sms_twilio_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[+0-9A-Za-z_-]{3,40}$/'],
+                    ['key' => 'sms_twilio_messaging_service_sid', 'type' => 'text', 'ltr' => true, 'pattern' => '/^MG[0-9a-fA-F]{32}$/', 'hint' => 'در صورت استفاده از Messaging Service، این مقدار جایگزین شماره فرستنده می‌شود.'],
+                ]),
+                $smsProviders('vonage', [
+                    ['key' => 'sms_vonage_api_key', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[A-Za-z0-9]{8}$/'],
+                    ['key' => 'sms_vonage_api_secret', 'type' => 'secret'],
+                    ['key' => 'sms_vonage_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[0-9A-Za-z+_-]{3,20}$/'],
+                ]),
+                $smsProviders('infobip', [
+                    ['key' => 'sms_infobip_base_url', 'type' => 'text', 'ltr' => true, 'wide' => true, 'pattern' => '#^https://[A-Za-z0-9.-]+$#', 'hint' => 'Base URL اختصاصی حساب، بدون مسیر /sms؛ مانند https://xxxx.api.infobip.com'],
+                    ['key' => 'sms_infobip_api_key', 'type' => 'secret', 'wide' => true],
+                    ['key' => 'sms_infobip_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[0-9A-Za-z+_-]{3,20}$/'],
+                ]),
+                $smsProviders('plivo', [
+                    ['key' => 'sms_plivo_auth_id', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[A-Z0-9]{20,40}$/'],
+                    ['key' => 'sms_plivo_auth_token', 'type' => 'secret'],
+                    ['key' => 'sms_plivo_sender', 'type' => 'text', 'ltr' => true, 'pattern' => '/^[+0-9A-Za-z_-]{3,20}$/'],
+                ]),
                 $smsProviders('custom', [['key' => 'sms_custom_url', 'type' => 'text', 'ltr' => true, 'wide' => true, 'pattern' => '#^https://[^\s]{4,300}$#', 'hint' => 'فقط https. بدنه: {"to":"0912…","text":"…"}'], ['key' => 'sms_custom_token', 'type' => 'secret']]))],
             ], 'need' => ['sms_driver' => [
                 'kavenegar' => ['kavenegar_api_key'], 'ippanel' => ['sms_ippanel_key'], 'melipayamak' => ['sms_melipayamak_user', 'sms_melipayamak_pass'], 'smsir' => ['sms_smsir_key'],
