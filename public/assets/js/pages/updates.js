@@ -10,6 +10,23 @@
     var status = form.querySelector('[data-upd-status]');
     var btn = form.querySelector('button[type=submit]');
     var csrf = form.querySelector('input[name="_csrf"]');
+    var reset = document.createElement('button');
+    reset.type = 'button'; reset.className = 'btn btn--secondary'; reset.textContent = 'آپلود فایل جدید';
+    reset.hidden = true; reset.setAttribute('data-keep-label', '');
+    btn.insertAdjacentElement('afterend', reset);
+    input.addEventListener('change', function () {
+        reset.hidden = !(input.files && input.files.length);
+        btn.disabled = false; btn.textContent = 'بررسی بسته';
+        if (input.files && input.files.length) { bar.value = 0; bar.hidden = true; say('فایل جدید انتخاب شد؛ آماده‌ی آپلود است.', false); }
+    });
+    reset.addEventListener('click', function () {
+        input.value = '';
+        bar.value = 0; bar.hidden = true;
+        status.hidden = true; status.textContent = '';
+        reset.hidden = true; btn.disabled = false;
+        btn.textContent = 'بررسی بسته';
+        input.focus();
+    });
     function say(msg, bad) {
         status.hidden = false; status.textContent = msg;
         status.className = 'hint' + (bad ? ' is-error' : '');
@@ -32,11 +49,11 @@
         if (!file) { return; }
         ev.preventDefault();
         if (btn.disabled) { return; }
-        if (file.size > maxMb * 1048576) { say('حجم فایل از سقف ' + maxMb + ' مگابایت بیشتر است.', true); return; }
-        if (!/\.zip$/i.test(file.name)) { say('فقط فایل ZIP مجاز است.', true); return; }
-        var id = hex32(), n = Math.max(1, Math.ceil(file.size / chunkSize)), i = 0;
+        if (file.size > maxMb * 1048576) { reset.hidden = false; say('حجم فایل از سقف ' + maxMb + ' مگابایت بیشتر است. فایل دیگری انتخاب کنید.', true); return; }
+        if (!/\.zip$/i.test(file.name)) { reset.hidden = false; say('فقط فایل ZIP مجاز است. فایل دیگری انتخاب کنید.', true); return; }
+        reset.hidden = true; var id = hex32(), n = Math.max(1, Math.ceil(file.size / chunkSize)), i = 0;
         btn.disabled = true; bar.hidden = false; bar.value = 0;
-        function fail(msg) { btn.disabled = false; say(msg, true); }
+        function fail(msg) { btn.disabled = false; reset.hidden = false; btn.textContent = 'تلاش دوباره'; say(msg, true); }
         function next() {
             if (i >= n) {
                 say('در حال چسباندن و بررسی بسته…', false);
