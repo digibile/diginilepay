@@ -14,9 +14,16 @@ use App\Services\UpdateService;
 $opt = ['name' => '', 'version' => '', 'out' => 'update.zip', 'desc' => ''];
 $paths = [];
 $del = [];
+$unsignedDev = in_array('--unsigned-dev', $argv, true);
+if ($unsignedDev && getenv('UPDATE_ALLOW_UNSIGNED') !== '1') {
+    fwrite(STDERR, "حالت بسته‌ی بدون امضا فقط با UPDATE_ALLOW_UNSIGNED=1 و برای توسعه مجاز است.\\n");
+    exit(1);
+}
 foreach (array_slice($argv, 1) as $a) {
     if (preg_match('/^--(name|version|out|desc)=(.*)$/s', $a, $m)) {
         $opt[$m[1]] = $m[2];
+    } elseif ($a === '--unsigned-dev') {
+        continue;
     } elseif (str_starts_with($a, '--delete=')) {
         $del[] = substr($a, 9);
     } else {
@@ -79,7 +86,7 @@ if ($manifest['files'] === [] && $del === []) {
     exit(1);
 }
 $key = (string) (getenv('UPDATE_SIGNING_KEY') ?: \App\Core\Env::get('UPDATE_SIGNING_KEY', ''));
-if (strlen($key) < 32) {
+if (!$unsignedDev && strlen($key) < 32) {
     fwrite(STDERR, "خطا: UPDATE_SIGNING_KEY باید حداقل ۳۲ نویسه باشد؛ بسته بدون امضا ساخته نمی‌شود.\n");
     exit(1);
 }
@@ -94,7 +101,10 @@ if ($zip->open($opt['out'], ZipArchive::CREATE) !== true) {
     fwrite(STDERR, "ساخت zip ممکن نشد\n");
     exit(1);
 }
-$ok = $zip->addFromString('manifest.json', $json) && $zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key));
+$ok = $zip->addFromString('manifest.json', $json);
+if (!$unsignedDev) {
+    $ok = $zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key)) && $ok;
+}
 foreach (array_keys($files) as $p) {
     $ok = $zip->addFile($root . '/' . $p, 'payload/' . $p) && $ok;
 }
@@ -103,4 +113,4 @@ if (!$ok || !$zip->close()) {
     fwrite(STDERR, "نوشتن کامل بسته ZIP ناموفق بود.\n");
     exit(1);
 }
-echo 'بسته ساخته شد: ' . $opt['out'] . ' (' . count($files) . " فایل، " . 'امضاشده' . ")\n";
+echo 'بسته ساخته شد: ' . $opt['out'] . ' (' . count($files) . " فایل، " . ($unsignedDev ? 'بدون امضا (فقط توسعه)' : 'امضاشده') . ")\n";
