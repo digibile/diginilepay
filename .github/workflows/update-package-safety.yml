@@ -22,12 +22,14 @@ jobs:
           extensions: mbstring, zip, pdo_mysql
           coverage: none
       - name: Check whitespace errors
-        run: git fetch origin main --depth=1 && git diff --check origin/main...HEAD
+        run: |
+          git fetch origin main --depth=1
+          git diff --check origin/main...HEAD
       - name: Lint changed PHP files
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD | grep -E '\\.php$' || true)
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD | grep -E '[.]php$' || true)
           if (("${#files[@]}" == 0)); then
             echo "No changed PHP files."
             exit 0
