@@ -61,7 +61,9 @@ final class UpdateService
         if ($errors) {
             return ['ok' => false, 'errors' => $errors, 'written' => []];
         }
-        file_put_contents(self::dir() . '/limits.json', json_encode($v), LOCK_EX);
+        if (@file_put_contents(self::dir() . '/limits.json', json_encode($v), LOCK_EX) === false) {
+            return ['ok' => false, 'errors' => ['ذخیره‌ی فایل limits.json ممکن نشد؛ دسترسی نوشتن storage/updates را بررسی کنید.'], 'written' => []];
+        }
         $ini = "; ساخته‌شده از پنل (به‌روزرسانی ← تنظیمات حجم آپلود). روی PHP-FPM/CGI اعمال می‌شود؛ تا ۵ دقیقه ممکن است طول بکشد.\n"
             . 'upload_max_filesize = ' . $v['php_upload_mb'] . "M\npost_max_size = " . ($v['php_upload_mb'] + 8) . "M\n"
             . 'memory_limit = ' . $v['memory_mb'] . "M\nmax_execution_time = " . $v['exec_s'] . "\nmax_input_time = " . $v['exec_s'] . "\n";
@@ -122,6 +124,7 @@ final class UpdateService
     }
     public const MAX_UNPACKED = 3000 * 1024 * 1024;
     public const MAX_FILES = 2000;
+    public const MAX_FILE_BYTES = 64 * 1024 * 1024;
     private const ROOTS = ['app/', 'resources/', 'routes/', 'public/assets/', 'database/migrations/', 'bin/', 'tests/', 'docs/'];
     private const EXACT = ['README.md', 'DEPLOY.md', 'CHANGELOG.md'];
     private const EXT = ['php', 'js', 'css', 'sql', 'md', 'json', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'woff2', 'txt', 'sh', 'bat', 'html'];
@@ -150,7 +153,24 @@ final class UpdateService
         return $d;
     }
 
-    /** مسیر هدف مجاز است؟ (بدون traversal، بدون فایل مخفی/.env/storage) */
+    /** مسیر موجود یا والد آن نباید symlink باشد تا بسته نتواند از ریشه‌ی برنامه خارج شود. */
+    private static function hasSymlinkComponent(string $p): bool
+    {
+        $current = rtrim(BASE_PATH, '/');
+        $parts = explode('/', $p);
+        foreach ($parts as $i => $part) {
+            $current .= '/' . $part;
+            if (is_link($current)) {
+                return true;
+            }
+            if ($i < count($parts) - 1 && file_exists($current) && !is_dir($current)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** مسیر هدف مجاز است؟ (بدون traversal، symlink، فایل مخفی/.env/storage) */
     public static function pathAllowed(string $p, bool $forDelete = false): bool
     {
         if (!preg_match('#^[A-Za-z0-9._\-/]{1,200}$#', $p) || str_contains($p, '..') || str_starts_with($p, '/') || str_contains($p, '//')) {
@@ -160,6 +180,9 @@ final class UpdateService
             if ($seg === '' || $seg[0] === '.') {
                 return false;
             }
+        }
+        if (self::hasSymlinkComponent($p)) {
+            return false;
         }
         if ($p === 'public/index.php' || str_starts_with($p, 'storage/')) {
             return false;
@@ -215,21 +238,50 @@ final class UpdateService
             }
             $unpacked = 0;
             $payload = [];
+            $seenEntries = [];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $st = $zip->statIndex($i);
+                if (!is_array($st)) {
+                    $res['errors'][] = 'خواندن فهرست فایل‌های ZIP ممکن نشد.';
+                    continue;
+                }
                 $n = (string) ($st['name'] ?? '');
                 if (str_ends_with($n, '/')) {
                     continue;
                 }
-                $unpacked += (int) $st['size'];
-                if ($n === 'manifest.json' || $n === 'manifest.sig') {
+                if (isset($seenEntries[$n])) {
+                    $res['errors'][] = 'نام تکراری در بسته: ' . self::safe($n);
+                    continue;
+                }
+                $seenEntries[$n] = true;
+                $entrySize = (int) ($st['size'] ?? 0);
+                $unpacked += $entrySize;
+                if ($n === 'manifest.json') {
+                    if ($entrySize > 500000) {
+                        $res['errors'][] = 'manifest.json بیش از حد بزرگ است.';
+                    }
+                    continue;
+                }
+                if ($n === 'manifest.sig') {
+                    if ($entrySize > 256) {
+                        $res['errors'][] = 'امضای بسته اندازه‌ی نامعتبر دارد.';
+                    }
+                    continue;
+                }
+                if ($entrySize < 0 || $entrySize > self::MAX_FILE_BYTES) {
+                    $res['errors'][] = 'حجم فایل از سقف مجاز ۶۴ مگابایت بیشتر است: ' . self::safe($n);
                     continue;
                 }
                 if (!str_starts_with($n, 'payload/')) {
                     $res['errors'][] = 'مسیر غیرمجاز در بسته: ' . self::safe($n);
                     continue;
                 }
-                $payload[substr($n, 8)] = $i;
+                $relative = substr($n, 8);
+                if (isset($payload[$relative])) {
+                    $res['errors'][] = 'فایل تکراری در بسته: ' . self::safe($relative);
+                    continue;
+                }
+                $payload[$relative] = $i;
             }
             if ($unpacked > self::MAX_UNPACKED) {
                 return $err('حجم بازشده‌ی بسته بیش از حد مجاز است.');

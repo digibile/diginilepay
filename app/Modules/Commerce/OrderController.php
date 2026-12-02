@@ -140,6 +140,23 @@ final class OrderController extends Controller
         $commission = (int) round($total * (float) $merchant['commission_percent'] / 100);
         try {
             $orderId = DB::tx(function () use ($merchant, $customer, $type, $plan, $qty, $products, $total, $commission) {
+                if ($type === 'installment') {
+                    $lockedCustomer = DB::one(
+                        'SELECT credit_limit, status FROM customers WHERE id = ? AND company_id = ? FOR UPDATE',
+                        [$customer['id'], $this->cid()]
+                    );
+                    if (!$lockedCustomer || $lockedCustomer['status'] !== 'active') {
+                        throw new UserError('مشتری فعال نیست.');
+                    }
+                    $available = CreditService::available($this->cid(), (int) $customer['id'], (int) $lockedCustomer['credit_limit']);
+                    if ($total > $available) {
+                        throw new UserError('مبلغ سفارش از اعتبار آزاد مشتری (' . number_format($available) . ' ریال) بیشتر است.');
+                    }
+                    $policy = CreditService::checkPolicy($this->cid(), (int) $customer['id'], $total, (int) $lockedCustomer['credit_limit']);
+                    if ($policy) {
+                        throw new UserError($policy[0]);
+                    }
+                }
                 foreach ($qty as $pid => $q) {
                     $n = DB::exec(
                         "UPDATE products SET stock = stock - ? WHERE id = ? AND company_id = ? AND status = 'active' AND stock >= ?",

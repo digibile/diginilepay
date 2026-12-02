@@ -66,7 +66,7 @@ session_start();
 $_SESSION['t'] ??= bin2hex(random_bytes(16));
 
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$f = ['host' => 'localhost', 'port' => '3306', 'name' => '', 'user' => '', 'url' => $scheme . '://' . preg_replace('/[^A-Za-z0-9.\-:]/', '', (string) ($_SERVER['HTTP_HOST'] ?? ''))];
+$f = ['host' => '127.0.0.1', 'port' => '3306', 'name' => '', 'user' => '', 'url' => $scheme . '://' . preg_replace('/[^A-Za-z0-9.\-:]/', '', (string) ($_SERVER['HTTP_HOST'] ?? ''))];
 $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ready) {

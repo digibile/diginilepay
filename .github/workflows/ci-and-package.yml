@@ -1,0 +1,88 @@
+name: CI and update package
+
+on:
+  push:
+    branches:
+      - review/diginilepay-1.0.48
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: diginilepay_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, gd, mbstring, pdo_mysql, zip, fileinfo
+          coverage: none
+
+      - name: PHP syntax check
+        run: find app public routes bin tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Configure CI environment
+        run: |
+          cat > .env <<'EOF'
+          APP_ENV=local
+          APP_DEBUG=1
+          APP_URL=http://127.0.0.1
+          APP_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_NAME=diginilepay_ci
+          DB_USER=root
+          DB_PASS=ci-root-password
+          UPDATE_ENABLED=0
+          EOF
+
+      - name: Run MySQL migrations
+        run: php bin/migrate.php
+
+      - name: Seed initial records without printing passwords
+        run: php -r 'require "app/bootstrap.php"; if (\App\Services\InitialSeed::run() === null) { exit(1); } echo "Seed OK\n";'
+
+      - name: Run smoke tests
+        run: php tests/run.php
+
+      - name: Verify phpMyAdmin SQL installation files
+        run: |
+          mysql -h 127.0.0.1 -uroot -pci-root-password -e "CREATE DATABASE diginilepay_sql_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          mysql -h 127.0.0.1 -uroot -pci-root-password diginilepay_sql_ci < database/install/schema.sql
+          mysql -h 127.0.0.1 -uroot -pci-root-password diginilepay_sql_ci < database/install/data.sql
+          COUNT="$(mysql -h 127.0.0.1 -uroot -pci-root-password -Nse 'SELECT COUNT(*) FROM schema_migrations' diginilepay_sql_ci)"
+          test "$COUNT" -ge 90
+          echo "SQL import OK: $COUNT migrations"
+
+      - name: Build panel update ZIP
+        run: |
+          php bin/make-update.php --name=diginilepay --version=1.0.48 --desc="اصلاحات پایداری، رزرو اعتبار و پرداخت" --out=diginilepay-1.0.48-update.zip app/Core/Version.php app/Modules/Lending/LoanController.php app/Modules/Commerce/OrderController.php app/Services/PaymentLinkService.php resources/views/pay/show.php app/Services/UpdateService.php app/Modules/Site/UpdateController.php tests/run.php README.md DEPLOY.md CHANGELOG.md
+          test -s diginilepay-1.0.48-update.zip
+
+      - name: Upload panel update ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: diginilepay-1.0.48-update
+          path: diginilepay-1.0.48-update.zip
+          retention-days: 14

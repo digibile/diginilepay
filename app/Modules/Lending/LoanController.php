@@ -97,7 +97,28 @@ final class LoanController extends Controller
             $this->fail('/loans/create', $errors);
         }
 
-        $id = LoanService::createPending($this->cid(), $customerId, $plan, $amount, Auth::id());
+        try {
+            $id = DB::tx(function () use ($customerId, $plan, $amount) {
+                $locked = DB::one(
+                    'SELECT credit_limit, status FROM customers WHERE id = ? AND company_id = ? FOR UPDATE',
+                    [$customerId, $this->cid()]
+                );
+                if (!$locked || $locked['status'] !== 'active') {
+                    throw new \App\Core\UserError('مشتری فعال نیست.');
+                }
+                $available = CreditService::available($this->cid(), $customerId, (int) $locked['credit_limit']);
+                if ((int) $amount > $available) {
+                    throw new \App\Core\UserError('مبلغ از اعتبار آزاد مشتری (' . number_format($available) . ' ریال) بیشتر است.');
+                }
+                $policy = CreditService::checkPolicy($this->cid(), $customerId, (int) $amount, (int) $locked['credit_limit']);
+                if ($policy) {
+                    throw new \App\Core\UserError($policy[0]);
+                }
+                return LoanService::createPending($this->cid(), $customerId, $plan, (int) $amount, Auth::id());
+            });
+        } catch (\App\Core\UserError $e) {
+            $this->fail('/loans/create', [$e->getMessage()]);
+        }
         Audit::log('loan.request', 'loan', $id, ['customer_id' => $customerId, 'principal' => $amount]);
         \App\Services\WebhookService::emit($this->cid(), 'loan.requested', ['loan_id' => $id, 'customer_id' => $customerId, 'principal' => $amount]);
         \App\Services\MessengerService::alert($this->cid(), 'loan', 'درخواست تسهیلات جدید #' . $id . ' در انتظار تأیید — /loans/' . $id);
@@ -155,7 +176,29 @@ final class LoanController extends Controller
         if ($errors) {
             $this->fail('/loans/' . $loan['id'] . '/edit', $errors);
         }
-        if (!LoanService::reprice($this->cid(), (int) $loan['id'], $plan, $amount)) {
+        try {
+            $updated = DB::tx(function () use ($loan, $plan, $amount) {
+                $locked = DB::one(
+                    'SELECT credit_limit, status FROM customers WHERE id = ? AND company_id = ? FOR UPDATE',
+                    [$loan['customer_id'], $this->cid()]
+                );
+                if (!$locked || $locked['status'] !== 'active') {
+                    throw new \App\Core\UserError('مشتری فعال نیست.');
+                }
+                $available = CreditService::available($this->cid(), (int) $loan['customer_id'], (int) $locked['credit_limit'], (int) $loan['id']);
+                if ((int) $amount > $available) {
+                    throw new \App\Core\UserError('مبلغ از اعتبار آزاد مشتری (' . number_format($available) . ' ریال) بیشتر است.');
+                }
+                $policy = CreditService::checkPolicy($this->cid(), (int) $loan['customer_id'], (int) $amount, (int) $locked['credit_limit'], (int) $loan['id']);
+                if ($policy) {
+                    throw new \App\Core\UserError($policy[0]);
+                }
+                return LoanService::reprice($this->cid(), (int) $loan['id'], $plan, (int) $amount);
+            });
+        } catch (\App\Core\UserError $e) {
+            $this->fail('/loans/' . $loan['id'] . '/edit', [$e->getMessage()]);
+        }
+        if (!$updated) {
             $this->flash('error', 'وضعیت درخواست تغییر کرده و دیگر قابل ویرایش نیست.');
             $this->redirect('/loans/' . $loan['id']);
         }

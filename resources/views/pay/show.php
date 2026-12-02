@@ -15,7 +15,10 @@ $badge = ['pending' => 'warn', 'paid' => 'ok', 'failed' => 'bad', 'cancelled' =>
         <p class="pay-card__ref">کد پیگیری: <bdi class="ltr"><?= e($r['ref_id'] ?: '—') ?></bdi></p>
         <p class="pay-card__hint">پرداخت شما با موفقیت ثبت شد. از اعتماد شما سپاسگزاریم.</p>
     <?php elseif ($st === 'pending'): ?>
-        <?php if ($gatewayOn): ?>
+        <?php if (!empty($r['authority'])): ?>
+            <p class="pay-card__hint">درخواست پرداخت قبلاً به درگاه ارسال شده یا در حال ارسال است. اگر صفحه‌ی درگاه باز است، پرداخت را همان‌جا تکمیل کنید. از شروع دوباره خودداری کنید؛ در صورت مشکل با پشتیبانی تماس بگیرید.</p>
+            <p class="pay-card__hint">این لینک تا <?= jdate($r['expires_at'], true) ?> معتبر است.</p>
+        <?php elseif ($gatewayOn): ?>
             <form method="post" action="/pay/start?t=<?= e($r['token']) ?>" class="form">
                 <?= csrf_field() ?>
                 <?php if (!empty($accounts) && count($accounts) > 1): ?>

@@ -136,8 +136,9 @@ final class UpdateController extends Controller
         $id = (string) ($_POST['id'] ?? '');
         $n = (int) ($_POST['n'] ?? 0);
         $size = (int) ($_POST['size'] ?? 0);
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
-            $out(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
+        $maxChunks = (int) ceil(UpdateService::maxZip() / (128 * 1024)) + 1;
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1 || $n > $maxChunks || $size < 100 || $size > UpdateService::maxZip()) {
+            $out(['ok' => false, 'error' => 'پارامتر یا اندازه‌ی آپلود نامعتبر است.']);
         }
         $dir = UpdateService::dir('up-' . $id);
         $asm = UpdateService::dir() . '/asm-' . $id . '.zip';

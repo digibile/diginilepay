@@ -31,36 +31,52 @@ final class PaymentLinkService
         if (!in_array($kind, ['installment', 'topup'], true) || $amount <= 0) {
             throw new UserError('مبلغ یا نوع پرداخت معتبر نیست.');
         }
-        if (!DB::one('SELECT id FROM customers WHERE id = ? AND company_id = ?', [$customerId, $companyId])) {
-            throw new UserError('مشتری یافت نشد.');
-        }
-        if ($kind === 'installment') {
-            $inst = DB::one(
-                "SELECT i.amount, i.paid_amount FROM installments i JOIN loans l ON l.id = i.loan_id
-                 WHERE i.id = ? AND i.company_id = ? AND l.customer_id = ? AND l.status = 'active'",
-                [$installmentId, $companyId, $customerId]
-            ) ?? throw new UserError('قسط یافت نشد یا تسهیلات فعال نیست.');
-            $remaining = (int) $inst['amount'] - (int) $inst['paid_amount'];
-            if ($remaining <= 0) {
-                throw new UserError('این قسط قبلاً تسویه شده است.');
+        return DB::tx(function () use ($companyId, $kind, $customerId, $installmentId, $amount, $userId, $note) {
+            if (!DB::one('SELECT id FROM customers WHERE id = ? AND company_id = ? FOR UPDATE', [$customerId, $companyId])) {
+                throw new UserError('مشتری یافت نشد.');
             }
-            if ($amount > $remaining) {
-                throw new UserError('مبلغ از باقی‌مانده قسط (' . number_format($remaining) . ' ریال) بیشتر است.');
+            if ($kind === 'installment') {
+                $inst = DB::one(
+                    "SELECT i.amount, i.paid_amount, l.customer_id, l.status AS loan_status
+                     FROM installments i JOIN loans l ON l.id = i.loan_id
+                     WHERE i.id = ? AND i.company_id = ? AND l.customer_id = ? FOR UPDATE",
+                    [$installmentId, $companyId, $customerId]
+                ) ?? throw new UserError('قسط یافت نشد یا تسهیلات فعال نیست.');
+                if ($inst['loan_status'] !== 'active') {
+                    throw new UserError('قسط یافت نشد یا تسهیلات فعال نیست.');
+                }
+                $remaining = (int) $inst['amount'] - (int) $inst['paid_amount'];
+                if ($remaining <= 0) {
+                    throw new UserError('این قسط قبلاً تسویه شده است.');
+                }
+                if ($amount > $remaining) {
+                    throw new UserError('مبلغ از باقی‌مانده قسط (' . number_format($remaining) . ' ریال) بیشتر است.');
+                }
+                $inFlight = DB::one(
+                    "SELECT id FROM payment_requests
+                     WHERE company_id = ? AND installment_id = ? AND status = 'pending' AND authority IS NOT NULL
+                     LIMIT 1 FOR UPDATE",
+                    [$companyId, $installmentId]
+                );
+                if ($inFlight) {
+                    throw new UserError('برای این قسط یک پرداخت به درگاه ارسال شده یا در حال ارسال است. ابتدا وضعیت همان پرداخت را مشخص کنید.');
+                }
+                DB::exec(
+                    "UPDATE payment_requests SET status = 'cancelled'
+                     WHERE company_id = ? AND installment_id = ? AND status = 'pending' AND authority IS NULL",
+                    [$companyId, $installmentId]
+                );
             }
-        }
-        // لینک معلق قبلی برای همین قسط باطل می‌شود تا هم‌زمان دو لینک فعال نباشد
-        if ($kind === 'installment') {
-            DB::exec("UPDATE payment_requests SET status = 'cancelled' WHERE installment_id = ? AND status = 'pending'", [$installmentId]);
-        }
-        $token = bin2hex(random_bytes(20));
-        $id = DB::insert(
-            'INSERT INTO payment_requests (company_id, token, kind, customer_id, installment_id, amount, status, note, expires_at, created_by, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$companyId, $token, $kind, $customerId, $installmentId, $amount, 'pending', $note !== '' ? $note : null,
-                date('Y-m-d H:i:s', time() + self::TTL_HOURS * 3600), $userId, date('Y-m-d H:i:s')]
-        );
-        Audit::log('payreq.create', 'payment_request', $id, ['kind' => $kind, 'amount' => $amount, 'installment' => $installmentId], $companyId);
-        return ['id' => $id, 'token' => $token];
+            $token = bin2hex(random_bytes(20));
+            $id = DB::insert(
+                'INSERT INTO payment_requests (company_id, token, kind, customer_id, installment_id, amount, status, note, expires_at, created_by, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$companyId, $token, $kind, $customerId, $installmentId, $amount, 'pending', $note !== '' ? $note : null,
+                    date('Y-m-d H:i:s', time() + self::TTL_HOURS * 3600), $userId, date('Y-m-d H:i:s')]
+            );
+            Audit::log('payreq.create', 'payment_request', $id, ['kind' => $kind, 'amount' => $amount, 'installment' => $installmentId], $companyId);
+            return ['id' => $id, 'token' => $token];
+        });
     }
 
     /** درخواست را با توکن می‌خواند؛ منقضی‌ها را در همین لحظه منقضی می‌کند. */
@@ -97,21 +113,41 @@ final class PaymentLinkService
         if ($req['status'] !== 'pending') {
             throw new UserError('این لینک دیگر قابل پرداخت نیست.');
         }
-        // مبلغ قسط ممکن است بین ساخت لینک و پرداخت تغییر کرده باشد
         if ($req['kind'] === 'installment') {
-            $inst = DB::one('SELECT amount, paid_amount FROM installments WHERE id = ?', [$req['installment_id']]);
+            $inst = DB::one(
+                'SELECT amount, paid_amount FROM installments WHERE id = ? AND company_id = ?',
+                [$req['installment_id'], $cid]
+            );
             if (!$inst || (int) $inst['amount'] - (int) $inst['paid_amount'] < (int) $req['amount']) {
-                DB::exec("UPDATE payment_requests SET status = 'cancelled' WHERE id = ? AND status = 'pending'", [$req['id']]);
+                DB::exec("UPDATE payment_requests SET status = 'cancelled' WHERE id = ? AND company_id = ? AND status = 'pending'", [$req['id'], $cid]);
                 throw new UserError('وضعیت قسط تغییر کرده است؛ لینک جدید بگیرید.');
             }
         }
+
+        $claim = 'starting:' . bin2hex(random_bytes(16));
+        $claimed = DB::exec(
+            "UPDATE payment_requests SET authority = ?
+             WHERE id = ? AND company_id = ? AND status = 'pending' AND authority IS NULL",
+            [$claim, $req['id'], $cid]
+        );
+        if ($claimed !== 1) {
+            throw new UserError('این لینک قبلاً برای شروع پرداخت استفاده شده یا پرداختی در جریان است. برای جلوگیری از پرداخت تکراری، دوباره شروع نکنید؛ وضعیت را از پنل بررسی کنید.');
+        }
+
         $callback = preg_replace('#/pay\?t=.*$#', '/pay/return?t=' . $req['token'], self::url($req['token'])) ?? '';
         try {
             $r = Gateways::run($cid, $res, static fn ($g) => $g->request($req, $callback, 'پرداخت ' . ($req['kind'] === 'installment' ? 'قسط' : 'شارژ کیف پول') . ' - ' . $req['full_name']));
-        } catch (\RuntimeException $e) {
-            throw new UserError($e->getMessage());
+        } catch (\Throwable $e) {
+            throw new UserError('پاسخ قطعی از درگاه دریافت نشد. برای جلوگیری از پرداخت تکراری این لینک را دوباره شروع نکنید؛ وضعیت پرداخت باید از پنل بررسی شود.');
         }
-        DB::exec('UPDATE payment_requests SET gateway = ?, authority = ?, gateway_account_id = ? WHERE id = ?', [$gw->name(), $r['authority'], $res['acct']['id'] ?? null, $req['id']]);
+        $saved = DB::exec(
+            "UPDATE payment_requests SET gateway = ?, authority = ?, gateway_account_id = ?
+             WHERE id = ? AND company_id = ? AND status = 'pending' AND authority = ?",
+            [$gw->name(), $r['authority'], $res['acct']['id'] ?? null, $req['id'], $cid, $claim]
+        );
+        if ($saved !== 1) {
+            throw new UserError('وضعیت لینک هنگام شروع پرداخت تغییر کرد؛ از پرداخت مجدد خودداری کنید و وضعیت را از پنل بررسی کنید.');
+        }
         return $r['url'];
     }
 
@@ -124,7 +160,11 @@ final class PaymentLinkService
         if ($req['status'] === 'paid') {
             return ['status' => 'paid', 'message' => 'این پرداخت قبلاً ثبت شده است.'];
         }
-        if ($req['status'] !== 'pending' || !$req['authority']) {
+        $authority = (string) ($req['authority'] ?? '');
+        if (str_starts_with($authority, 'starting:')) {
+            return ['status' => 'pending', 'message' => 'درخواست پرداخت در حال ارسال به درگاه است؛ از شروع دوباره خودداری کنید.'];
+        }
+        if ($req['status'] !== 'pending' || $authority === '') {
             return ['status' => $req['status'], 'message' => 'این لینک دیگر قابل پرداخت نیست.'];
         }
         $cid = (int) $req['company_id'];
