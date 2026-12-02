@@ -24,10 +24,28 @@ final class SmsManager
      * @param array{type?:string,template?:string,request_id?:string,notification_id?:int,user_id?:int,pattern?:array{0:string,1:array<string,string>},stored_body?:string} $o
      * @return array{ok:bool,status:string,id:int,error:string,duplicate:bool}
      */
+    /** شماره ایرانی را محلی و مقصد خارجی را فقط با پیش‌شماره صریح + یا 00 به E.164 تبدیل می‌کند. */
+    public static function normalizeRecipient(string $mobile): string
+    {
+        $iran = \App\Core\Fields::mobile($mobile);
+        if ($iran !== '') {
+            return $iran;
+        }
+        $raw = trim($mobile);
+        if (!str_starts_with($raw, '+') && !str_starts_with($raw, '00')) {
+            return '';
+        }
+        $digits = preg_replace('/\D/', '', \App\Core\Fields::digits($raw)) ?? '';
+        if (str_starts_with($digits, '00')) {
+            $digits = substr($digits, 2);
+        }
+        return preg_match('/^[1-9]\d{7,14}$/', $digits) ? '+' . $digits : '';
+    }
+
     public static function send(int $companyId, string $mobile, string $body, array $o = []): array
     {
         $type = $o['type'] ?? 'notify';
-        $mobile = \App\Core\Fields::mobile($mobile) ?: (preg_replace('/\D/', '', $mobile) ?? '');
+        $mobile = self::normalizeRecipient($mobile);
         $rid = $o['request_id'] ?? ($type . ':' . bin2hex(random_bytes(10)));
         $stored = mb_substr($o['stored_body'] ?? $body, 0, 590);
         $dup = DB::one('SELECT id, status, error_text FROM sms_messages WHERE company_id = ? AND request_id = ?', [$companyId, $rid]);
