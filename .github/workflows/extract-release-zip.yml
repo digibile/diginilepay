@@ -1,6 +1,7 @@
 name: Extract full release ZIP into repository
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
