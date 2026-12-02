@@ -5,7 +5,6 @@
 .sms-provider-tile { align-items: center; min-width: 0; }
 .sms-provider-tile__body { display: grid; gap: 3px; min-width: 0; }
 .sms-provider-tile__body strong { overflow-wrap: anywhere; }
-.sms-provider-tile__body small { color: var(--c-muted); }
 .sms-provider-tile__caps { font-size: .75rem; }
 .sms-provider-tile > .badge { margin-inline-start: auto; flex: 0 0 auto; }
 @media (max-width: 640px) {
