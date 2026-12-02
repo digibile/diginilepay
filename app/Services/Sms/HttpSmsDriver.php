@@ -22,7 +22,7 @@ abstract class HttpSmsDriver implements SmsDriver
         return Integrations::get($key, $this->cid);
     }
 
-    /** 0912… ← ورودی؛ قالب‌ها: local=09xxxxxxxxx ، intl=989xxxxxxxxx ، plus=+989xxxxxxxxx */
+    /** شماره ایرانی یا E.164؛ قالب intl بدون +، قالب plus با + و local برای شماره ایرانی */
     protected static function mobile(string $m, string $fmt = 'local'): string
     {
         $raw = trim($m);
