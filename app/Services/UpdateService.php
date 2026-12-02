@@ -451,7 +451,9 @@ final class UpdateService
                 $touched[$d] = true;
                 self::copyTo(BASE_PATH . '/' . $d, $backup . '/files/' . $d);
             }
-            file_put_contents($backup . '/index.json', json_encode($touched, JSON_UNESCAPED_UNICODE));
+            if (@file_put_contents($backup . '/index.json', json_encode($touched, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) {
+                throw new \RuntimeException('ثبت فهرست پشتیبان ممکن نشد؛ فضای دیسک و دسترسی storage/updates را بررسی کنید.');
+            }
             $say('پشتیبان فایل‌ها گرفته شد (' . count($touched) . ' مسیر) در storage/updates/backup/' . $id);
             foreach ($changes as $f) {
                 $data = (string) $zip->getFromName('payload/' . $f['path']);
@@ -470,6 +472,7 @@ final class UpdateService
             $zip->close();
             foreach ($m['delete'] as $d) {
                 @unlink(BASE_PATH . '/' . $d);
+                self::mirrorDelete($d, $say);
                 $say('حذف: ' . $d);
             }
             if (function_exists('opcache_reset')) {
@@ -520,27 +523,39 @@ final class UpdateService
     /** بازگردانی فایل‌های آخرین به‌روزرسانی نصب‌شده (مهاجرت‌ها برنمی‌گردند). */
     public static function rollback(int $id, int $userId): array
     {
-        $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
-        if (!$row || $row['status'] !== 'applied') {
-            return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+        $lockF = @fopen(self::dir() . '/.lock', 'c');
+        if (!$lockF || !flock($lockF, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lockF)) {
+                fclose($lockF);
+            }
+            return ['ok' => false, 'error' => 'یک نصب یا بازگردانی دیگر در حال اجراست.'];
         }
-        if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
-            return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+        try {
+            $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
+            if (!$row || $row['status'] !== 'applied') {
+                return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+            }
+            if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
+                return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+            }
+            $dir = self::dir('backup') . '/' . $id;
+            $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
+            if (!is_array($idx)) {
+                return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
+            }
+            $log = (array) preg_split('/\n/', (string) $row['log']);
+            $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
+            $ok = self::restore($dir, $idx);
+            $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
+            return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
+        } finally {
+            flock($lockF, LOCK_UN);
+            fclose($lockF);
         }
-        $dir = self::dir('backup') . '/' . $id;
-        $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
-        if (!is_array($idx)) {
-            return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
-        }
-        $log = (array) preg_split('/\n/', (string) $row['log']);
-        $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
-        $ok = self::restore($dir, $idx);
-        $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
-        }
-        self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
-        return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
     }
 
     /** @param array<string,bool> $touched */
@@ -573,9 +588,11 @@ final class UpdateService
             $dest = BASE_PATH . '/' . $p;
             if ($existed) {
                 $src = $backup . '/files/' . $p;
-                $all = is_file($src) && @copy($src, $dest) && $all;
-            } elseif (is_file($dest)) {
-                $all = @unlink($dest) && $all;
+                $restored = is_file($src) && @copy($src, $dest);
+                $all = $restored && self::mirrorRestored((string) $p, true) && $all;
+            } else {
+                $removed = !is_file($dest) || @unlink($dest);
+                $all = $removed && self::mirrorRestored((string) $p, false) && $all;
             }
         }
         return $all;
@@ -585,6 +602,46 @@ final class UpdateService
      * چیدمان «dbp + public_html جدا»: فایل‌های public/assets/ را به PUBLIC_MIRROR (مثلاً .../public_html) هم کپی می‌کند
      * تا CSS/JS سایت همراه بروزرسانی عوض شوند. اختیاری و فقط وقتی PUBLIC_MIRROR در .env باشد.
      */
+    /** همگام‌سازی فایل آینه پس از بازگردانی یا rollback */
+    private static function mirrorRestored(string $path, bool $existed): bool
+    {
+        if (!str_starts_with($path, 'public/assets/')) {
+            return true;
+        }
+        $root = rtrim((string) Env::get('PUBLIC_MIRROR', ''), '/');
+        if ($root === '' || !is_dir($root)) {
+            return true;
+        }
+        $dest = $root . '/' . substr($path, 7);
+        if (!$existed) {
+            return !is_file($dest) || @unlink($dest);
+        }
+        $src = BASE_PATH . '/' . $path;
+        if (!is_file($src)) {
+            return false;
+        }
+        if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
+            return false;
+        }
+        return @copy($src, $dest);
+    }
+
+    /** حذف فایل آینه هم‌زمان با حذف فایل public/assets در بسته */
+    private static function mirrorDelete(string $path, callable $say): void
+    {
+        if (!str_starts_with($path, 'public/assets/')) {
+            return;
+        }
+        $root = rtrim((string) Env::get('PUBLIC_MIRROR', ''), '/');
+        if ($root === '' || !is_dir($root)) {
+            return;
+        }
+        $dest = $root . '/' . substr($path, 7);
+        if (is_file($dest) && !@unlink($dest)) {
+            $say('هشدار: حذف فایل از PUBLIC_MIRROR ممکن نشد: ' . $path);
+        }
+    }
+
     private static function mirrorAsset(string $path, string $data, callable $say): void
     {
         $root = rtrim((string) \App\Core\Env::get('PUBLIC_MIRROR', ''), '/');
