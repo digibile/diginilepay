@@ -316,13 +316,53 @@ final class LoanController extends Controller
         }
 
         // شرط status='pending' در سرویس از تأیید دوباره هم‌زمان جلوگیری می‌کند
-        $ok = DB::tx(function () use ($loan) {
-            if (!LoanService::activate($loan, Auth::id())) {
-                return false;
-            }
-            Audit::log('loan.approve', 'loan', (int) $loan['id'], ['principal' => (int) $loan['principal']]);
-            return true;
-        });
+        try {
+            $ok = DB::tx(function () use ($loan) {
+                // قفل مشتری، رزرو اعتبار و بررسی سیاست‌ها را تا پایان فعال‌سازی اتمیک می‌کند.
+                $lockedCustomer = DB::one(
+                    'SELECT credit_limit, status FROM customers WHERE id = ? AND company_id = ? FOR UPDATE',
+                    [$loan['customer_id'], $this->cid()]
+                );
+                if (!$lockedCustomer || $lockedCustomer['status'] !== 'active') {
+                    throw new UserError('مشتری فعال نیست.');
+                }
+                $lockedLoan = DB::one(
+                    'SELECT * FROM loans WHERE id = ? AND company_id = ? FOR UPDATE',
+                    [$loan['id'], $this->cid()]
+                );
+                if (!$lockedLoan || $lockedLoan['status'] !== 'pending') {
+                    return false;
+                }
+                if ((int) $lockedLoan['requested_by'] === Auth::id()) {
+                    throw new UserError('درخواست‌دهنده نمی‌تواند همان درخواست را تأیید کند.');
+                }
+                $available = CreditService::available($this->cid(), (int) $lockedLoan['customer_id'], (int) $lockedCustomer['credit_limit'], (int) $lockedLoan['id']);
+                if ((int) $lockedLoan['principal'] > $available) {
+                    throw new UserError('اعتبار آزاد مشتری برای تأیید کافی نیست.');
+                }
+                $policy = CreditService::checkPolicy($this->cid(), (int) $lockedLoan['customer_id'], (int) $lockedLoan['principal'], (int) $lockedCustomer['credit_limit'], (int) $lockedLoan['id']);
+                if ($policy) {
+                    throw new UserError($policy[0]);
+                }
+                if (CreditService::guarantorMissing($this->cid(), (int) $lockedLoan['id'], (int) $lockedLoan['principal'])) {
+                    throw new UserError('سیاست اعتباری: برای این مبلغ ثبت دست‌کم یک ضامن لازم است.');
+                }
+                if ((int) CreditService::policy($this->cid())['require_docs'] === 1) {
+                    $missing = \App\Services\DocumentService::missing($this->cid(), (int) $lockedLoan['customer_id']);
+                    if ($missing) {
+                        throw new UserError('سیاست اعتباری: مدرک تأییدشده‌ی «' . implode('، ', $missing) . '» برای مشتری ثبت نشده است (بخش «بررسی مدارک»).');
+                    }
+                }
+                if (!LoanService::activate($lockedLoan, Auth::id())) {
+                    return false;
+                }
+                Audit::log('loan.approve', 'loan', (int) $lockedLoan['id'], ['principal' => (int) $lockedLoan['principal']]);
+                return true;
+            });
+        } catch (UserError $e) {
+            $this->flash('error', $e->getMessage());
+            $this->redirect('/loans/' . $loan['id']);
+        }
         $ok && \App\Services\WebhookService::emit($this->cid(), 'loan.approved', ['loan_id' => (int) $loan['id'], 'customer_id' => (int) $loan['customer_id'], 'principal' => (int) $loan['principal']]);
         $this->flash($ok ? 'success' : 'error', $ok ? 'تسهیلات تأیید و جدول اقساط ایجاد شد.' : 'این درخواست دیگر در وضعیت انتظار نیست.');
         $this->redirect('/loans/' . $loan['id']);
