@@ -1,0 +1,33 @@
+نصب آسان «دیجی بایل پی» روی هاست اشتراکی cPanel
+
+پیش‌نیاز
+- PHP 8.3 (حداقل 8.1): cPanel ← «MultiPHP Manager» ← دامنه را روی ea-php83 بگذارید.
+- افزونه‌ها (cPanel ← «Select PHP Version / MultiPHP INI Editor» یا «Extensions»): pdo_mysql، mbstring، fileinfo، openssl، curl، gd، zip.
+- ماژول mod_rewrite روی هاست‌های cPanel به‌صورت پیش‌فرض فعال است.
+
+مراحل
+1) cPanel ← «MySQL Database Wizard»: یک دیتابیس و یک کاربر بسازید، کاربر را با «همه‌ی دسترسی‌ها» به دیتابیس وصل کنید. نام دیتابیس و کاربر معمولاً با پیشوند حساب‌تان است (مثلاً cpuser_dbp).
+2) cPanel ← «File Manager» ← پوشه‌ی public_html (یا پوشه‌ی دامنه‌ی افزودنی): فایل digi-bile-pay-cpanel.zip را Upload و روی آن Extract کنید تا همه‌ی محتوا مستقیماً داخل public_html باشد (نه داخل یک پوشه‌ی تو در تو). فایل .htaccess (پنهان) هم باید آنجا باشد؛ در File Manager گزینه‌ی Show Hidden Files را بزنید.
+3) در مرورگر https://دامنه-شما/install.php را باز کنید. اگر نیازمندی‌ها سبز بود، مشخصات دیتابیس (Host معمولاً localhost) و آدرس سایت (https://دامنه-شما) را وارد و «نصب» را بزنید.
+4) رمز اولیه‌ی superadmin و dbp_admin فقط همان لحظه نمایش داده می‌شود؛ ذخیره‌اش کنید و بعد از اولین ورود عوضش کنید. ورود پنل مدیریت: https://دامنه-شما/manage/login
+5) نصب‌کننده خودش را پاک می‌کند؛ اگر public/install.php هنوز هست، دستی حذفش کنید.
+
+کرون‌ها (cPanel ← «Cron Jobs»)  — USER را با نام کاربری cPanel عوض کنید
+0 9  * * *  /usr/local/bin/ea-php83 /home/USER/public_html/bin/notify.php
+5 0  * * *  /usr/local/bin/ea-php83 /home/USER/public_html/bin/snapshot.php
+10 0 * * *  /usr/local/bin/ea-php83 /home/USER/public_html/bin/accrue-late-fees.php
+30 2 * * *  /usr/local/bin/ea-php83 /home/USER/public_html/bin/backup.php
+(اگر مسیر ea-php83 روی هاست شما فرق دارد، از پشتیبانی هاست یا «Select PHP Version» بپرسید.)
+
+اگر صفحه باز نشد
+- خطای 500: نسخه‌ی PHP را بررسی کنید؛ فایل .htaccess ریشه باید کنار پوشه‌ی public باشد.
+- صفحه‌ی خالی یا خطا: در فایل .env مقدار APP_DEBUG=1 بگذارید، خطا را ببینید و storage/logs/app.log را بخوانید؛ بعد حتماً APP_DEBUG=0.
+- دسترسی نوشتن روی پوشه‌ی storage باید برای PHP باز باشد (معمولاً 755 کافی است؛ 775 اگر لازم شد).
+
+نکته‌ها و محدودیت‌ها
+- بروزرسانی از پنل (/updates): نصب‌کننده UPDATE_ENABLED=1 را در .env می‌گذارد. آپلود بسته در /updates «تکه‌تکه» انجام می‌شود (تا 3000 مگابایت) و به سقف PHP هاست وابسته نیست؛ بدون root و بدون MultiPHP هم کار می‌کند. روش جایگزین: ZIP را با File Manager/FTP در storage/updates/incoming بگذارید.
+- نصب روی زیرپوشه‌ی آدرس (مثل site.ir/pay/) پشتیبانی نمی‌شود؛ دامنه یا زیردامنه‌ی مستقل لازم است.
+- نصب‌کننده و برنامه با MySQL/MariaDB واقعی هاست شما آزموده نشده‌اند (آزمون‌ها روی SQLite بوده)؛ اول روی یک زیردامنه‌ی آزمایشی نصب کنید.
+- اجرای فرمان‌های SSH لازم نیست؛ ولی بعضی مایگریشن‌ها (فایل‌های .php) فقط با «php bin/migrate.php» اجرا می‌شوند؛ نصب‌کننده‌ی وب این کار را برای شما می‌کند. برای بروزرسانی‌های بعدی از «بروزرسانی» داخل پنل استفاده کنید.
+- از فایل .env و storage/app.key (بعد از نصب) پشتیبان جدا نگه دارید؛ کلیدهای رمزشده‌ی پنل به آن وابسته‌اند.
+- بعد از نصب، در فایل .env بگذارید: UPDATE_ENABLED=1 و UPDATE_SIGNING_KEY=یک رشته‌ی تصادفی ۳۲+ نویسه اگر می‌خواهید از پنل بروزرسانی کنید.

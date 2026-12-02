@@ -1,0 +1,5 @@
+.pg-products .product-form { max-width: 880px; }
+
+.pg-products .product-image { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+.pg-products .product-image .field { flex: 1 1 260px; }
+.pg-products .product-image__img { width: 88px; height: 88px; object-fit: cover; border-radius: 14px; border: 1px solid var(--c-border); }

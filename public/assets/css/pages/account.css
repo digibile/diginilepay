@@ -1,0 +1,11 @@
+.pg-account .account-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--sp-4); margin-top: var(--sp-3); }
+.pg-account .account-facts dt { color: var(--c-muted); font-size: .82rem; }
+.pg-account .account-facts dd { font-weight: 700; }
+.pg-account .password-form { max-width: 880px; }
+.pg-account .perm-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.pg-account .mfa-card { display: grid; gap: var(--sp-3); }
+.pg-account .mfa-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.pg-account .mfa-secret { font-family: ui-monospace, monospace; font-size: 1.3rem; letter-spacing: .12em; font-weight: 700; word-break: break-all; }
+.pg-account .mfa-uri { word-break: break-all; font-size: .75rem; }
+.pg-account .mfa-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); list-style: none; padding: 0; font-family: ui-monospace, monospace; font-weight: 700; }
+.pg-account .mfa-steps { padding-inline-start: 1.2rem; display: grid; gap: var(--sp-1); }

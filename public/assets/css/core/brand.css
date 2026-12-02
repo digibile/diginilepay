@@ -1,0 +1,7 @@
+.brand-mark {
+    display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: #fff; flex: 0 0 auto;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--c-primary) 82%, #fff), var(--c-primary) 45%, var(--c-accent) 160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 8px 18px -8px color-mix(in srgb, var(--c-primary) 75%, transparent);
+}
+.brand-mark .icon { stroke: #fff; }
+.brand-logo { border-radius: 11px; object-fit: contain; }

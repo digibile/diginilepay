@@ -1,0 +1,15 @@
+.pg-voice .voice-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-3); margin: 0; }
+.pg-voice .voice-meta dt { color: var(--c-ink-2); font-size: .85rem; }
+.pg-voice .voice-meta dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.pg-voice .voice-summary { margin-top: var(--sp-3); line-height: 1.9; }
+.pg-voice .voice-chat { display: grid; gap: var(--sp-3); margin-block: var(--sp-3); }
+.pg-voice .voice-msg { max-width: 78%; padding: 10px 14px; border-radius: 16px; background: var(--c-primary-l); overflow-wrap: anywhere; }
+.pg-voice .voice-msg p { margin: 4px 0 0; line-height: 1.9; }
+.pg-voice .voice-msg--agent { justify-self: end; background: var(--c-card-2, var(--c-line)); }
+.pg-voice .voice-msg audio { width: 100%; margin-top: 6px; }
+.pg-voice .voice-url { overflow-wrap: anywhere; }
+.pg-voice .voice-proto { line-height: 2.2; }
+@media (max-width: 700px) { .pg-voice .voice-msg { max-width: 100%; } }
+.pg-voice .voice-code { overflow-x: auto; padding: 14px 16px; border-radius: 12px; background: var(--c-card-2, var(--c-primary-l)); line-height: 1.7; font-size: .85rem; white-space: pre; }
+.pg-voice .voice-check { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pg-voice pre { overflow-x: auto; padding: 12px 14px; border-radius: 12px; background: var(--c-card-2, var(--c-line-2)); font-size: .85rem; }

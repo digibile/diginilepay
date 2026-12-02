@@ -1,0 +1,28 @@
+/* Vazirmatn (SIL OFL 1.1، مجوز در assets/fonts/OFL.txt) به‌صورت محلی بارگذاری می‌شود؛ بدون CDN */
+@font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 400; font-display: swap; src: url("../../fonts/Vazirmatn-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 600; font-display: swap; src: url("../../fonts/Vazirmatn-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 700; font-display: swap; src: url("../../fonts/Vazirmatn-Bold.woff2") format("woff2"); }
+body {
+    font-family: var(--font-fa);
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--c-ink);
+    background: var(--c-bg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "kern";
+}
+h1 { font-size: 1.5rem; line-height: 1.4; font-weight: 800; letter-spacing: -.012em; }
+h2 { font-size: 1.0625rem; line-height: 1.5; font-weight: 700; letter-spacing: -.005em; }
+h3 { font-size: .98rem; font-weight: 700; }
+small, .hint { color: var(--c-muted); font-size: .84rem; }
+.hint { margin-block: var(--sp-2); }
+a { color: var(--c-primary); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ltr { direction: ltr; text-align: right; unicode-bidi: plaintext; }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+.num, .stat-card__value, .table td, .chart text { font-variant-numeric: tabular-nums lining-nums; }
+.eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .04em; color: var(--c-primary); }
+.muted { color: var(--c-muted); }
+::selection { background: color-mix(in srgb, var(--c-primary) 28%, transparent); }
+:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; border-radius: 4px; }

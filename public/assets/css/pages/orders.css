@@ -1,0 +1,7 @@
+.pg-orders .order-form { max-width: 960px; }
+.pg-orders .order-qty { width: 90px; }
+.pg-orders .order-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--sp-4); margin-top: var(--sp-4); }
+.pg-orders .order-facts dt { color: var(--c-muted); font-size: .82rem; }
+.pg-orders .order-facts dd { font-weight: 700; }
+
+.pg-orders .order-cancel { display: flex; flex-wrap: wrap; gap: var(--sp-3); } .pg-orders .order-cancel .input { flex: 1 1 260px; min-width: 0; }

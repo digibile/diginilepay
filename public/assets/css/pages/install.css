@@ -1,0 +1,25 @@
+:root { --bg: #f6f7fb; --fg: #1b2333; --card: #fff; --line: #dfe3ee; --acc: #2457d6; --ok: #137a45; --bad: #b3261e; --warn: #9a6200; --mut: #5b6478; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111522; --fg: #e8ebf5; --card: #1a2030; --line: #2c3550; --acc: #6f97ff; --ok: #4cc58a; --bad: #ff7b72; --warn: #e5b04a; --mut: #9aa4bd; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.8 Tahoma, "Vazirmatn", system-ui, sans-serif; }
+.ins { max-width: 640px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left)); }
+.ins h1 { font-size: 1.5rem; margin: 0 0 16px; }
+.ins h2 { font-size: 1.05rem; margin: 22px 0 8px; }
+.ins form, .ins__c, .ins__t { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.ins__c { list-style: none; margin: 0; }
+.ins__c li::before { display: inline-block; width: 1.4em; font-weight: 700; }
+.ins__c .ok { color: var(--ok); } .ins__c .ok::before { content: "✓"; }
+.ins__c .bad { color: var(--bad); } .ins__c .bad::before { content: "✗"; }
+.ins__c .warn { color: var(--warn); } .ins__c .warn::before { content: "!"; }
+.ins label { display: block; margin-block: 10px; color: var(--mut); font-size: .9rem; }
+.ins input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; }
+.ins__g { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.ins__g + .ins__g { grid-template-columns: 1fr 1fr; }
+.ins__btn { display: inline-block; margin-top: 14px; padding: 11px 22px; border: 0; border-radius: 12px; background: var(--acc); color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.ins__err { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bad); color: var(--bad); }
+.ins__ok { color: var(--ok); font-weight: 700; font-size: 1.1rem; }
+.ins__hint, .ins__msg { color: var(--mut); font-size: .9rem; }
+.ins__t { width: 100%; border-collapse: collapse; }
+.ins__t th, .ins__t td { padding: 8px; text-align: start; border-bottom: 1px solid var(--line); }
+.ins .ltr, .ins code { direction: ltr; unicode-bidi: embed; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .ins__g, .ins__g + .ins__g { grid-template-columns: 1fr; } }

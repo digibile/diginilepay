@@ -1,0 +1,86 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * ساخت بسته‌ی به‌روزرسانی امضاشده برای نصب از پنل (/updates).
+ *   php bin/make-update.php --name="نام" --version=2026.11.25 --out=update.zip [--desc="توضیح"] [--delete=مسیر ...] مسیر1 مسیر2 ...
+ * مسیرها نسبت به ریشه‌ی پروژه‌اند (فایل یا پوشه). امضا: UPDATE_SIGNING_KEY از .env یا متغیر محیطی؛ بدون کلید بسته‌ی بدون امضا ساخته می‌شود.
+ */
+require dirname(__DIR__) . '/app/bootstrap.php';
+
+use App\Services\UpdateService;
+
+$opt = ['name' => '', 'version' => '', 'out' => 'update.zip', 'desc' => ''];
+$paths = [];
+$del = [];
+foreach (array_slice($argv, 1) as $a) {
+    if (preg_match('/^--(name|version|out|desc)=(.*)$/s', $a, $m)) {
+        $opt[$m[1]] = $m[2];
+    } elseif (str_starts_with($a, '--delete=')) {
+        $del[] = substr($a, 9);
+    } else {
+        $paths[] = $a;
+    }
+}
+if ($opt['name'] === '' || !preg_match('/^[0-9A-Za-z._\-]{1,30}$/', $opt['version']) || (!$paths && !$del)) {
+    fwrite(STDERR, "استفاده: php bin/make-update.php --name=NAME --version=1.0.1 [--out=update.zip] [--desc=...] [--delete=path] path...\n");
+    exit(1);
+}
+$root = BASE_PATH;
+$files = [];
+$add = static function (string $rel) use (&$files, $root): void {
+    $rel = ltrim(str_replace('\\', '/', $rel), './');
+    $full = $root . '/' . $rel;
+    if (is_dir($full)) {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($full, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->isFile()) {
+                $files[substr($f->getPathname(), strlen($root) + 1)] = true;
+            }
+        }
+    } elseif (is_file($full)) {
+        $files[$rel] = true;
+    } else {
+        fwrite(STDERR, "پیدا نشد: $rel\n");
+        exit(1);
+    }
+};
+foreach ($paths as $p) {
+    $add($p);
+}
+ksort($files);
+$manifest = ['name' => $opt['name'], 'version' => $opt['version'], 'description' => $opt['desc'], 'created_at' => date('c'), 'files' => [], 'delete' => array_values($del)];
+foreach (array_keys($files) as $p) {
+    if (!UpdateService::pathAllowed($p)) {
+        fwrite(STDERR, "مسیر مجاز نیست (نادیده گرفته شد): $p\n");
+        unset($files[$p]);
+        continue;
+    }
+    $manifest['files'][$p] = hash_file('sha256', $root . '/' . $p);
+}
+foreach ($del as $d) {
+    if (!UpdateService::pathAllowed($d, true)) {
+        fwrite(STDERR, "مسیر حذف مجاز نیست: $d\n");
+        exit(1);
+    }
+}
+$json = json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+$zip = new ZipArchive();
+@unlink($opt['out']);
+if ($zip->open($opt['out'], ZipArchive::CREATE) !== true) {
+    fwrite(STDERR, "ساخت zip ممکن نشد\n");
+    exit(1);
+}
+$zip->addFromString('manifest.json', $json);
+$key = (string) (getenv('UPDATE_SIGNING_KEY') ?: \App\Core\Env::get('UPDATE_SIGNING_KEY', ''));
+if (strlen($key) >= 32) {
+    $zip->addFromString('manifest.sig', hash_hmac('sha256', $json, $key));
+} else {
+    fwrite(STDERR, "هشدار: UPDATE_SIGNING_KEY تنظیم نشده؛ بسته بدون امضا ساخته شد.\n");
+}
+foreach (array_keys($files) as $p) {
+    $zip->addFile($root . '/' . $p, 'payload/' . $p);
+}
+$zip->close();
+echo 'بسته ساخته شد: ' . $opt['out'] . ' (' . count($files) . " فایل، " . (strlen($key) >= 32 ? 'امضاشده' : 'بدون امضا') . ")\n";

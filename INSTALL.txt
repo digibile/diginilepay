@@ -1,0 +1,13 @@
+نصب سریع «دیجی بایل پی» روی DirectAdmin (کامل‌تر: DEPLOY.md)
+
+پیش‌نیاز: PHP 8.3 (حداقل 8.1) با pdo_mysql، mbstring، fileinfo، (gd، zip، curl، openssl)؛ یک دیتابیس MySQL/MariaDB خالی با utf8mb4.
+
+روش پیشنهادی (نصب‌کننده‌ی وب؛ رمزهای اولیه‌ی تصادفی می‌سازد):
+1) فایل zip را در پوشه‌ی دامنه باز کنید.
+2) Document Root دامنه را روی پوشه‌ی public بگذارید (اگر نشد: پروژه را داخل public_html بگذارید؛ .htaccess ریشه به public هدایتش می‌کند).
+3) https://دامنه-شما/install.php را باز کنید، مشخصات دیتابیس را بدهید و نصب را بزنید. رمزهای superadmin و dbp_admin فقط همان لحظه نمایش داده می‌شود.
+4) فایل public/install.php باید پاک شده باشد. سپس:  php bin/doctor.php
+
+روش جایگزین (phpMyAdmin): schema.sql و سپس data.sql از پوشه‌ی database/install را Import کنید، .env.example را به .env تبدیل و پر کنید. توجه: data.sql کاربران مدیر با رمز اولیه‌ی ثابت دارد؛ همان لحظه رمزها را عوض کنید.
+
+اگر باز نشد: APP_DEBUG=1 بگذارید، خطا را ببینید و storage/logs/app.log را بخوانید؛ بعد APP_DEBUG=0.

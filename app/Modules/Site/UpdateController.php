@@ -1,0 +1,239 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Modules\Site;
+
+use App\Core\Audit;
+use App\Core\Auth;
+use App\Core\Controller;
+use App\Core\Database as DB;
+use App\Services\UpdateService;
+
+/** آپلود و نصب بسته‌ی به‌روزرسانی (ZIP) از پنل؛ فقط system.update + تأیید رمز + UPDATE_ENABLED=1. */
+final class UpdateController extends Controller
+{
+    private const STATUS = ['running' => 'در حال اجرا', 'applied' => 'نصب‌شده', 'failed' => 'ناموفق (بازگردانی‌شده)', 'rolled_back' => 'بازگردانی‌شده'];
+
+    private function guard(): void
+    {
+        if (!UpdateService::enabled()) {
+            $this->fail('/updates', ['قابلیت به‌روزرسانی از پنل غیرفعال است. در فایل .env مقدار UPDATE_ENABLED=1 را بگذارید.']);
+        }
+    }
+
+    private function passwordOk(): bool
+    {
+        return password_verify((string) ($_POST['current_password'] ?? ''), (string) DB::scalar('SELECT password_hash FROM users WHERE id = ?', [Auth::id()]));
+    }
+
+    public function index(): void
+    {
+        $this->view('updates/index', [
+            'title' => 'به‌روزرسانی سامانه', 'curVersion' => \App\Core\Version::CURRENT, 'rows' => DB::all('SELECT id, name, version, status, files_count, signed, created_at, finished_at FROM system_updates ORDER BY id DESC LIMIT 50'),
+            'enabled' => UpdateService::enabled(), 'signed' => UpdateService::signingRequired(), 'status' => self::STATUS,
+            'zipOk' => class_exists(\ZipArchive::class), 'writable' => is_writable(BASE_PATH . '/app') && is_writable(UpdateService::dir()),
+            'maxMb' => max(1, UpdateService::effectiveLimit() >> 20), 'lim' => UpdateService::limitsEffective(), 'phpMem' => (string) ini_get('memory_limit'), 'phpExec' => (string) ini_get('max_execution_time'), 'chunk' => UpdateService::chunkBytes(), 'incoming' => UpdateService::incoming(), 'phpMb' => max(1, UpdateService::phpLimit() >> 20), 'appMb' => UpdateService::maxZip() >> 20,
+        ], 'updates');
+    }
+
+    public function upload(): void
+    {
+        $this->guard();
+        $f = $_FILES['package'] ?? null;
+        $err = is_array($f) ? (int) ($f['error'] ?? 1) : UPLOAD_ERR_NO_FILE;
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+            $this->fail('/updates', ['حجم فایل بیش از سقف PHP سرور است (upload_max_filesize = ' . ini_get('upload_max_filesize') . '، post_max_size = ' . ini_get('post_max_size') . '). سقف را در cPanel ← MultiPHP INI Editor بالا ببرید یا فایل .user.ini همراه برنامه را بررسی کنید.']);
+        }
+        if ($err === UPLOAD_ERR_NO_FILE) {
+            $this->fail('/updates', ['فایلی انتخاب نشده است.']);
+        }
+        if ($err === UPLOAD_ERR_NO_TMP_DIR || $err === UPLOAD_ERR_CANT_WRITE) {
+            $this->fail('/updates', ['سرور نتوانست فایل موقت را بنویسد (پوشه‌ی tmp یا فضای دیسک)؛ به پشتیبانی هاست اطلاع دهید.']);
+        }
+        if (!is_array($f) || $err !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
+            $this->fail('/updates', ['فایل آپلود نشد (خطای آپلود ' . $err . ').']);
+        }
+        $r = UpdateService::inspect((string) $f['tmp_name']);
+        Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors'])]);
+        if (!$r['ok']) {
+            $this->fail('/updates', array_slice($r['errors'], 0, 15));
+        }
+        $this->redirect('/updates/review?t=' . $r['token']);
+    }
+
+    /** ذخیره‌ی تنظیمات حجم آپلود (سقف برنامه + .user.ini برای PHP) — با تأیید رمز */
+    public function saveLimits(): void
+    {
+        if (!$this->passwordOk()) {
+            $this->fail('/updates#limits', ['رمز عبور فعلی نادرست است.']);
+        }
+        $r = UpdateService::saveLimits($_POST);
+        if (!$r['ok']) {
+            $this->fail('/updates#limits', $r['errors']);
+        }
+        Audit::log('update.limits', 'system', null, ['written' => $r['written']]);
+        $this->flash('success', 'تنظیمات ذخیره شد' . ($r['written'] ? ' و در ' . implode(' و ', $r['written']) . ' نوشته شد؛ اعمال روی PHP تا ۵ دقیقه طول می‌کشد.' : '؛ ولی نوشتن .user.ini ممکن نشد (دسترسی نوشتن)؛ مقادیر را در cPanel ← MultiPHP INI Editor بگذارید. سقف بسته‌ی بروزرسانی (آپلود تکه‌ای) اعمال شد.'));
+        $this->redirect('/updates#limits');
+    }
+
+    /** آپلود تکه‌ای (مستقل از سقف PHP): هر تکه جدا ذخیره می‌شود و در پایان به هم چسبانده و بررسی می‌شود. */
+    public function chunk(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $out = static function (array $j): never {
+            echo json_encode($j, JSON_UNESCAPED_UNICODE);
+            exit;
+        };
+        if (!UpdateService::enabled()) {
+            $out(['ok' => false, 'error' => 'قابلیت به‌روزرسانی در .env روشن نیست (UPDATE_ENABLED=1).']);
+        }
+        $id = (string) ($_POST['id'] ?? '');
+        $i = (int) ($_POST['i'] ?? -1);
+        $n = (int) ($_POST['n'] ?? 0);
+        $f = $_FILES['part'] ?? null;
+        $maxChunks = (int) ceil(UpdateService::maxZip() / (128 * 1024)) + 1;
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n || $n > $maxChunks) {
+            $out(['ok' => false, 'error' => 'پارامتر آپلود نامعتبر است.']);
+        }
+        if (!is_array($f) || (int) ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
+            $out(['ok' => false, 'error' => 'تکه آپلود نشد (کد ' . (is_array($f) ? (int) ($f['error'] ?? 1) : 4) . '؛ سقف PHP: ' . ini_get('post_max_size') . ').']);
+        }
+        if ((int) $f['size'] > UpdateService::chunkBytes() + 1024) {
+            $out(['ok' => false, 'error' => 'اندازه‌ی تکه بیش از حد مجاز است.']);
+        }
+        $dir = UpdateService::dir('up-' . $id);
+        // پاکسازی آپلودهای نیمه‌کاره‌ی قدیمی (بیش از یک روز)
+        foreach (glob(UpdateService::dir() . '/up-*', GLOB_ONLYDIR) ?: [] as $old) {
+            if (filemtime($old) < time() - 86400) {
+                array_map('unlink', glob($old . '/*') ?: []);
+                @rmdir($old);
+            }
+        }
+        $sum = 0;
+        foreach (glob($dir . '/*.part') ?: [] as $p) {
+            $sum += (int) filesize($p);
+        }
+        if ($sum + (int) $f['size'] > UpdateService::maxZip()) {
+            $out(['ok' => false, 'error' => 'حجم بسته از سقف ' . (UpdateService::maxZip() >> 20) . ' مگابایت بیشتر شد.']);
+        }
+        if (!move_uploaded_file((string) $f['tmp_name'], $dir . '/' . $i . '.part')) {
+            $out(['ok' => false, 'error' => 'ذخیره‌ی تکه روی سرور ممکن نشد (دسترسی نوشتن storage/updates یا فضای دیسک).']);
+        }
+        $out(['ok' => true]);
+    }
+
+    /** پایان آپلود تکه‌ای: چسباندن، بررسی اندازه و بررسی بسته */
+    public function finish(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $out = static function (array $j): never {
+            echo json_encode($j, JSON_UNESCAPED_UNICODE);
+            exit;
+        };
+        if (!UpdateService::enabled()) {
+            $out(['ok' => false, 'error' => 'قابلیت به‌روزرسانی روشن نیست.']);
+        }
+        $id = (string) ($_POST['id'] ?? '');
+        $n = (int) ($_POST['n'] ?? 0);
+        $size = (int) ($_POST['size'] ?? 0);
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
+            $out(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
+        }
+        $dir = UpdateService::dir('up-' . $id);
+        $asm = UpdateService::dir() . '/asm-' . $id . '.zip';
+        $w = fopen($asm, 'wb');
+        if (!$w) {
+            $out(['ok' => false, 'error' => 'ساخت فایل موقت ممکن نشد.']);
+        }
+        $total = 0;
+        for ($k = 0; $k < $n; $k++) {
+            $p = $dir . '/' . $k . '.part';
+            $r = is_file($p) ? fopen($p, 'rb') : false;
+            if (!$r) {
+                fclose($w);
+                @unlink($asm);
+                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد؛ آپلود را دوباره شروع کنید.']);
+            }
+            $total += (int) stream_copy_to_stream($r, $w);
+            fclose($r);
+        }
+        fclose($w);
+        array_map('unlink', glob($dir . '/*') ?: []);
+        @rmdir($dir);
+        if ($total !== $size) {
+            @unlink($asm);
+            $out(['ok' => false, 'error' => 'اندازه‌ی فایل جمع‌شده (' . $total . ') با اندازه‌ی اصلی (' . $size . ') نمی‌خواند؛ دوباره آپلود کنید.']);
+        }
+        $r = UpdateService::inspect($asm);
+        @unlink($asm);
+        Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors']), 'chunked' => true]);
+        $r['ok'] ? $out(['ok' => true, 'redirect' => '/updates/review?t=' . $r['token']]) : $out(['ok' => false, 'error' => implode(' | ', array_slice($r['errors'], 0, 6))]);
+    }
+
+    /** بررسی فایل ZIP که با FTP/File Manager در storage/updates/incoming گذاشته شده */
+    public function local(): void
+    {
+        $this->guard();
+        $name = basename($this->input('name'));
+        $src = UpdateService::dir('incoming') . '/' . $name;
+        if (!preg_match('/^[A-Za-z0-9._\-]{1,100}\.zip$/', $name) || !is_file($src)) {
+            $this->fail('/updates', ['فایل در پوشه‌ی incoming پیدا نشد.']);
+        }
+        $tmp = UpdateService::dir() . '/loc-' . bin2hex(random_bytes(8)) . '.zip';
+        if (!@copy($src, $tmp)) {
+            $this->fail('/updates', ['کپی فایل برای بررسی ممکن نشد (فضای دیسک؟).']);
+        }
+        $r = UpdateService::inspect($tmp);
+        @unlink($tmp);
+        Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors']), 'local' => true]);
+        if (!$r['ok']) {
+            $this->fail('/updates', array_slice($r['errors'], 0, 15));
+        }
+        $this->redirect('/updates/review?t=' . $r['token']);
+    }
+
+    public function review(): void
+    {
+        $this->guard();
+        $t = (string) ($_GET['t'] ?? '');
+        $path = UpdateService::pendingPath($t);
+        $r = $path ? UpdateService::inspect($path, $t) : null;
+        if (!$r || !$r['ok']) {
+            $this->fail('/updates', $r ? $r['errors'] : ['بسته‌ی بررسی‌شده پیدا نشد؛ دوباره آپلود کنید.']);
+        }
+        $this->view('updates/review', ['title' => 'بررسی بسته‌ی به‌روزرسانی', 'r' => $r, 't' => $t], 'updates');
+    }
+
+    public function install(): void
+    {
+        $this->guard();
+        $t = $this->input('t');
+        if (!$this->passwordOk()) {
+            $this->fail('/updates/review?t=' . rawurlencode($t), ['رمز عبور فعلی نادرست است.']);
+        }
+        $r = UpdateService::install($t, Auth::id());
+        Audit::log('update.install', 'system', $r['id'] ?: null, ['ok' => $r['ok']]);
+        $r['ok'] ? $this->flash('success', 'به‌روزرسانی با موفقیت نصب شد.') : $this->flash('error', 'نصب ناموفق بود و فایل‌ها به حالت قبل برگشتند: ' . $r['error']);
+        $this->redirect($r['id'] ? '/updates/' . $r['id'] : '/updates');
+    }
+
+    public function show(array $p): void
+    {
+        $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [(int) $p['id']]) ?? $this->notFound();
+        $last = (int) DB::scalar("SELECT MAX(id) FROM system_updates WHERE status = 'applied'");
+        $this->view('updates/show', ['title' => 'به‌روزرسانی ' . (int) $row['id'], 'u' => $row, 'status' => self::STATUS, 'canRollback' => $row['status'] === 'applied' && (int) $row['id'] === $last && UpdateService::enabled()], 'updates');
+    }
+
+    public function rollback(array $p): void
+    {
+        $this->guard();
+        $id = (int) $p['id'];
+        if (!$this->passwordOk()) {
+            $this->fail('/updates/' . $id, ['رمز عبور فعلی نادرست است.']);
+        }
+        $r = UpdateService::rollback($id, Auth::id());
+        Audit::log('update.rollback', 'system', $id, ['ok' => $r['ok']]);
+        $r['ok'] ? $this->flash('success', 'فایل‌ها به نسخه‌ی قبل برگشت (مهاجرت‌های دیتابیس برنگشتند).') : $this->flash('error', $r['error']);
+        $this->redirect('/updates/' . $id);
+    }
+}

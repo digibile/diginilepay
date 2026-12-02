@@ -1,0 +1,5 @@
+.pg-categories .cat-form { max-width: 640px; margin-bottom: var(--space-4, 16px); }
+
+.pg-categories .cat-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.pg-categories .cat-edit .input { width: auto; min-width: 120px; flex: 1 1 140px; }
+.pg-categories .cat-edit .cat-edit__order { flex: 0 0 76px; min-width: 76px; }

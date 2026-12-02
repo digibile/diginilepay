@@ -1,0 +1,5 @@
+.notice { display: flex; align-items: flex-start; gap: var(--sp-3); padding: 12px 16px; border-radius: var(--r-md); border: 1px solid transparent; font-weight: 500; transition: opacity .3s, transform .3s; }
+.notice--success { background: var(--c-ok-l); color: var(--c-ok); border-color: color-mix(in srgb, var(--c-ok) 30%, transparent); }
+.notice--error { background: var(--c-bad-l); color: var(--c-bad); border-color: color-mix(in srgb, var(--c-bad) 30%, transparent); }
+.notice--info { background: var(--c-info-l); color: var(--c-info); border-color: color-mix(in srgb, var(--c-info) 30%, transparent); }
+.notice.is-hidden { opacity: 0; transform: translateY(-6px); }

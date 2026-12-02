@@ -1,0 +1,11 @@
+.pg-tickets .tabs { flex-wrap: wrap; }
+.pg-tickets .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.pg-tickets .tk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); margin: 0 0 var(--sp-4); }
+.pg-tickets .tk-facts dt { color: var(--c-ink-2); font-size: .85rem; } .pg-tickets .tk-facts dd { margin: 2px 0 0; font-weight: 700; }
+.pg-tickets .tk-actions { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.pg-tickets .tk-actions form { display: flex; gap: var(--sp-2); flex-wrap: wrap; } .pg-tickets .tk-actions .input { min-width: 0; width: 200px; max-width: 100%; }
+.pg-tickets .tk-thread { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-3); }
+.pg-tickets .tk-msg { padding: 14px 16px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card); }
+.pg-tickets .tk-msg--internal { border-style: dashed; background: var(--c-bg); }
+.pg-tickets .tk-msg p { margin: 6px 0 0; line-height: 1.9; overflow-wrap: anywhere; }
+.pg-tickets .tk-file { display: inline-flex; align-items: center; gap: var(--sp-1); margin-top: var(--sp-2); margin-inline-end: var(--sp-3); font-size: .9rem; }

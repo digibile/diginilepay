@@ -1,0 +1,92 @@
+.pg-portal-login { background: var(--c-bg); }
+.pg-portal-login .auth-wrap { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pg-portal-login .auth-hero {
+    position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-4); padding: clamp(32px, 6vw, 88px); color: #fff;
+    background:
+        radial-gradient(800px 480px at 90% 0%, rgba(45, 212, 191, .45), transparent 60%),
+        radial-gradient(700px 500px at 0% 100%, rgba(129, 140, 248, .45), transparent 60%),
+        linear-gradient(160deg, #0f2a5f 0%, #1d4ed8 55%, #0e7490 100%);
+}
+.pg-portal-login .auth-hero::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, .13) 1px, transparent 1px); background-size: 22px 22px; mask-image: linear-gradient(180deg, #000, transparent 75%); -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%); pointer-events: none; }
+.pg-portal-login .auth-hero > * { position: relative; z-index: 1; }
+.pg-portal-login .auth-hero h2 { font-size: clamp(1.5rem, 2.6vw, 2.2rem); line-height: 1.5; font-weight: 800; max-width: 16em; }
+.pg-portal-login .auth-hero p { color: rgba(255, 255, 255, .85); max-width: 32em; }
+.pg-portal-login .auth-hero ul { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
+.pg-portal-login .auth-hero li { display: flex; align-items: center; gap: var(--sp-3); color: rgba(255, 255, 255, .95); }
+.pg-portal-login .auth-hero li .icon { flex: 0 0 auto; box-sizing: content-box; padding: 9px; border-radius: 12px; background: rgba(255, 255, 255, .16); stroke: #fff; }
+.pg-portal-login .brand-mark--lg { width: 56px; height: 56px; border-radius: 16px; background: rgba(255, 255, 255, .18); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+.pg-portal-login .auth-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-4); }
+.pg-portal-login .login-card { width: 100%; max-width: 440px; padding: var(--sp-2); }
+.pg-portal-login .login-card__brand { margin-bottom: var(--sp-4); text-align: center; display: grid; justify-items: center; gap: var(--sp-1); }
+.pg-portal-login .login-card__brand svg { display: none; }
+.pg-portal-login .portal-card__badge { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px; color: #fff; background: linear-gradient(145deg, #2563eb, #0e7490); box-shadow: 0 10px 24px rgba(37, 99, 235, .3); margin-bottom: var(--sp-2); }
+.pg-portal-login .portal-card__badge svg { display: block; stroke: #fff; }
+.pg-portal-login .login-card__brand h1 { font-size: 1.65rem; }
+.pg-portal-login .login-card__brand p, .pg-portal-login .portal-hint { color: var(--c-muted); font-size: .94rem; }
+.pg-portal-login .portal-hint { text-align: center; margin-bottom: var(--sp-1); }
+.pg-portal-login .portal-hint__num { color: var(--c-ink); font-weight: 800; letter-spacing: .04em; }
+.pg-portal-login .login-card .form { gap: var(--sp-4); }
+.pg-portal-login .login-card .input { min-height: 52px; }
+.pg-portal-login .login-card .btn--primary { min-height: 52px; font-size: 1rem; }
+
+/* مراحل */
+.pg-portal-login .portal-steps { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-5); padding: 0; list-style: none; }
+.pg-portal-login .portal-steps li { display: flex; align-items: center; gap: var(--sp-2); color: var(--c-muted); font-size: .85rem; }
+.pg-portal-login .portal-steps li span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--c-line); font-weight: 800; font-size: .8rem; background: var(--c-card); }
+.pg-portal-login .portal-steps li b { font-weight: 700; }
+.pg-portal-login .portal-steps li.is-current { color: var(--c-ink); }
+.pg-portal-login .portal-steps li.is-current span { color: #fff; border-color: transparent; background: linear-gradient(145deg, #2563eb, #0e7490); box-shadow: 0 4px 12px rgba(37, 99, 235, .35); }
+.pg-portal-login .portal-steps li.is-done span { color: #fff; border-color: transparent; background: var(--c-ok); }
+.pg-portal-login .portal-steps li.is-done span svg { stroke: #fff; }
+.pg-portal-login .portal-steps__line { flex: 1; height: 2px; background: var(--c-line); border-radius: 2px; }
+
+/* فیلد موبایل با آیکون */
+.pg-portal-login .portal-field { position: relative; }
+.pg-portal-login .portal-field__icon { position: absolute; inset-block: 0; inset-inline-start: 16px; display: grid; place-items: center; color: var(--c-muted); pointer-events: none; }
+.pg-portal-login .portal-field__input { padding-inline-start: 18px; padding-inline-end: 50px; font-size: 1.1rem; letter-spacing: .06em; }
+
+/* کد پیامکی */
+.pg-portal-login .portal-code { text-align: center; font-size: 1.9rem; font-weight: 800; letter-spacing: .6em; padding-inline-start: calc(.6em + 14px); min-height: 64px; font-variant-numeric: tabular-nums; }
+.pg-portal-login .portal-code::placeholder { letter-spacing: .4em; color: var(--c-line); }
+
+/* ارسال دوباره */
+.pg-portal-login .portal-resend { text-align: center; margin: 0; font-size: .9rem; }
+.pg-portal-login .portal-resend__link { color: var(--c-primary-d); font-weight: 700; text-decoration: none; }
+.pg-portal-login .portal-resend__link.is-wait { color: var(--c-muted); pointer-events: none; }
+.pg-portal-login .login-card__back { margin-top: var(--sp-3); min-height: 48px; }
+.pg-portal-login .notice { width: 100%; max-width: 440px; }
+
+@media (max-width: 900px) {
+    .pg-portal-login .auth-wrap { grid-template-columns: 1fr; }
+    .pg-portal-login .auth-hero { padding: var(--sp-5) var(--sp-4); gap: var(--sp-2); }
+    .pg-portal-login .auth-hero h2 { font-size: 1.15rem; }
+    .pg-portal-login .auth-hero p, .pg-portal-login .auth-hero ul { display: none; }
+    .pg-portal-login .brand-mark--lg { width: 44px; height: 44px; }
+    .pg-portal-login .auth-panel { justify-content: flex-start; padding-top: var(--sp-5); }
+}
+
+/* روش ورود (رمز/کد پیامکی)، لینک‌ها و نمایشگر قدرت رمز */
+.pg-portal-login .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: var(--sp-4); border-radius: 14px; background: color-mix(in srgb, var(--c-primary) 7%, var(--c-card-2)); }
+.pg-portal-login .seg__t { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 11px; color: var(--c-muted); font-weight: 700; font-size: .9rem; text-decoration: none; }
+.pg-portal-login .seg__t:hover { color: var(--c-ink); text-decoration: none; }
+.pg-portal-login .seg__t.is-on { color: #fff; background: linear-gradient(135deg, #1d6fd1, #0e8fa6); box-shadow: 0 10px 18px -10px rgba(14, 111, 190, .9); }
+.pg-portal-login .portal-link { text-align: center; font-size: .88rem; font-weight: 700; color: var(--c-primary-d); }
+.pg-portal-login .portal-hint2 { text-align: center; margin: 0; }
+.pg-portal-login .strength { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin-top: 6px; background: linear-gradient(var(--c-line), var(--c-line)) left center / 100% 6px no-repeat; }
+.pg-portal-login .strength[hidden] { display: none; }
+.pg-portal-login .strength i { display: block; height: 6px; width: 0; border-radius: 6px; background: var(--c-bad); transition: width .25s, background .25s; }
+.pg-portal-login .strength[data-level="2"] i { background: var(--c-warn); }
+.pg-portal-login .strength[data-level="3"] i, .pg-portal-login .strength[data-level="4"] i { background: var(--c-ok); }
+.pg-portal-login .strength span { font-size: .78rem; font-weight: 700; color: var(--c-muted); }
+
+.reg-timer { margin-top: 6px; font-size: .9rem; color: var(--c-muted); }
+.reg-timer b { color: var(--c-primary-d); font-variant-numeric: tabular-nums; }
+.reg-timer .reg-timer__off { color: var(--c-bad); }
+.resend { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.resend__btn { border: 0; background: none; color: var(--c-primary-d); font: inherit; font-weight: 800; font-size: .88rem; cursor: pointer; padding: 6px 0; }
+.resend__btn.is-wait, .resend__btn:disabled { color: var(--c-muted); cursor: not-allowed; }
+.resend__alt { font-size: .86rem; }
+.pg-portal-login .field.is-bad .input { border-color: var(--c-bad); background: color-mix(in srgb, var(--c-bad) 5%, var(--c-card)); }
+.pg-portal-login .field__msg { color: var(--c-bad); font-size: .8rem; }
+.pg-portal-login .field__msg:empty { display: none; }
+.pg-portal-login .field .hint { font-size: .78rem; }

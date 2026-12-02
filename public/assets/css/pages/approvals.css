@@ -1,0 +1,3 @@
+.pg-approvals .tabs { flex-wrap: wrap; }
+.pg-approvals .ap-decide { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.pg-approvals .ap-decide .input { min-width: 0; flex: 1 1 160px; }

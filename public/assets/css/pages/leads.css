@@ -1,0 +1,4 @@
+.pg-leads .lead-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--sp-4); }
+.pg-leads .lead-facts dt { color: var(--c-muted); font-size: .82rem; }
+.pg-leads .lead-facts dd { font-weight: 700; }
+.pg-leads .lead-message { margin-top: var(--sp-4); padding: var(--sp-4); background: var(--c-card-2); border-radius: var(--r-md); border: 1px solid var(--c-line-2); }

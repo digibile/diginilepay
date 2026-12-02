@@ -1,0 +1,6 @@
+.pg-settlements .set-filter { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-4); }
+.pg-settlements .set-filter .input { min-width: 0; flex: 1 1 220px; max-width: 320px; }
+.pg-settlements .statement__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); margin: 0 0 var(--sp-4); }
+.pg-settlements .statement__facts dt { color: var(--c-ink-2); font-size: .85rem; }
+.pg-settlements .statement__facts dd { margin: 2px 0 0; font-weight: 700; }
+.pg-settlements tfoot th { background: var(--c-card); border-top: 2px solid var(--c-line); }

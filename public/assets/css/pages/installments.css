@@ -1,0 +1,24 @@
+.pg-installments .accrue-form { margin-bottom: var(--sp-3); }
+/* سلول‌ها هرگز display:flex نمی‌شوند (ستون‌ها را از هم می‌پاشد)؛ چینش داخلی با .cell-stack */
+.pg-installments .cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pg-installments .fee-cell { min-width: 170px; }
+.pg-installments .pay-cell { min-width: 230px; }
+.pg-installments .muted { color: var(--c-muted); }
+.pg-installments .note-cell { min-width: 170px; max-width: 220px; white-space: normal; }
+.pg-installments .note-cell__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; line-height: 1.6; }
+.pg-installments .note-cell small { color: var(--c-muted); }
+.pg-installments .fee-form { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-2); width: 170px; align-items: center; }
+.pg-installments .fee-form select.input { width: 100%; }
+.pg-installments .cell-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pg-installments .pay-form { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-2); width: 210px; }
+.pg-installments .pay-form .input[name=amount] { grid-column: 1 / -1; width: 100%; }
+.pg-installments .pay-form select.input { width: 100%; }
+.pg-installments .note-form summary { cursor: pointer; color: var(--c-primary); font-size: .82rem; display: inline-flex; align-items: center; gap: 4px; list-style: none; }
+.pg-installments .note-form summary::-webkit-details-marker { display: none; }
+.pg-installments .note-form form { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); width: 220px; }
+.pg-installments .note-form[open] { padding: var(--sp-2); border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-card-2); }
+.pg-installments .pay-link-form { margin: 0; }
+@media (max-width: 760px) {
+    .pg-installments .pay-form { width: 100%; }
+    .pg-installments .note-cell { max-width: none; }
+}

@@ -1,0 +1,46 @@
+.pg-accounting .account-form, .pg-accounting .journal-form { max-width: 960px; }
+.pg-accounting .journal-form select.input { min-width: 240px; }
+.pg-accounting .table .sub th { background: var(--c-neutral-l); text-align: start; padding: 8px 14px; font-size: .85rem; }
+.pg-accounting .tree__group td { background: var(--c-card-2); font-weight: 700; }
+.pg-accounting .tree__indent { display: inline-block; height: 1px; }
+.pg-accounting .tree__indent--1 { width: 18px; }
+.pg-accounting .tree__indent--2 { width: 36px; }
+.pg-accounting .tree__indent--3 { width: 54px; }
+.pg-accounting .is-muted td { color: var(--c-muted); }
+.pg-accounting .field--wide { grid-column: 1 / -1; }
+.pg-accounting .period-bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; margin-bottom: var(--sp-4); }
+.pg-accounting .journal-form { max-width: 1100px; }
+.pg-accounting .je-table .input { min-width: 110px; }
+.pg-accounting .je-table select.input { min-width: 240px; }
+.pg-accounting .je-diff { text-align: start; }
+.pg-accounting .je-diff.is-ok { color: var(--c-ok); }
+.pg-accounting .je-diff.is-bad { color: var(--c-bad); }
+.pg-accounting .journal-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
+.pg-accounting .journal-facts dt { color: var(--c-muted); font-size: .82rem; }
+.pg-accounting .journal-facts dd { font-weight: 700; }
+.pg-accounting .journal-actions__row { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: flex-end; margin-top: var(--sp-3); }
+
+.pg-accounting .rec-import { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; margin-bottom: var(--sp-2); }
+.pg-accounting .rec-import .field--grow { flex: 1 1 280px; }
+.pg-accounting .rec-auto { margin: var(--sp-3) 0; padding: var(--sp-4); border-radius: var(--r-md); background: var(--c-primary-l); display: grid; gap: var(--sp-3); }
+.pg-accounting .rec-auto__clear { display: inline-block; margin-inline-start: var(--sp-3); }
+.pg-accounting .rec-auto summary { cursor: pointer; font-weight: 700; }
+
+/* تراز ۲/۴/۶/۸ ستونی */
+.trial__types { margin-block: 4px 12px; }
+.trial__table th.num, .trial__table td.num { text-align: end; font-variant-numeric: tabular-nums; }
+.trial__grp { text-align: center; border-inline-start: 1px solid var(--c-line); background: color-mix(in srgb, var(--c-primary) 6%, var(--c-card-2)); }
+.trial__table tbody td.num:nth-child(2n+3) { border-inline-start: 1px solid var(--c-line-2); }
+@media print { .trial__types { display: none; } }
+
+/* دفتر روزنامه */
+.jbook__table td.num, .jbook__table th.num { text-align: end; font-variant-numeric: tabular-nums; }
+.jbook__head td { background: color-mix(in srgb, var(--c-primary) 7%, var(--c-card-2)); font-weight: 700; color: var(--c-ink); }
+.jbook__sum td { background: var(--c-card-2); font-weight: 700; border-top: 1px dashed var(--c-line); }
+.jbook__doc + .jbook__doc { border-top: 8px solid transparent; }
+
+.inline-form { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+.inline-form .input { min-width: 220px; }
+.pg-accounting .budget-grid input { min-width: 140px; }
+.pg-accounting .budget-grid td:first-child { position: sticky; inset-inline-start: 0; background: var(--c-surface, #fff); }
+.pg-accounting .table tr.is-group th { background: var(--c-surface-2, rgba(0,0,0,.04)); text-align: start; }

@@ -1,0 +1,6 @@
+.pg-api-access .api-once { border-color: var(--c-primary); }
+.pg-api-access .api-secret { font-family: var(--font-mono); direction: ltr; text-align: left; }
+.pg-api-access .api-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pg-api-access .api-doc { margin-top: var(--sp-4); }
+.pg-api-access .api-doc pre { overflow-x: auto; padding: var(--sp-3); background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 10px; font-family: var(--font-mono); font-size: .85rem; }
+.pg-api-access code { font-family: var(--font-mono); font-size: .85rem; }

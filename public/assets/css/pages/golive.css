@@ -1,0 +1,8 @@
+.pg-golive .gl { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.pg-golive .gl__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 14px; }
+.pg-golive .gl__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-muted); flex: none; }
+.pg-golive .gl__row--ok .gl__dot { background: var(--c-success, #137a45); }
+.pg-golive .gl__row--warn .gl__dot { background: var(--c-warning, #c98a00); }
+.pg-golive .gl__row--bad .gl__dot { background: var(--c-danger, #b3261e); }
+.pg-golive .gl__main { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+.pg-golive .gl__main small { overflow-wrap: anywhere; }

@@ -1,0 +1,22 @@
+.pg-integrations .int-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.pg-integrations .int-pill { display: flex; align-items: center; gap: var(--sp-3); padding: 14px 16px; border-radius: 16px; border: 1px solid var(--c-line); background: var(--c-card); }
+.pg-integrations .int-pill > div { display: flex; flex-direction: column; min-width: 0; }
+.pg-integrations .int-pill small { color: var(--c-ink-2); overflow-wrap: anywhere; }
+.pg-integrations .int-pill--ok { border-color: #1a7f4b; background: color-mix(in srgb, #1a7f4b 9%, var(--c-card)); }
+.pg-integrations .int-pill--ok svg { color: #1a7f4b; }
+.pg-integrations .int-pill--off svg, .pg-integrations .int-pill--warn svg { color: #b54708; }
+.pg-integrations .field--wide { grid-column: 1 / -1; }
+.pg-integrations .form-actions { margin-block: var(--sp-4); }
+.pg-integrations .int-tests__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); }
+.pg-integrations .int-danger { margin-top: var(--sp-4); }
+.pg-integrations .int-danger__row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: 8px 0; border-bottom: 1px dashed var(--c-line); }
+@media (max-width: 800px) { .pg-integrations .int-tests__grid { grid-template-columns: 1fr; } }
+.pg-integrations .int-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); }
+.pg-integrations .int-pane { display: grid; gap: var(--sp-4); }
+.pg-integrations .int-pane[hidden] { display: none; }
+.pg-integrations .int-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.pg-integrations .int-tests__row { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.pg-integrations .int-tests__in { max-width: 240px; }
+.pg-integrations .int-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 10px 14px; margin-block: var(--sp-2); border-radius: 12px; background: var(--c-card-2, var(--c-line-2)); }
+.pg-integrations .int-info__l { color: var(--c-muted); font-size: .85rem; }
+.pg-integrations .int-info__v { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }

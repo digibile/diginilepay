@@ -1,0 +1,24 @@
+.pg-portal { background: var(--c-bg); }
+.pg-portal .portal-bar { position: sticky; top: 0; z-index: 10; background: var(--c-surface); border-bottom: 1px solid var(--c-border); }
+.pg-portal .portal-bar__inner { max-width: 1100px; margin: 0 auto; padding: var(--sp-3) var(--sp-4); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.pg-portal .portal-bar__brand { display: flex; align-items: center; gap: var(--sp-2); }
+.pg-portal .portal-bar__tools { display: flex; align-items: center; gap: var(--sp-2); }
+.pg-portal .portal-main { max-width: 1100px; margin: 0 auto; padding: var(--sp-5) var(--sp-4) var(--sp-6); display: grid; gap: var(--sp-5); }
+.pg-portal .portal-title { font-size: 1.5rem; }
+.pg-portal .portal-empty { padding: var(--sp-4); color: var(--c-muted); }
+.pg-portal .table-wrap { overflow-x: auto; }
+.pg-portal .portal-topup { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); padding: var(--sp-4); }
+.pg-portal .portal-topup .field { flex: 1 1 220px; }
+@media (max-width: 700px) { .pg-portal .portal-bar__opt { display: none; } .pg-portal .portal-bar__inner { flex-wrap: wrap; } .pg-portal .portal-bar__tools { flex-wrap: wrap; min-width: 0; } }
+.pg-portal .brand-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; }
+.pg-portal .pt-thread { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-3); }
+.pg-portal .pt-msg { padding: 14px 16px; border: 1px solid var(--c-border); border-radius: 14px; background: var(--c-surface); max-width: 90%; }
+.pg-portal .pt-msg--mine { background: var(--c-bg); margin-inline-start: auto; }
+.pg-portal .pt-msg p { margin: 6px 0 0; line-height: 1.9; overflow-wrap: anywhere; }
+.pg-portal .portal-links { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.pg-portal .pt-file { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: .9rem; }
+.pg-portal .portal-links { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); }
+
+/* نام پروفایل و دکمه‌ی ورود به پنل مدیریت در نوار بالا */
+.portal-bar__name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--c-ink); text-decoration: none; padding: 0 var(--sp-2); min-width: 0; }
+.portal-bar__name span { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,0 +1,17 @@
+.pg-portfolio .par-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-3); }
+.pg-portfolio .par { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-card); }
+.pg-portfolio .par__label { color: var(--c-ink-2); font-weight: 700; font-size: .85rem; }
+.pg-portfolio .par strong { font-size: 1.7rem; line-height: 1.2; }
+.pg-portfolio .par small { color: var(--c-ink-2); }
+.pg-portfolio .par__bar { width: 100%; height: 8px; }
+.pg-portfolio .par__track { fill: var(--c-line); }
+.pg-portfolio .par--ok .par__fill { fill: #1a7f4b; } .pg-portfolio .par--ok strong { color: #1a7f4b; }
+.pg-portfolio .par--warn .par__fill { fill: #b54708; } .pg-portfolio .par--warn strong { color: #b54708; }
+.pg-portfolio .par--bad .par__fill { fill: #b42318; } .pg-portfolio .par--bad strong { color: #b42318; }
+
+.pg-portfolio .trend { width: 100%; height: 160px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card); }
+.pg-portfolio .trend__axis { stroke: var(--c-line); stroke-width: 1; }
+.pg-portfolio .trend__l { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pg-portfolio .trend__l--1 { stroke: #1d6fb8; } .pg-portfolio .trend__l--30 { stroke: #b54708; } .pg-portfolio .trend__l--90 { stroke: #b42318; }
+.pg-portfolio .trend__legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin: var(--sp-2) 0 var(--sp-3); }
+.pg-portfolio .lg { font-weight: 700; font-size: .85rem; } .pg-portfolio .lg--1 { color: #1d6fb8; } .pg-portfolio .lg--30 { color: #b54708; } .pg-portfolio .lg--90 { color: #b42318; }

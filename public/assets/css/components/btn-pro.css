@@ -1,0 +1,33 @@
+/* ===== دکمه‌های یکدست گرادیانی/گرد برای همه‌ی صفحه‌ها (پنل، پرتال، ورود، سایت عمومی) ===== */
+:root {
+    --g-view: linear-gradient(180deg, #5a8dfa, #2f66e0); --g-edit: linear-gradient(180deg, #25bdd1, #0e8fa6); --g-print: linear-gradient(180deg, #8f99ac, #667085);
+    --g-bad: linear-gradient(180deg, #f46a73, #d8343f); --g-ok: linear-gradient(180deg, #27b985, #0f8f60); --g-warn: linear-gradient(180deg, #f7ae4b, #e0841a);
+    --g-brand: linear-gradient(135deg, #4338ca, #7c3aed);
+}
+
+/* --- دکمه‌های متنی: همگی گرادیانی، سایه‌دار و یکدست --- */
+.btn--secondary, .btn--ghost, .btn--danger, .btn--success, .btn--icon {
+    color: #fff; border-color: transparent; text-shadow: 0 1px 0 rgba(0, 0, 0, .18);
+    box-shadow: 0 6px 14px -8px rgba(15, 20, 36, .55), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.btn--secondary { background: var(--g-view); }
+.btn--ghost { background: var(--g-print); }
+.btn--danger { background: var(--g-bad); }
+.btn--success { background: var(--g-ok); }
+.btn--secondary:hover, .btn--ghost:hover, .btn--danger:hover, .btn--success:hover { color: #fff; filter: brightness(1.08); border-color: transparent; box-shadow: 0 10px 20px -10px rgba(15, 20, 36, .6), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.btn--icon { background: var(--c-card); color: var(--c-ink-2); border: 1px solid var(--c-line); text-shadow: none; }
+.btn--icon:hover { color: var(--c-primary-d); }
+.btn.btn--ghost.is-locked, .btn.is-locked { background: var(--g-warn); color: #fff; border-color: transparent; }
+.btn.btn--ghost.is-locked:hover { background: var(--g-warn); filter: brightness(1.08); }
+.btn[data-tone="view"] { background: var(--g-view); } .btn[data-tone="edit"] { background: var(--g-edit); } .btn[data-tone="print"] { background: var(--g-print); }
+.btn[data-tone="bad"] { background: var(--g-bad); } .btn[data-tone="ok"] { background: var(--g-ok); } .btn[data-tone="warn"] { background: var(--g-warn); }
+.btn[data-tone] { color: #fff; border-color: transparent; }
+
+/* --- دکمه‌های گرد خودکار در جدول‌ها (برچسب به عنوان tooltip) --- */
+.btn.rb-auto { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; gap: 0; border-radius: 50%; font-size: 0; }
+.btn.rb-auto > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.btn.rb-auto::before { display: none; }
+.btn.rb-auto svg { width: 16px; height: 16px; }
+td .rb-auto + .rb-auto, td form + .rb-auto, td .rb-auto + form { margin-inline-start: 4px; }
+td form:has(.rb-auto) { display: inline-block; margin: 0; }
+

@@ -1,0 +1,14 @@
+.pg-collections .case-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--sp-4); align-items: start; }
+.pg-collections .case-side { display: grid; gap: var(--sp-4); }
+.pg-collections .case-h { margin: var(--sp-5) 0 var(--sp-3); font-size: 1rem; }
+.pg-collections .case-remind { margin-top: var(--sp-3); }
+.pg-collections .tabs__sep { width: 1px; align-self: stretch; background: var(--c-line); margin-inline: var(--sp-2); }
+.pg-collections .tabs { flex-wrap: wrap; }
+.pg-collections td small.muted { display: block; }
+.pg-collections .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.pg-collections .timeline__item { display: grid; grid-template-columns: 14px 1fr; gap: var(--sp-3); }
+.pg-collections .timeline__dot { width: 12px; height: 12px; margin-top: 7px; border-radius: 50%; background: var(--c-primary); box-shadow: 0 0 0 4px var(--c-primary-l); }
+.pg-collections .timeline p { margin: 4px 0 0; line-height: 1.9; }
+.pg-collections .promise { color: var(--c-ink-2); }
+@media (max-width: 900px) { .pg-collections .case-grid { grid-template-columns: 1fr; } }
+.pg-collections .table th, .pg-collections .table td { padding-inline: 8px; } .pg-collections .table .btn--sm { white-space: nowrap; }

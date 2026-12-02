@@ -1,0 +1,3 @@
+.pg-documents .tabs { flex-wrap: wrap; }
+.pg-documents .dc-decide { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.pg-documents .dc-decide .input { min-width: 0; flex: 1 1 160px; }

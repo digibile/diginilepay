@@ -1,0 +1,11 @@
+.pg-csat .csat__title { font-size: 1.2rem; margin: 0 0 var(--sp-2); }
+.pg-csat .csat__scores { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-block: var(--sp-3); }
+.pg-csat .csat__score { position: relative; }
+.pg-csat .csat__score input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.pg-csat .csat__score span { display: grid; place-items: center; height: 52px; border-radius: 14px; border: 1px solid var(--c-line); background: var(--c-card); font-size: 1.2rem; }
+.pg-csat .csat__score input:checked + span { background: var(--c-primary); color: var(--c-primary-ink); border-color: var(--c-primary); }
+.pg-csat .csat__score input:focus-visible + span { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.pg-csat .csat__legend { display: flex; justify-content: space-between; color: var(--c-muted); font-size: .85rem; }
+.pg-csat .csat-bars { list-style: none; margin: var(--sp-3) 0; padding: 0; display: grid; gap: 8px; }
+.pg-csat .csat-bars li { display: grid; grid-template-columns: 24px 1fr 40px; gap: 10px; align-items: center; }
+.pg-csat .csat-bars progress { width: 100%; height: 12px; }

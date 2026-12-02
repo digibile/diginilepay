@@ -1,0 +1,6 @@
+.pg-payment-links .pl-url { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.pg-payment-links .pl-url .input { flex: 1 1 280px; direction: ltr; text-align: left; }
+.pg-payment-links .pl-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--sp-4); }
+.pg-payment-links .pl-facts dt { color: var(--c-muted); font-size: .82rem; }
+.pg-payment-links .pl-facts dd { font-weight: 700; }
+.pg-payment-links .pl-warn { margin-bottom: var(--sp-4); }

@@ -1,0 +1,37 @@
+/* فرم‌های عمومی و پیش‌نمایش (همان کلاس‌ها در پنل و سایت) */
+.bf-wrap { max-width: 720px; margin-inline: auto; }
+.bf-form { display: grid; gap: var(--sp-3); padding: var(--sp-5); }
+.bf-intro { color: var(--c-ink-2); margin: 0; }
+.bf-fields { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); }
+.bf-field { flex: 1 1 100%; min-width: 0; display: grid; gap: 4px; align-content: start; }
+.bf-field.bf-half { flex: 1 1 calc(50% - var(--sp-4)); }
+.bf-field[hidden] { display: none; }
+.bf-field label:not(.check) { font-weight: 600; }
+.bf-req { color: var(--c-bad); }
+.bf-options { display: grid; gap: var(--sp-2); }
+.bf-field.has-error .input { border-color: var(--c-bad); }
+.bf-err { color: var(--c-bad); }
+.bf-heading { margin: var(--sp-3) 0 0; flex: 1 1 100%; }
+.bf-paragraph { flex: 1 1 100%; color: var(--c-ink-2); }
+.bf-paragraph p { margin: 0 0 var(--sp-2); }
+.bf-divider { flex: 1 1 100%; border: 0; border-top: 1px solid var(--c-line); margin: var(--sp-2) 0; }
+.bf-preview { display: grid; gap: var(--sp-3); }
+@media (max-width: 560px) { .bf-field.bf-half { flex-basis: 100%; } .bf-form { padding: var(--sp-4); } }
+
+/* فرم چندمرحله‌ای */
+.bf-step { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); }
+.bf-step[hidden] { display: none; }
+.bf-progress { display: flex; gap: 6px; list-style: none; margin: 0 0 var(--sp-3); padding: 0; flex: 1 1 100%; }
+.bf-progress li { flex: 1; min-width: 0; font-size: .85rem; color: var(--c-ink-2); border-top: 4px solid var(--c-line); padding-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-progress li.is-done, .bf-progress li.is-on { border-top-color: var(--c-primary, #2563eb); }
+.bf-progress li.is-on { color: var(--c-ink); font-weight: 700; }
+.bf-nav { display: flex; gap: var(--sp-2); justify-content: space-between; }
+
+/* ۱.۰.۴۷ */
+.bf-field.bf-third { flex: 1 1 calc(33.333% - var(--sp-4)); }
+@media (max-width: 560px) { .bf-field.bf-third { flex-basis: 100%; } }
+.bf-rating { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
+.bf-rating input { position: absolute; opacity: 0; pointer-events: none; }
+.bf-rating label { font-size: 2rem; line-height: 1; cursor: pointer; color: var(--c-line); padding: 4px; touch-action: manipulation; }
+.bf-rating input:checked ~ label, .bf-rating label:hover, .bf-rating label:hover ~ label { color: #f5a623; }
+.bf-rating input:focus-visible + label { outline: 2px solid var(--c-primary); border-radius: 6px; }

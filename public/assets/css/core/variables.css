@@ -1,0 +1,210 @@
+/* ============================================================
+   توکن‌های طراحی — دیجی بایل پی
+   پالت: ایندیگو + خنثی‌های متمایل به ایندیگو + رنگ‌های معنایی (کنتراست متن ≥ AA)
+   لایه‌بندی: سطح پس‌زمینه (bg) < کارت (card) < کارت بالا آمده (card-2) < پاپ‌اور (pop)
+   حالت تاریک جداگانه طراحی شده است (نه وارونه‌سازی): سطوح روشن‌تر = بالاتر، مرزهای نیمه‌شفاف، رنگ‌های کم‌اشباع‌تر
+   ============================================================ */
+:root {
+    --font-fa: "Vazirmatn", "IRANSansX", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+    /* برند */
+    --c-primary: #4f46e5;
+    --c-primary-d: #3d36c4;
+    --c-primary-l: #eef0ff;
+    --c-primary-ink: #ffffff;
+    --btn-a: #4338ca; --btn-b: #5b3fd9; --btn-ink: #ffffff; /* دکمه‌ی اصلی: متن سفید روی پس‌زمینه‌ی تیره (کنتراست ≥ 7) */
+    --c-accent: #7c5cff;
+    --c-ink: #0e1330;
+    --c-ink-2: #2f3652;
+    --c-muted: #566080;
+    --c-faint: #667090;
+    --c-line: #e3e6f1;
+    --c-line-2: #eef0f8;
+    --c-bg: #f4f5fb;
+    --c-card: #ffffff;
+    --c-card-2: #f8f9fd;
+    --c-pop: #ffffff;
+    --c-side: #fbfbfe;
+    --c-side-text: #424a69;
+    --c-ok: #04784f;
+    --c-ok-l: #e3f6ed;
+    --c-warn: #955600;
+    --c-warn-l: #fff2d9;
+    --c-bad: #c0283a;
+    --c-bad-l: #fdeaed;
+    --c-info: #0b64a8;
+    --c-info-l: #e2f0fb;
+    --c-neutral-l: #eceef7;
+    --c-bad-solid: #c8283b;
+    --c-hover: rgba(30, 36, 92, .05);
+    --c-overlay: rgba(12, 16, 40, .5);
+
+    /* نام‌های هم‌ارز برای سازگاری با استایل‌های صفحه */
+    --c-danger: var(--c-bad);
+    --c-success: var(--c-ok);
+    --c-warning: var(--c-warn);
+    --c-border: var(--c-line);
+    --c-surface-2: var(--c-card-2);
+
+    /* سری‌های نمودار (قابل تمایز برای کم‌بینایی رنگی؛ در تاریک روشن‌تر می‌شوند) */
+    --chart-1: #4f46e5; --chart-2: #0f9f6e; --chart-3: #d9810a; --chart-4: #dc3c4b; --chart-5: #1f7fc6; --chart-6: #8b5cf6;
+    --chart-grid: #e6e9f4;
+    --chart-area: color-mix(in srgb, var(--chart-1) 12%, transparent);
+
+    /* شعاع */
+    --r-xs: 6px;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 22px;
+    --r-pill: 999px;
+
+    /* گرادیان و جلوه */
+    --grad-primary: linear-gradient(135deg, color-mix(in srgb, var(--c-primary) 88%, #fff) 0%, var(--c-primary) 55%, var(--c-accent) 150%);
+    --grad-hero: radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--c-accent) 22%, transparent), transparent 60%), radial-gradient(900px 480px at 5% 0%, color-mix(in srgb, var(--c-primary) 14%, transparent), transparent 60%);
+    --glow: color-mix(in srgb, var(--c-primary) 30%, transparent);
+    --hair: rgba(24, 30, 80, .08);
+    --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
+    --glass: color-mix(in srgb, var(--c-bg) 78%, transparent);
+
+    /* حرکت */
+    --ease: cubic-bezier(.2, .7, .2, 1);
+    --ease-out: cubic-bezier(.16, 1, .3, 1);
+    --dur-1: .12s;
+    --dur-2: .2s;
+    --dur-3: .32s;
+
+    /* فاصله (مقیاس ۴پیکسلی) */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 24px;
+    --sp-6: 32px;
+    --sp-7: 48px;
+    --sp-8: 64px;
+
+    /* مقیاس تایپ */
+    --fs-xs: .75rem;
+    --fs-sm: .8125rem;
+    --fs-base: .9375rem;
+    --fs-md: 1rem;
+    --fs-lg: 1.125rem;
+    --fs-xl: 1.375rem;
+    --fs-2xl: 1.75rem;
+    --fs-3xl: 2.25rem;
+    --fs-4xl: 3rem;
+
+    /* سایه‌ی لایه‌ای و نرم: حلقه‌ی ظریف + سایه‌ی تماسی + سایه‌ی پخش‌شده */
+    --shadow-xs: 0 1px 1px rgba(20, 26, 70, .04);
+    --shadow-sm: 0 1px 2px rgba(20, 26, 70, .06), 0 1px 1px rgba(20, 26, 70, .03);
+    --shadow: 0 0 0 1px var(--hair), 0 1px 2px rgba(20, 26, 70, .04), 0 6px 18px -10px rgba(20, 26, 70, .14);
+    --shadow-hover: 0 0 0 1px color-mix(in srgb, var(--c-primary) 26%, transparent), 0 2px 4px rgba(20, 26, 70, .05), 0 14px 30px -14px color-mix(in srgb, var(--c-primary) 34%, rgba(20, 26, 70, .3));
+    --shadow-lg: 0 0 0 1px var(--hair), 0 4px 8px rgba(20, 26, 70, .04), 0 28px 64px -20px rgba(20, 26, 70, .32);
+    --shadow-pop: 0 0 0 1px var(--hair), 0 2px 4px rgba(20, 26, 70, .05), 0 18px 44px -12px rgba(20, 26, 70, .28);
+    --focus: 0 0 0 3px color-mix(in srgb, var(--c-primary) 28%, transparent);
+
+    /* چیدمان */
+    --side-w: 272px;
+    --side-w-collapsed: 72px;
+    --topbar-h: 62px;
+    --content-w: 1360px;
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --c-primary: #8f98ff;
+        --c-primary-d: #aab1ff;
+        --c-primary-l: #1d2145;
+        --c-primary-ink: #0a0c1e;
+        --btn-a: #4f46e5; --btn-b: #6a4fe8; --btn-ink: #ffffff;
+        --c-accent: #b49cff;
+        --c-ink: #eceef8;
+        --c-ink-2: #c2c8de;
+        --c-muted: #99a2bf;
+        --c-faint: #8791b0;
+        --c-line: #262b40;
+        --c-line-2: #1c2033;
+        --c-bg: #090b14;
+        --c-card: #11141f;
+        --c-card-2: #171b29;
+        --c-pop: #181c2b;
+        --c-side: #0c0e18;
+        --c-side-text: #aab2cc;
+        --c-ok: #3fd9a1;
+        --c-ok-l: #0e2b23;
+        --c-warn: #f3bb4f;
+        --c-warn-l: #2f2410;
+        --c-bad: #ff8d96;
+        --c-bad-l: #361a20;
+        --c-info: #6fb9ff;
+        --c-info-l: #0f2841;
+        --c-neutral-l: #1c2134;
+        --c-bad-solid: #d03a4c;
+        --c-hover: rgba(255, 255, 255, .055);
+        --c-overlay: rgba(2, 4, 12, .68);
+        --hair: rgba(255, 255, 255, .075);
+        --chart-1: #8f98ff; --chart-2: #3fd9a1; --chart-3: #f3bb4f; --chart-4: #ff8d96; --chart-5: #6fb9ff; --chart-6: #b49cff;
+        --chart-grid: #232840;
+        --grad-hero: radial-gradient(1100px 480px at 85% -10%, color-mix(in srgb, var(--c-accent) 18%, transparent), transparent 60%), radial-gradient(800px 420px at 5% 0%, color-mix(in srgb, var(--c-primary) 14%, transparent), transparent 60%);
+        --glow: color-mix(in srgb, var(--c-primary) 30%, transparent);
+        --sheen: linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 55%);
+        --glass: color-mix(in srgb, var(--c-bg) 76%, transparent);
+        --shadow-xs: 0 1px 1px rgba(0, 0, 0, .4);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, .45);
+        --shadow: 0 0 0 1px var(--hair), 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px -14px rgba(0, 0, 0, .7);
+        --shadow-hover: 0 0 0 1px color-mix(in srgb, var(--c-primary) 42%, transparent), 0 2px 4px rgba(0, 0, 0, .35), 0 16px 36px -14px rgba(0, 0, 0, .8);
+        --shadow-lg: 0 0 0 1px var(--hair), 0 24px 64px -16px rgba(0, 0, 0, .85);
+        --shadow-pop: 0 0 0 1px var(--hair), 0 20px 50px -12px rgba(0, 0, 0, .85);
+        color-scheme: dark;
+    }
+}
+
+:root[data-theme="dark"] {
+    --c-primary: #8f98ff;
+    --c-primary-d: #aab1ff;
+    --c-primary-l: #1d2145;
+    --c-primary-ink: #0a0c1e;
+    --btn-a: #4f46e5; --btn-b: #6a4fe8; --btn-ink: #ffffff;
+    --c-accent: #b49cff;
+    --c-ink: #eceef8;
+    --c-ink-2: #c2c8de;
+    --c-muted: #99a2bf;
+    --c-faint: #8791b0;
+    --c-line: #262b40;
+    --c-line-2: #1c2033;
+    --c-bg: #090b14;
+    --c-card: #11141f;
+    --c-card-2: #171b29;
+    --c-pop: #181c2b;
+    --c-side: #0c0e18;
+    --c-side-text: #aab2cc;
+    --c-ok: #3fd9a1;
+    --c-ok-l: #0e2b23;
+    --c-warn: #f3bb4f;
+    --c-warn-l: #2f2410;
+    --c-bad: #ff8d96;
+    --c-bad-l: #361a20;
+    --c-info: #6fb9ff;
+    --c-info-l: #0f2841;
+    --c-neutral-l: #1c2134;
+    --c-bad-solid: #d03a4c;
+    --c-hover: rgba(255, 255, 255, .055);
+    --c-overlay: rgba(2, 4, 12, .68);
+    --hair: rgba(255, 255, 255, .075);
+    --chart-1: #8f98ff; --chart-2: #3fd9a1; --chart-3: #f3bb4f; --chart-4: #ff8d96; --chart-5: #6fb9ff; --chart-6: #b49cff;
+    --chart-grid: #232840;
+    --grad-hero: radial-gradient(1100px 480px at 85% -10%, color-mix(in srgb, var(--c-accent) 18%, transparent), transparent 60%), radial-gradient(800px 420px at 5% 0%, color-mix(in srgb, var(--c-primary) 14%, transparent), transparent 60%);
+    --glow: color-mix(in srgb, var(--c-primary) 30%, transparent);
+    --sheen: linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 55%);
+    --glass: color-mix(in srgb, var(--c-bg) 76%, transparent);
+    --shadow-xs: 0 1px 1px rgba(0, 0, 0, .4);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .45);
+    --shadow: 0 0 0 1px var(--hair), 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px -14px rgba(0, 0, 0, .7);
+    --shadow-hover: 0 0 0 1px color-mix(in srgb, var(--c-primary) 42%, transparent), 0 2px 4px rgba(0, 0, 0, .35), 0 16px 36px -14px rgba(0, 0, 0, .8);
+    --shadow-lg: 0 0 0 1px var(--hair), 0 24px 64px -16px rgba(0, 0, 0, .85);
+    --shadow-pop: 0 0 0 1px var(--hair), 0 20px 50px -12px rgba(0, 0, 0, .85);
+    color-scheme: dark;
+}

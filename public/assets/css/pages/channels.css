@@ -1,0 +1,21 @@
+.pg-channels .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0; }
+.pg-channels .ch-card { display: grid; gap: 6px; align-content: start; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-card); }
+.pg-channels .ch-card h3 { margin: 0; font-size: 1rem; }
+.pg-channels .ch-card p { margin: 0; }
+.pg-channels .ch-card.is-current { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-l); }
+.pg-channels form.inline { display: inline; }
+.pg-channels .ch-grid--wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.pg-channels .gw-card__head { display: flex; align-items: center; gap: 12px; }
+.pg-channels .gw-card__head h3 { margin: 0; font-size: 1rem; }
+.pg-channels .gw-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.pg-channels .gw-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pg-channels .gw-actions form { display: inline; }
+.pg-channels .gw-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--sp-3) 0; }
+.pg-channels .gw-filter .input { max-width: 260px; }
+.pg-channels .gw-group { margin: var(--sp-4) 0 var(--sp-2); font-size: .95rem; }
+.pg-channels .gw-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.pg-channels .gw-tile { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--c-line); border-radius: 14px; color: inherit; text-decoration: none; background: var(--c-card); }
+.pg-channels .gw-tile:hover { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-l); }
+.pg-channels .gw-tile span { display: grid; min-width: 0; } .pg-channels .gw-tile small { color: var(--c-muted, #64748b); }
+.pg-channels .gw-preview { display: inline-flex; padding: 6px; border: 1px dashed var(--c-line); border-radius: 14px; }
+.gw-logo, .gw-badge { border-radius: 12px; object-fit: contain; background: #fff; flex: 0 0 auto; }

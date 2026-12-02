@@ -1,0 +1,2 @@
+.pg-reports .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--sp-4); }
+.pg-reports .report-grid .card { min-width: 0; }

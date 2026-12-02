@@ -1,0 +1,4 @@
+.pg-pbx .filter-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pg-pbx .pbx-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.pg-pbx .pbx-kpi > div { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 14px; }
+.pg-pbx .pbx-kpi strong { font-size: 1.4rem; }

@@ -1,0 +1,14 @@
+@media print {
+    :root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
+        --c-ink: #000; --c-ink-2: #111; --c-muted: #333; --c-line: #999; --c-line-2: #ccc; --c-bg: #fff; --c-card: #fff; --c-card-2: #fff;
+        --c-ok: #064; --c-bad: #900; --c-warn: #630; --c-info: #036; --c-primary: #000; --c-primary-d: #000; --c-primary-l: #fff; --c-neutral-l: #fff;
+        --c-ok-l: #fff; --c-bad-l: #fff; --c-warn-l: #fff; --c-info-l: #fff; color-scheme: light;
+    }
+    .scrim, .topbar__theme { display: none !important; }
+    .sidebar, .topbar, .tabs, .filter-bar, .period-bar, .table__actions, .card__tools, .journal-actions, .form__actions, .btn, .pagination, .notice { display: none !important; }
+    body, .shell, .main, .content { background: #fff !important; display: block !important; max-width: none !important; padding: 0 !important; }
+    .card, .stat-card { box-shadow: none !important; border: 1px solid #999 !important; break-inside: avoid; }
+    .table-wrap { overflow: visible !important; border: 0 !important; }
+    .table th, .table td { padding: 5px 8px !important; font-size: 11px !important; white-space: normal !important; }
+    a { color: #000 !important; text-decoration: none !important; }
+}

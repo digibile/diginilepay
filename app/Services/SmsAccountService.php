@@ -1,0 +1,107 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Crypto;
+use App\Core\Database as DB;
+use App\Core\UserError;
+use App\Services\Sms\SmsProviderRegistry;
+
+/** حساب‌های پیامک اضافه (پشتیبان/failover). حساب «پیش‌فرض» همان تنظیمات صفحه‌ی یکپارچه‌سازی است و همیشه اول می‌آید. */
+final class SmsAccountService
+{
+    /** @var array<string, array<string, array{0:string,1:bool}>> کلید تنظیم => [برچسب، محرمانه؟] به‌ازای هر سرویس‌دهنده */
+    public const FIELDS = [
+        'kavenegar' => ['kavenegar_api_key' => ['کلید API', true], 'sms_sender' => ['خط فرستنده', false]],
+        'ippanel' => ['sms_ippanel_key' => ['کلید API', true], 'sms_ippanel_sender' => ['خط فرستنده', false]],
+        'melipayamak' => ['sms_melipayamak_user' => ['نام کاربری', false], 'sms_melipayamak_pass' => ['رمز', true], 'sms_melipayamak_sender' => ['خط فرستنده', false]],
+        'smsir' => ['sms_smsir_key' => ['کلید API', true], 'sms_smsir_sender' => ['خط فرستنده', false]],
+        'ghasedak' => ['sms_ghasedak_key' => ['کلید API', true], 'sms_ghasedak_sender' => ['خط فرستنده', false]],
+        'payamito' => ['sms_payamito_user' => ['نام کاربری', false], 'sms_payamito_pass' => ['رمز', true], 'sms_payamito_sender' => ['خط فرستنده', false]],
+        'magfa' => ['sms_magfa_user' => ['نام کاربری', false], 'sms_magfa_pass' => ['رمز', true], 'sms_magfa_domain' => ['دامنه', false], 'sms_magfa_sender' => ['خط فرستنده', false]],
+    ];
+    private const COMMON = ['sms_otp_template' => ['کد/نام پترن کد تأیید', false], 'sms_otp_var' => ['نام متغیر کد', false]];
+
+    public static function fieldsFor(string $provider): array
+    {
+        return (self::FIELDS[$provider] ?? []) + self::COMMON;
+    }
+
+    public static function providers(): array
+    {
+        $out = [];
+        foreach (self::FIELDS as $code => $_) {
+            $out[$code] = SmsProviderRegistry::all()[$code]['label'] ?? $code;
+        }
+        return $out;
+    }
+
+    /** @return list<array> فهرست حساب‌ها (بدون مقدارهای محرمانه) */
+    public static function list(int $cid): array
+    {
+        return DB::all('SELECT id, provider, label, priority, is_active, allow_otp, last_ok_at, last_error, last_error_at, created_at FROM sms_provider_accounts WHERE company_id = ? ORDER BY priority, id', [$cid]);
+    }
+
+    /** @return array<string,string> */
+    public static function settings(int $cid, int $id): array
+    {
+        $blob = DB::scalar('SELECT settings_enc FROM sms_provider_accounts WHERE id = ? AND company_id = ?', [$id, $cid]);
+        $j = is_string($blob) ? Crypto::decrypt($blob) : null;
+        $a = $j !== null ? json_decode($j, true) : null;
+        return is_array($a) ? array_map('strval', $a) : [];
+    }
+
+    /** @param array<string,string> $in @throws UserError */
+    public static function create(int $cid, int $userId, string $provider, string $label, int $priority, bool $allowOtp, array $in): int
+    {
+        if (!isset(self::FIELDS[$provider])) {
+            throw new UserError('سرویس‌دهنده‌ی نامعتبر است.');
+        }
+        $label = trim($label);
+        if (mb_strlen($label) < 2 || mb_strlen($label) > 80) {
+            throw new UserError('نام حساب را وارد کنید (۲ تا ۸۰ نویسه).');
+        }
+        $vals = [];
+        foreach (self::fieldsFor($provider) as $k => [$lab, $secret]) {
+            $v = trim((string) ($in[$k] ?? ''));
+            if ($v !== '') {
+                $vals[$k] = $v;
+            } elseif (isset(self::FIELDS[$provider][$k]) && $k !== 'sms_sender' && !str_ends_with($k, '_sender') && !str_ends_with($k, '_domain')) {
+                throw new UserError($lab . ' را وارد کنید.');
+            }
+        }
+        return DB::insert('INSERT INTO sms_provider_accounts (company_id, provider, label, priority, is_active, allow_otp, settings_enc, created_by, created_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)',
+            [$cid, $provider, $label, max(1, min(999, $priority)), $allowOtp ? 1 : 0, Crypto::encrypt((string) json_encode($vals, JSON_UNESCAPED_UNICODE)), $userId, date('Y-m-d H:i:s')]);
+    }
+
+    /**
+     * زنجیره‌ی ارسال: ابتدا حساب پیش‌فرض (تنظیمات یکپارچه‌سازی) سپس حساب‌های فعال به ترتیب اولویت.
+     * @return list<array{id:?int,label:string,provider:string,vals:array<string,string>,allow_otp:bool}>
+     */
+    public static function chain(int $cid, bool $otp): array
+    {
+        $out = [];
+        $def = Integrations::get('sms_driver', $cid);
+        if ($def !== 'off' && $def !== '' && NotificationService::driverByCode($def, $cid) !== null) {
+            $out[] = ['id' => null, 'label' => 'حساب پیش‌فرض', 'provider' => $def, 'vals' => [], 'allow_otp' => true];
+        }
+        foreach (self::list($cid) as $a) {
+            if ((int) $a['is_active'] !== 1 || ($otp && (int) $a['allow_otp'] !== 1)) {
+                continue;
+            }
+            $out[] = ['id' => (int) $a['id'], 'label' => (string) $a['label'], 'provider' => (string) $a['provider'], 'vals' => self::settings($cid, (int) $a['id']), 'allow_otp' => true];
+        }
+        // قطع‌کننده‌ی مدار: حساب‌های مشکوک (چند شکست پیاپی اخیر) به انتها می‌روند؛ حذف نمی‌شوند
+        $ok = $bad = [];
+        foreach ($out as $a) {
+            if (SmsHealth::tripped($cid, $a['id'], $a['provider'])) {
+                $a['tripped'] = true;
+                $bad[] = $a;
+            } else {
+                $ok[] = $a;
+            }
+        }
+        return array_merge($ok, $bad);
+    }
+}

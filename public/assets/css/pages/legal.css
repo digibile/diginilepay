@@ -1,0 +1,10 @@
+.pg-legal .legal-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); margin: 0 0 var(--sp-4); }
+.pg-legal .legal-facts dt { color: var(--c-muted); font-size: .85rem; }
+.pg-legal .legal-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.pg-legal .legal-steps { display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; padding: 0; margin: 0; }
+.pg-legal .legal-steps li { padding: 6px 14px; border: 1px solid var(--c-line); border-radius: 999px; color: var(--c-muted); }
+.pg-legal .legal-steps .is-done { color: var(--c-success, #137a45); border-color: currentColor; }
+.pg-legal .legal-steps .is-now { color: var(--c-text); border-color: var(--c-primary, #2457d6); font-weight: 700; }
+.pg-legal .legal-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.pg-legal .legal-tl li { display: grid; gap: 2px; padding-inline-start: 12px; border-inline-start: 3px solid var(--c-line); }
+.pg-legal form.form-grid + form.form-grid { margin-top: var(--sp-4); }

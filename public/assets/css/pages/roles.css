@@ -1,0 +1,4 @@
+.pg-roles .role-form { max-width: 980px; }
+.pg-roles .perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-4); }
+.pg-roles .perm-group { border: 1px solid var(--c-line); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
+.pg-roles .perm-group legend { font-weight: 700; padding-inline: var(--sp-2); color: var(--c-primary-d); }

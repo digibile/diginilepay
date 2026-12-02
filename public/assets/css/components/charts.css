@@ -1,0 +1,31 @@
+.chart { width: 100%; height: auto; display: block; }
+.chart__grid { stroke: var(--c-line); stroke-width: 1; stroke-dasharray: 3 4; }
+.chart__axis, .chart__label { fill: var(--c-muted); font-size: 12px; font-family: inherit; }
+.chart__value { fill: var(--c-ink); font-size: 12px; font-weight: 800; font-family: inherit; }
+.chart__bar--primary { fill: var(--c-primary); }
+.chart__bar--warn { fill: var(--c-warn); }
+.chart__bar--ok { fill: var(--c-ok); }
+.chart__bar--bad { fill: var(--c-bad); }
+.chart-note, .chart-empty { color: var(--c-muted); font-size: .8rem; text-align: center; margin-top: var(--sp-2); }
+.chart-empty { padding: var(--sp-6) 0; font-size: .9rem; }
+.donut-wrap { display: flex; align-items: center; gap: var(--sp-5); flex-wrap: wrap; justify-content: center; }
+.donut { width: 180px; height: 180px; flex: 0 0 auto; }
+.donut__ring { fill: none; stroke: var(--c-neutral-l); stroke-width: 4.5; }
+.donut__seg { fill: none; stroke-width: 4.5; stroke-linecap: butt; }
+.donut__seg--ok { stroke: var(--c-ok); }
+.donut__seg--warn { stroke: var(--c-warn); }
+.donut__seg--bad { stroke: var(--c-bad); }
+.donut__seg--info { stroke: var(--c-info); }
+.donut__seg--muted { stroke: var(--c-muted); }
+.donut__seg--primary { stroke: var(--c-primary); }
+.donut__num { font-size: 7px; font-weight: 800; fill: var(--c-ink); font-family: inherit; }
+.donut__cap { font-size: 2.6px; fill: var(--c-muted); font-family: inherit; }
+.legend { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); min-width: min(100%, 160px); flex: 1 1 150px; }
+.legend li { display: flex; align-items: center; gap: var(--sp-2); font-size: .9rem; }
+.legend strong { margin-inline-start: auto; padding-inline-start: var(--sp-4); }
+.legend__dot { width: 10px; height: 10px; border-radius: 3px; background: var(--c-muted); }
+.legend__dot--ok { background: var(--c-ok); }
+.legend__dot--warn { background: var(--c-warn); }
+.legend__dot--bad { background: var(--c-bad); }
+.legend__dot--info { background: var(--c-info); }
+.legend__dot--primary { background: var(--c-primary); }

@@ -1,0 +1,32 @@
+Options -Indexes
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]
+
+<FilesMatch "\.(sql|log|env|md)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|woff2|svg|webp|png|jpg)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+</IfModule>
+
+# سقف آپلود برای Apache با mod_php (روی PHP-FPM نادیده گرفته می‌شود؛ آنجا .user.ini یا MultiPHP INI Editor)
+<IfModule mod_php.c>
+    php_value upload_max_filesize 256M
+    php_value post_max_size 264M
+    php_value max_execution_time 300
+</IfModule>
+<IfModule mod_php8.c>
+    php_value upload_max_filesize 256M
+    php_value post_max_size 264M
+    php_value max_execution_time 300
+</IfModule>
+<Files ".user.ini">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</Files>

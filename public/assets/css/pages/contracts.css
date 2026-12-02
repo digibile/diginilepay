@@ -1,0 +1,5 @@
+.pg-contracts .ct-body { font-family: var(--font-fa); line-height: 1.9; min-height: 18rem; }
+.pg-contracts .ct-print { white-space: pre-wrap; word-break: break-word; font-family: var(--font-fa); line-height: 2; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px; padding: var(--sp-4); margin: 0; }
+.pg-contracts .ct-print--small { font-size: .85rem; max-height: 16rem; overflow: auto; }
+.pg-contracts .ct-ph ul { padding-inline-start: 1.2rem; display: grid; gap: 4px; }
+@media print { .pg-contracts .no-print, .pg-contracts .sidebar, .pg-contracts .topbar { display: none !important; } .pg-contracts .ct-print { border: 0; } }

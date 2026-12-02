@@ -1,0 +1,32 @@
+# اگر دامنه روی «ریشه‌ی پروژه» اشاره کند (مثلاً public_html)، همه‌ی درخواست‌ها به‌صورت داخلی به public/ هدایت می‌شوند؛
+# app/ ،storage/ ،.env و سایر فایل‌های پروژه هرگز مستقیم در دسترس نیستند. بهترین حالت همچنان docroot = public است.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(app|bin|database|resources|routes|storage|vendor)(/|$) - [F,L]
+    RewriteRule ^\.env - [F,L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# سقف آپلود برای Apache با mod_php (روی PHP-FPM نادیده گرفته می‌شود؛ آنجا .user.ini یا MultiPHP INI Editor)
+<IfModule mod_php.c>
+    php_value upload_max_filesize 256M
+    php_value post_max_size 264M
+    php_value max_execution_time 300
+</IfModule>
+<IfModule mod_php8.c>
+    php_value upload_max_filesize 256M
+    php_value post_max_size 264M
+    php_value max_execution_time 300
+</IfModule>
+<Files ".user.ini">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</Files>
+<FilesMatch "^(\.env.*|.*\.(sql|log|key|md))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>

@@ -1,0 +1,8 @@
+.pg-site-settings .faq-edit { display: grid; gap: var(--sp-4); }
+.pg-site-settings .faq-edit__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px dashed var(--c-line); }
+.pg-site-settings .field--wide { grid-column: 1 / -1; }
+@media (max-width: 800px) { .pg-site-settings .faq-edit__row { grid-template-columns: 1fr; } }
+
+.pg-site-settings .logo-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-4); }
+.pg-site-settings .logo-edit .field { flex: 1 1 260px; }
+.pg-site-settings .logo-edit__img { width: 96px; height: 96px; object-fit: contain; border-radius: 16px; border: 1px solid var(--c-border); background: var(--c-surface); padding: 6px; }

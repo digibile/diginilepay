@@ -1,0 +1,3 @@
+.pg-callbacks .cb-close { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-end: var(--sp-2); }
+.pg-callbacks .cb-close .input { min-width: 150px; }
+.pg-callbacks .check { display: inline-flex; align-items: center; gap: 6px; }

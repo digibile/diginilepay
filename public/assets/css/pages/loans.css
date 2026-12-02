@@ -1,0 +1,11 @@
+.pg-loans .loan-form { max-width: 880px; }
+.pg-loans .loan-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--sp-4); margin-top: var(--sp-4); }
+.pg-loans .loan-facts dt { color: var(--c-muted); font-size: .82rem; }
+.pg-loans .loan-facts dd { font-weight: 700; }
+.pg-loans .decision { display: flex; gap: var(--sp-4); flex-wrap: wrap; align-items: center; }
+.pg-loans .decision__reject { display: flex; gap: var(--sp-2); flex: 1; min-width: 260px; }
+.pg-loans .payoff__form { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: center; margin-top: var(--sp-3); }
+.pg-loans .payoff__form .input { width: 180px; }
+
+.pg-loans .guarantors__form { margin-top: var(--sp-4); display: grid; gap: var(--sp-3); }
+.pg-loans .guarantors .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-3); }

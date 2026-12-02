@@ -1,0 +1,14 @@
+ALTER TABLE loan_plans ADD COLUMN interest_method VARCHAR(10) NOT NULL DEFAULT 'monthly';
+ALTER TABLE loan_plans ADD COLUMN early_daily_percent DECIMAL(5,2) NOT NULL DEFAULT 0;
+ALTER TABLE loan_plans ADD COLUMN min_gap_days INT NOT NULL DEFAULT 0;
+ALTER TABLE loan_plans ADD COLUMN life_insurance_percent DECIMAL(5,2) NOT NULL DEFAULT 0;
+ALTER TABLE loan_plans ADD COLUMN months_mode VARCHAR(10) NOT NULL DEFAULT 'fixed';
+ALTER TABLE loan_plans ADD COLUMN months_max INT NOT NULL DEFAULT 0;
+ALTER TABLE loan_plans ADD COLUMN months_list VARCHAR(100) NOT NULL DEFAULT '';
+ALTER TABLE loan_plans ADD COLUMN required_docs TEXT NULL;
+ALTER TABLE loan_plans ADD COLUMN agent_docs TEXT NULL;
+ALTER TABLE loan_plans ADD COLUMN counterparty_share_percent DECIMAL(5,2) NOT NULL DEFAULT 0;
+ALTER TABLE loan_plans ADD COLUMN applicant_min_income BIGINT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE loan_plans ADD COLUMN applicant_notes TEXT NULL;
+ALTER TABLE loan_plans ADD COLUMN remind_sms TINYINT(1) NOT NULL DEFAULT 1;
+ALTER TABLE loan_plans ADD COLUMN show_overdue TINYINT(1) NOT NULL DEFAULT 1;

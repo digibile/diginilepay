@@ -1,0 +1,19 @@
+.pg-pay { background: var(--c-bg); }
+.pg-pay .auth-wrap { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: var(--sp-4); }
+.pg-pay .auth-panel { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: var(--sp-4); }
+.pay-card { background: var(--sheen), var(--c-card); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: var(--sp-6) var(--sp-5); display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
+.pay-card__brand { display: flex; align-items: center; gap: var(--sp-2); color: var(--c-primary-d); }
+.pay-card__kind { color: var(--c-muted); font-weight: 600; }
+.pay-card__amount { font-size: 2rem; font-weight: 800; letter-spacing: -.01em; background: var(--grad-primary); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pay-card__hint { color: var(--c-muted); font-size: .9rem; }
+.pay-card__ref { font-weight: 700; }
+.pay-card .form, .pay-card__actions { width: 100%; }
+.pay-card__actions { display: grid; gap: var(--sp-3); }
+.pay-card .notice { width: 100%; }
+
+.pay-card__back { margin-top: var(--sp-4); min-height: 46px; }
+
+.gw-choose { display: grid; gap: 8px; margin: 8px 0; }
+.gw-choice { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card); color: var(--c-ink); font: inherit; font-weight: 700; cursor: pointer; text-align: start; }
+.gw-choice:hover, .gw-choice:focus-visible { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-l); }
+.gw-logo, .gw-badge { border-radius: 12px; object-fit: contain; background: #fff; flex: 0 0 auto; }

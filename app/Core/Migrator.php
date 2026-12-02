@@ -1,0 +1,75 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/** اجرای Migrationهای نسخه‌بندی‌شده. روی MySQL مستقیم؛ روی SQLite (فقط برای تست) با ترجمه ساده DDL. */
+final class Migrator
+{
+    public static function run(string $dir): array
+    {
+        $pdo = Database::pdo();
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(100) NOT NULL PRIMARY KEY, applied_at DATETIME NOT NULL)'
+        );
+        $done = array_column(Database::all('SELECT version FROM schema_migrations'), 'version');
+        $files = array_merge(glob(rtrim($dir, '/') . '/*.sql') ?: [], glob(rtrim($dir, '/') . '/*.php') ?: []);
+        usort($files, static fn ($a, $b) => strcmp(basename($a), basename($b)));
+        $applied = [];
+        foreach ($files as $file) {
+            $version = basename($file);
+            if (in_array($version, $done, true)) {
+                continue;
+            }
+            if (str_ends_with($file, '.php')) {
+                // مهاجرت داده‌ای: فایل PHP یک Closure برمی‌گرداند (برای کارهایی که با SQL خالص قابل حمل بین MySQL و SQLite نیست)
+                (require $file)();
+            } else {
+                foreach (self::statements((string) file_get_contents($file)) as $n => $sql) {
+                    try {
+                        $pdo->exec(Database::isSqlite() ? self::toSqlite($sql) : $sql);
+                    } catch (\PDOException $e) {
+                        // DDL در MySQL تراکنشی نیست: اگر اجرای قبلی همین فایل نیمه‌کاره مانده، ساختارِ موجود را رد می‌کنیم تا اجرای دوباره ممکن باشد
+                        if (self::isAlreadyApplied($e)) {
+                            continue;
+                        }
+                        throw new \RuntimeException("مهاجرت {$version}، دستور شماره " . ($n + 1) . ' ناموفق بود: ' . $e->getMessage()
+                            . ' — دستورهای قبلی همین فایل ممکن است اعمال شده باشند؛ پس از رفع علت، همان فرمان را دوباره اجرا کنید.', 0, $e);
+                    }
+                }
+            }
+            Database::exec('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', [$version, date('Y-m-d H:i:s')]);
+            $applied[] = $version;
+        }
+        return $applied;
+    }
+
+    /** MySQL: 1050 جدول موجود، 1060 ستون تکراری، 1061 نام ایندکس تکراری؛ SQLite: «already exists» / «duplicate column» */
+    public static function isAlreadyApplied(\PDOException $e): bool
+    {
+        $code = (int) ($e->errorInfo[1] ?? 0);
+        if (in_array($code, [1050, 1060, 1061], true)) {
+            return true;
+        }
+        return !Database::isSqlite() ? false : (bool) preg_match('/already exists|duplicate column/i', $e->getMessage());
+    }
+
+    private static function statements(string $sql): array
+    {
+        $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? $sql;
+        $parts = preg_split('/;\s*\n/', trim($sql) . "\n") ?: [];
+        return array_values(array_filter(array_map(static fn ($s) => trim($s, " \t\n\r;"), $parts), static fn ($s) => $s !== ''));
+    }
+
+    private static function toSqlite(string $sql): string
+    {
+        $sql = preg_replace('/(\w+) BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,/', '$1 INTEGER PRIMARY KEY AUTOINCREMENT,', $sql);
+        $sql = preg_replace('/,\s*PRIMARY KEY \(id\)\s*\n\)/', "\n)", $sql);
+        $sql = preg_replace('/\n\s*PRIMARY KEY \(id\),/', '', $sql);
+        $sql = preg_replace('/\)\s*ENGINE=[^\n]*/', ')', $sql);
+        $sql = preg_replace('/\s+ON UPDATE CURRENT_TIMESTAMP/', '', $sql);
+        $sql = preg_replace('/ENUM\([^)]*\)/', 'VARCHAR(20)', $sql);
+        $sql = preg_replace('/^DROP INDEX (\w+) ON \w+$/', 'DROP INDEX $1', (string) $sql);
+        return str_replace(' UNSIGNED', '', (string) $sql);
+    }
+}

@@ -1,0 +1,3 @@
+.pg-credit-requests .tabs { flex-wrap: wrap; }
+.pg-credit-requests .cr-decide { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.pg-credit-requests .cr-decide .input { min-width: 0; flex: 1 1 160px; }

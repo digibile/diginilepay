@@ -1,0 +1,28 @@
+.pg-customers .customer-form { max-width: 880px; }
+.pg-customers .customer-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); flex-wrap: wrap; }
+.pg-customers .customer-head__actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.pg-customers .credit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--sp-4); }
+.pg-customers .topup-form { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }
+.pg-customers .topup-form .field { flex: 1; min-width: 220px; }
+.pg-customers .amount--pos { color: var(--c-ok); }
+.pg-customers .amount--neg { color: var(--c-bad); }
+.pg-customers .import-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.pg-customers .import-msg { font-weight: 700; margin-bottom: var(--sp-3); }
+.pg-customers .import-msg--ok { color: var(--c-ok); }
+.pg-customers .import-msg--bad { color: var(--c-bad); }
+.pg-customers tr.is-bad td { background: color-mix(in srgb, var(--c-bad) 8%, transparent); }
+
+/* پرونده‌ی مشتری: نوار دکمه‌های بخش‌ها زیر سربرگ */
+.cust-tabs__bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:8px;background:var(--surface,#fff);border:1px solid var(--border,#e5e7f2);border-radius:14px;box-shadow:0 1px 2px rgba(20,20,60,.04);position:sticky;top:8px;z-index:5}
+.cust-tabs__bar .tabs__btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px}
+.cust-tabs__n{font-style:normal;font-size:.72rem;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--primary-soft,#e8e6ff);color:var(--primary,#4f46e5);text-align:center}
+.cust-tabs__bar .is-active .cust-tabs__n{background:var(--primary,#4f46e5);color:#fff}
+.cust-tabs .tabs__pane{display:grid;gap:16px}
+.cust-tabs .tabs__pane[hidden]{display:none}
+.customer-head__actions{display:flex;flex-wrap:wrap;gap:8px}
+
+.cust-tabs .tabs__pane[data-pane=wallet]{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start}
+.cust-tabs .tabs__pane[data-pane=wallet]>section{grid-column:1/-1}
+.cust-tabs .topup-form{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin:0}
+.cust-tabs .topup-form .btn{align-self:flex-start}
+.cust-tabs .tabs__pane[data-pane=sms] .topup-form{max-width:720px}

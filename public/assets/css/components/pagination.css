@@ -1,0 +1,22 @@
+/* صفحه‌بندی مدرن: خلاصه‌ی بازه + دکمه‌های شماره‌دار */
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--c-line-2); flex-wrap: wrap; }
+.pagination__info { color: var(--c-muted); font-size: .82rem; }
+.pagination__info b { color: var(--c-ink-2); font-weight: 700; }
+.pagination__list { display: flex; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.pagination__link {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 34px; height: 34px; padding-inline: 10px;
+    border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--c-ink-2); text-decoration: none; font-weight: 600; font-size: .84rem;
+    font-variant-numeric: tabular-nums; transition: background .15s, border-color .15s, color .15s;
+}
+.pagination__link:hover { text-decoration: none; background: color-mix(in srgb, var(--c-primary) 8%, var(--c-card)); color: var(--c-primary-d); }
+.pagination__link:focus-visible { outline: 0; box-shadow: var(--focus); }
+.pagination__link--nav { border-color: var(--c-line); background: var(--c-card); }
+.pagination__link.is-current { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-primary-ink); box-shadow: 0 6px 14px -8px var(--glow); pointer-events: none; }
+.pagination__link.is-disabled { opacity: .4; pointer-events: none; }
+.pagination__gap { min-width: 22px; text-align: center; color: var(--c-faint); letter-spacing: .1em; }
+@media (max-width: 700px) {
+    .pagination { justify-content: center; }
+    .pagination__info { flex: 1 1 100%; text-align: center; order: 2; }
+    .pagination__num { display: none; }
+    .pagination__num.is-current { display: inline-flex; }
+}

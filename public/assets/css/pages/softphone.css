@@ -1,0 +1,8 @@
+.pg-softphone .sp__state { padding: 4px 12px; border-radius: 999px; background: var(--c-card-2, var(--c-line)); font-size: .85rem; }
+.pg-softphone .sp__state.is-ok { background: color-mix(in srgb, #1a7f4b 18%, var(--c-card)); }
+.pg-softphone .sp__dial { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block: var(--sp-3); }
+.pg-softphone .sp__num { flex: 1 1 200px; font-size: 1.2rem; }
+.pg-softphone .sp__pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-block: var(--sp-3); }
+.pg-softphone .sp__key { height: 52px; border-radius: 14px; border: 1px solid var(--c-line); background: var(--c-card); font: inherit; font-size: 1.2rem; cursor: pointer; }
+.pg-softphone .sp__incoming { display: flex; gap: var(--sp-3); align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--c-primary-l); margin-block: var(--sp-3); }
+.pg-softphone .sp__log { margin: 0; padding-inline-start: 18px; color: var(--c-ink-2); line-height: 1.9; }

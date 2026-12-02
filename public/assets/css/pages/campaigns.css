@@ -1,0 +1,4 @@
+.pg-campaigns .check { display: flex; align-items: center; gap: 8px; margin-block: var(--sp-3); }
+.pg-campaigns .voice-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); margin-block: var(--sp-3); }
+.pg-campaigns .voice-meta dt { color: var(--c-muted); font-size: .85rem; }
+.pg-campaigns .voice-meta dd { margin: 0; font-weight: 600; }

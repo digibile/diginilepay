@@ -1,0 +1,8 @@
+.ai { margin-top: var(--sp-2); padding: 10px 12px; border: 1px dashed var(--c-line); border-radius: 12px; background: var(--c-bg); display: grid; gap: 6px; }
+.ai__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.ai__brief { flex: 1 1 240px; min-width: 0; }
+.ai__status { margin: 0; min-height: 1.2em; font-size: .85rem; color: var(--c-ink-2); }
+.ai__status.is-error { color: #b42318; }
+.ai__status.is-ok { color: #1a7f4b; }
+.ai.is-busy .btn { opacity: .6; pointer-events: none; }
+.ai-off { margin: var(--sp-2) 0 0; font-size: .82rem; color: var(--c-ink-2); display: flex; gap: 6px; align-items: center; }

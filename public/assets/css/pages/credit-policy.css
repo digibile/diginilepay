@@ -1,0 +1,2 @@
+.pg-credit-policy .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.pg-credit-policy .field small { display: block; margin-top: 4px; }

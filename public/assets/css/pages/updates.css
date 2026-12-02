@@ -1,0 +1,7 @@
+.pg-updates .upd-check { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pg-updates .upd-log { overflow-x: auto; padding: 14px 16px; border-radius: 12px; background: var(--c-card-2, var(--c-primary-l)); line-height: 1.8; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.pg-updates .upd-progress { width: 100%; height: 10px; margin: var(--sp-2) 0; }
+.pg-updates .upd-incoming { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px dashed var(--c-line); }
+.pg-updates .upd-incoming__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pg-updates .upd-incoming__list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--c-line); border-radius: 10px; }
+.pg-updates .hint.is-error { color: var(--c-bad); font-weight: 700; }
