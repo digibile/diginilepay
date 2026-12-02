@@ -1,5 +1,5 @@
 <?php use App\Core\Auth;
-/** @var array $accounts @var array $providers @var array $fields @var array $common @var string $defaultDriver */
+/** @var array $accounts @var array $providers @var array $catalog @var array $fields @var array $common @var string $defaultDriver */
 ?>
 <nav class="tabs nt-tabs" aria-label="بخش‌های پیامک">
     <a class="tabs__btn" href="/notifications">صف و یادآوری‌ها</a>
@@ -17,6 +17,16 @@
         <li>هر تلاش جدا در گزارش ثبت می‌شود و سرویس‌دهنده‌ی واقعی در پیام می‌ماند. همه‌ی درایورها با سرویس واقعی تست نشده‌اند.</li>
     </ul>
     <p class="hint">حساب پیش‌فرض فعلی: <strong><?= e($defaultDriver === 'off' ? 'غیرفعال' : $defaultDriver) ?></strong></p>
+</section>
+<?php $planned = array_filter($catalog ?? [], static fn ($p) => $p['status'] === 'planned'); ?>
+<section class="card">
+    <div class="card__head"><h2>کاتالوگ سرویس‌دهندگان پیامک</h2><span class="badge badge--muted"><?= fa(count($catalog ?? [])) ?> سرویس</span></div>
+    <p class="hint">سرویس‌های دارای درایور در بخش «افزودن حساب» قابل استفاده‌اند. موارد زیر در کاتالوگ ثبت شده‌اند، اما تا زمان توسعه و آزمون درایور، امکان ارسال واقعی ندارند.</p>
+    <div class="gw-tiles">
+        <?php foreach ($planned as $code => $p): ?>
+            <div class="gw-tile"><span class="gw-badge" aria-hidden="true"><?= e(mb_substr($p['label'], 0, 2)) ?></span><span><strong><?= e($p['label']) ?></strong><small>در صف توسعه · <?= e($p['region'] === 'IR' ? 'ایران' : 'بین‌المللی') ?></small></span></div>
+        <?php endforeach; ?>
+    </div>
 </section>
 <?php $hl = ['ok' => ['سالم', 'ok'], 'warn' => ['مشکوک (نرخ موفقیت پایین)', 'warn'], 'down' => ['قطع‌کننده فعال', 'bad'], 'idle' => ['بدون ارسال در ۲۴ ساعت', 'muted']]; ?>
 <section class="card">
@@ -62,7 +72,7 @@
             <div class="field"><label for="ac_pri">اولویت (۱ تا ۹۹۹)</label><input class="input input--ltr" id="ac_pri" name="priority" inputmode="numeric" value="<?= e(old('priority', '10')) ?>" data-digits></div>
             <div class="field"><label class="check"><input type="checkbox" name="allow_otp" value="1" checked> <span>مجاز برای کد تأیید (OTP)</span></label></div>
         </div>
-        <p class="hint">کلیدها رمز‌شده ذخیره می‌شوند و دوباره نمایش داده نمی‌شوند.</p>
+        <p class="hint">کلیدها رمز‌شده ذخیره می‌شوند و دوباره نمایش داده نمی‌شوند. امکان تعریف چند حساب مستقل از یک سرویس‌دهنده، با اولویت و مجوز OTP جداگانه وجود دارد.</p>
         <div class="form-grid">
         <?php foreach (($fields[$sel] ?? []) + $common as $k => $meta): $lab = is_array($meta) ? $meta[0] : $meta; $sec = is_array($meta) && $meta[1]; ?>
             <div class="field"><label for="ac_<?= e($k) ?>"><?= e($lab) ?></label><input class="input input--ltr" id="ac_<?= e($k) ?>" name="<?= e($k) ?>"<?= $sec ? ' type="password" autocomplete="new-password"' : '' ?>></div>
