@@ -18,15 +18,36 @@
     </ul>
     <p class="hint">حساب پیش‌فرض فعلی: <strong><?= e($defaultDriver === 'off' ? 'غیرفعال' : $defaultDriver) ?></strong></p>
 </section>
-<?php $planned = array_filter($catalog ?? [], static fn ($p) => $p['status'] === 'planned'); ?>
-<section class="card">
-    <div class="card__head"><h2>کاتالوگ سرویس‌دهندگان پیامک</h2><span class="badge badge--muted"><?= fa(count($catalog ?? [])) ?> سرویس</span></div>
-    <p class="hint">سرویس‌های دارای درایور در بخش «افزودن حساب» قابل استفاده‌اند. موارد زیر در کاتالوگ ثبت شده‌اند، اما تا زمان توسعه و آزمون درایور، امکان ارسال واقعی ندارند.</p>
-    <div class="gw-tiles">
-        <?php foreach ($planned as $code => $p): ?>
-            <div class="gw-tile"><span class="gw-badge" aria-hidden="true"><?= e(mb_substr($p['label'], 0, 2)) ?></span><span><strong><?= e($p['label']) ?></strong><small>در صف توسعه · <?= e($p['region'] === 'IR' ? 'ایران' : 'بین‌المللی') ?></small></span></div>
-        <?php endforeach; ?>
+<?php
+$catalogGroups = ['IR' => 'سرویس‌دهندگان ایرانی', 'intl' => 'سرویس‌دهندگان بین‌المللی', '—' => 'اتصال اختصاصی', 'dev' => 'ابزار توسعه'];
+?>
+<section class="card sms-provider-catalog">
+    <div class="card__head">
+        <div><h2>فهرست سرویس‌دهندگان پیامک</h2><p class="hint">وضعیت هر سرویس جداگانه مشخص شده است؛ ثبت در کاتالوگ به معنی آماده‌بودن اتصال واقعی نیست.</p></div>
+        <span class="badge badge--muted"><?= fa(count($catalog ?? [])) ?> سرویس</span>
     </div>
+    <?php foreach ($catalogGroups as $region => $groupLabel):
+        $items = array_filter($catalog ?? [], static fn ($item) => ($item['region'] ?? '') === $region);
+        if (!$items) { continue; }
+    ?>
+        <div class="sms-provider-catalog__group">
+            <h3><?= e($groupLabel) ?> <small class="muted">(<?= fa((string) count($items)) ?>)</small></h3>
+            <div class="gw-tiles">
+                <?php foreach ($items as $code => $item): $ready = $item['status'] === 'implemented'; ?>
+                    <article class="gw-tile sms-provider-tile">
+                        <span class="gw-badge" aria-hidden="true"><?= e(mb_substr($item['label'], 0, 2)) ?></span>
+                        <span class="sms-provider-tile__body">
+                            <strong><?= e($item['label']) ?></strong>
+                            <small><?= $ready ? 'درایور در سورس موجود است' : 'در صف توسعه؛ فعلاً غیرقابل ارسال' ?></small>
+                            <small class="sms-provider-tile__caps"><?= $ready ? e(implode(' · ', array_map(static fn ($cap) => $cap === 'pattern' ? 'ارسال الگویی' : 'ارسال متن', $item['caps']))) : 'بدون قابلیت ارسال عملیاتی' ?></small>
+                        </span>
+                        <span class="badge badge--<?= $ready ? 'ok' : 'muted' ?>"><?= $ready ? 'پیاده‌سازی‌شده' : 'برنامه‌ریزی‌شده' ?></span>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endforeach; ?>
+    <p class="hint">«پیاده‌سازی‌شده» یعنی کد درایور وجود دارد، نه اینکه اتصال آن با حساب واقعی شما تأیید شده باشد. پیش از استفاده عملیاتی، کلید معتبر و ارسال آزمایشی لازم است.</p>
 </section>
 <?php $hl = ['ok' => ['سالم', 'ok'], 'warn' => ['مشکوک (نرخ موفقیت پایین)', 'warn'], 'down' => ['قطع‌کننده فعال', 'bad'], 'idle' => ['بدون ارسال در ۲۴ ساعت', 'muted']]; ?>
 <section class="card">
