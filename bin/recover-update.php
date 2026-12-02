@@ -94,6 +94,24 @@ $restoreSet = static function (array $items, string $destinationRoot, string $ba
         }
     }
 };
+$allowedRoots = ['app/', 'resources/', 'routes/', 'public/assets/', 'database/migrations/', 'bin/', 'tests/', 'docs/'];
+$allowedExact = ['README.md', 'DEPLOY.md', 'CHANGELOG.md'];
+foreach ($project as $path => $_) {
+    $allowed = is_string($path) && (in_array($path, $allowedExact, true) || array_filter($allowedRoots, static fn ($prefix) => str_starts_with($path, $prefix)) !== []);
+    $extension = is_string($path) ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+    if (!$allowed || $path === 'public/index.php' || str_starts_with((string) $path, 'storage/') ||
+        !in_array($extension, ['php', 'js', 'css', 'sql', 'md', 'json', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'woff2', 'txt', 'sh', 'bat', 'html'], true) ||
+        (str_starts_with((string) $path, 'public/') && in_array($extension, ['php', 'sh', 'bat', 'html'], true))) {
+        $failed[] = "مسیر خارج از محدوده مجاز پروژه: " . (string) $path;
+        unset($project[$path]);
+    }
+}
+foreach ($mirrors as $path => $_) {
+    if (!$validRelative($path) || !str_starts_with((string) $path, 'assets/')) {
+        $failed[] = "مسیر نامعتبر در PUBLIC_MIRROR: " . (string) $path;
+        unset($mirrors[$path]);
+    }
+}
 $restoreSet($project, $base, $backupReal . '/files', 'پروژه');
 if ($mirrors !== []) {
     $mirrorRoot = (string) ($index['mirror_root'] ?? '');
