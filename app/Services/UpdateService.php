@@ -184,6 +184,35 @@ final class UpdateService
         return false;
     }
 
+    /** Reject symlinks in every existing component below the project root. */
+    private static function safeProjectPath(string $relative): bool
+    {
+        $root = realpath(BASE_PATH);
+        if ($root === false || !self::pathAllowed($relative)) {
+            return false;
+        }
+        $parts = explode('/', $relative);
+        $cursor = $root;
+        $last = count($parts) - 1;
+        foreach ($parts as $index => $part) {
+            $cursor .= DIRECTORY_SEPARATOR . $part;
+            if (is_link($cursor)) {
+                return false;
+            }
+            if ($index < $last && file_exists($cursor) && !is_dir($cursor)) {
+                return false;
+            }
+            if ($index < $last && is_dir($cursor)) {
+                $real = realpath($cursor);
+                if ($real === false || ($real !== $root && !str_starts_with($real, $root . DIRECTORY_SEPARATOR))) {
+                    return false;
+                }
+                $cursor = $real;
+            }
+        }
+        return true;
+    }
+
     /**
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
@@ -297,6 +326,10 @@ final class UpdateService
                     $res['errors'][] = 'مسیر غیرمجاز: ' . self::safe($p);
                     continue;
                 }
+                if (!self::safeProjectPath($p)) {
+                    $res['errors'][] = 'مسیر مقصد شامل پیوند نمادین یا پوشه‌ی خارج از ریشه‌ی پروژه است: ' . self::safe($p);
+                    continue;
+                }
                 if (!isset($payload[$p])) {
                     $res['errors'][] = 'فایل در بسته نیست: ' . $p;
                     continue;
@@ -329,6 +362,8 @@ final class UpdateService
                 $d = (string) $d;
                 if (!self::pathAllowed($d, true)) {
                     $res['errors'][] = 'مسیر حذف غیرمجاز: ' . self::safe($d);
+                } elseif (!self::safeProjectPath($d)) {
+                    $res['errors'][] = 'مسیر حذف شامل پیوند نمادین یا پوشه‌ی خارج از ریشه‌ی پروژه است: ' . self::safe($d);
                 } elseif (is_file(BASE_PATH . '/' . $d)) {
                     $res['manifest']['delete'][] = $d;
                 }
