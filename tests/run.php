@@ -8,6 +8,7 @@ use App\Core\Fields;
 use App\Core\Jalali;
 use App\Core\Version;
 use App\Services\LoanCalculator;
+use App\Services\BackupService;
 use App\Services\UpdateService;
 
 $passed = 0;
@@ -72,6 +73,21 @@ $test('MySQL migrations and seed data exist', static function () use ($eq): void
     }
     $eq(2, (int) Database::scalar('SELECT COUNT(*) FROM companies'), 'seeded companies');
     $eq(2, (int) Database::scalar('SELECT COUNT(*) FROM users'), 'seeded admin users');
+});
+
+$test('gzip backup is complete and readable', static function (): void {
+    $backup = BackupService::run(1);
+    $path = $backup['file'];
+    try {
+        $sql = is_file($path) ? gzdecode((string) file_get_contents($path)) : false;
+        if (!is_string($sql) || !str_contains($sql, 'CREATE TABLE')) {
+            throw new RuntimeException('Backup gzip could not be decoded or has no table definitions.');
+        }
+    } finally {
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
 });
 
 $eq('1.0.48', Version::CURRENT, 'version');

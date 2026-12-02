@@ -26,7 +26,7 @@ final class BackupService
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new \RuntimeException('پوشه‌ی storage/backups قابل ساخت نیست.');
         }
-        $file = $dir . '/backup-' . date('Ymd-His') . '.sql.gz';
+        $file = $dir . '/backup-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.sql.gz';
         $gz = gzopen($file, 'wb6');
         if (!$gz) {
             throw new \RuntimeException('ساخت فایل پشتیبان ناموفق بود.');
