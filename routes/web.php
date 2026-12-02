@@ -238,6 +238,8 @@ return static function (Router $r): void {
     $r->post('/sms/optouts/{id}/delete', [\App\Modules\Site\SmsOptoutController::class, 'delete'], 'sms.manage');
     $r->get('/sms/accounts', [\App\Modules\Site\SmsAccountController::class, 'index'], 'integrations.manage');
     $r->post('/sms/accounts', [\App\Modules\Site\SmsAccountController::class, 'store'], 'integrations.manage');
+    $r->get('/sms/accounts/{id}/edit', [\App\Modules\Site\SmsAccountController::class, 'edit'], 'integrations.manage');
+    $r->post('/sms/accounts/{id}/edit', [\App\Modules\Site\SmsAccountController::class, 'update'], 'integrations.manage');
     $r->post('/sms/accounts/{id}/toggle', [\App\Modules\Site\SmsAccountController::class, 'toggle'], 'integrations.manage');
     $r->post('/sms/accounts/{id}/delete', [\App\Modules\Site\SmsAccountController::class, 'delete'], 'integrations.manage');
     $r->post('/sms/accounts/{id}/test', [\App\Modules\Site\SmsAccountController::class, 'test'], 'integrations.manage');

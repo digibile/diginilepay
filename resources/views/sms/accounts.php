@@ -49,6 +49,7 @@
             <td><span class="badge badge--<?= (int) $a['is_active'] === 1 ? 'ok' : 'muted' ?>"><?= (int) $a['is_active'] === 1 ? 'فعال' : 'غیرفعال' ?></span></td>
             <td><?= $a['last_ok_at'] ? 'موفق: ' . jdate($a['last_ok_at'], true) : '' ?><?= $a['last_error'] ? '<small class="nt-err">' . e($a['last_error']) . '</small>' : '' ?></td>
             <td><div class="rbtns">
+                <a class="btn btn--ghost btn--sm" href="/sms/accounts/<?= (int) $a['id'] ?>/edit">ویرایش</a>
                 <form method="post" action="/sms/accounts/<?= (int) $a['id'] ?>/test" class="int-tests"><?= csrf_field() ?><input class="input input--ltr input--sm" name="mobile" placeholder="09121234567" maxlength="11" required aria-label="شماره‌ی آزمایش"><button class="btn btn--secondary btn--sm" type="submit">ارسال آزمایشی</button></form>
                 <form method="post" action="/sms/accounts/<?= (int) $a['id'] ?>/toggle"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit"><?= (int) $a['is_active'] === 1 ? 'غیرفعال' : 'فعال' ?></button></form>
                 <form method="post" action="/sms/accounts/<?= (int) $a['id'] ?>/delete" data-confirm="این حساب حذف شود؟"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit">حذف</button></form>
