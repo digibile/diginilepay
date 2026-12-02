@@ -35,11 +35,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ "\${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
+          if [ "${#UPDATE_SIGNING_KEY}" -lt 32 ]; then
+            production_signed=false
             echo "production_signed=false" >> "$GITHUB_OUTPUT"
             echo "development_package=true" >> "$GITHUB_OUTPUT"
             echo "::notice::No repository signing secret. Building an explicitly unsigned Codespaces-only development package; it must not be used on production."
           else
+            production_signed=true
             echo "production_signed=true" >> "$GITHUB_OUTPUT"
             echo "development_package=false" >> "$GITHUB_OUTPUT"
           fi
