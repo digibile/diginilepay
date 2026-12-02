@@ -18,7 +18,7 @@ final class SmsAccountController extends Controller
     {
         $this->view('sms/accounts', [
             'title' => 'حساب‌های پیامک و failover', 'accounts' => SmsAccountService::list($this->cid()),
-            'providers' => SmsAccountService::providers(), 'fields' => SmsAccountService::FIELDS, 'common' => ['sms_otp_template' => 'کد/نام پترن کد تأیید', 'sms_otp_var' => 'نام متغیر کد'],
+            'providers' => SmsAccountService::providers(), 'catalog' => \App\Services\Sms\SmsProviderRegistry::all(), 'fields' => SmsAccountService::FIELDS, 'common' => ['sms_otp_template' => 'کد/نام پترن کد تأیید', 'sms_otp_var' => 'نام متغیر کد'],
             'defaultDriver' => \App\Services\Integrations::get('sms_driver', $this->cid()),
             'health' => $this->health(),
         ], 'notifications');

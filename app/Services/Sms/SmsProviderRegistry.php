@@ -29,6 +29,14 @@ final class SmsProviderRegistry
             'twilio' => ['label' => 'Twilio', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
             'vonage' => ['label' => 'Vonage', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
             'infobip' => ['label' => 'Infobip', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'plivo' => ['label' => 'Plivo', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'sinch' => ['label' => 'Sinch', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'telnyx' => ['label' => 'Telnyx', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'bird' => ['label' => 'Bird (MessageBird)', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'aws_sns' => ['label' => 'Amazon SNS', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'clicksend' => ['label' => 'ClickSend', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'bulksms' => ['label' => 'BulkSMS', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
+            'smsto' => ['label' => 'SMS.to', 'region' => 'intl', 'status' => 'planned', 'caps' => [], 'class' => null],
         ];
     }
 
