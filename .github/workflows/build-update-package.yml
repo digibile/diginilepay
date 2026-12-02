@@ -2,6 +2,8 @@ name: Build signed v1.0.50 update package
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/update-recovery-v150]
 
 permissions:
   contents: read
