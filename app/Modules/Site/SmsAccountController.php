@@ -107,7 +107,7 @@ final class SmsAccountController extends Controller
     /** ارسال آزمایشی فقط از همین حساب (بدون failover) */
     public function test(array $p): void
     {
-        $mobile = \App\Core\Fields::mobile($this->input('mobile'));
+        $mobile = SmsManager::normalizeRecipient($this->input('mobile'));
         if ($mobile === '') {
             $this->fail('/sms/accounts', ['شماره معتبر وارد کنید؛ ایران: 09121234567، بین‌المللی: +4915112345678.']);
         }
