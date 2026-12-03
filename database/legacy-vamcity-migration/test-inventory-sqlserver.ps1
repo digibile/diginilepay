@@ -2,14 +2,14 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 Import-Module SqlServer -ErrorAction Stop
 
-$localDb = Join-Path $env:ProgramFiles "Microsoft SQL Server\\160\\Tools\\Binn\\SqlLocalDB.exe"
+$localDb = Join-Path $env:ProgramFiles "Microsoft SQL Server\160\Tools\Binn\SqlLocalDB.exe"
 if (-not (Test-Path -LiteralPath $localDb)) {
   $localDb = (Get-Command SqlLocalDB.exe -ErrorAction Stop).Source
 }
 $instance = "VamCityInventoryCI"
 & $localDb create $instance
 & $localDb start $instance
-$server = "(localdb)\\$instance"
+$server = "(localdb)\$instance"
 try {
   $version = Invoke-Sqlcmd -ServerInstance $server -Database master -Query "SELECT CAST(SERVERPROPERTY('ProductMajorVersion') AS int) AS major_version;" -ErrorAction Stop
   if ([int]$version.major_version -lt 15) { throw "SQL Server 2019+ required; found major version $($version.major_version)." }
