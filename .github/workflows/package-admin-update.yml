@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/installer-repair-1.0.49
+      - migration/vamcity-sqlserver-import-2026-12-03
   workflow_dispatch:
 
 permissions:
@@ -19,6 +20,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate PHP and Python syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l app/Core/Version.php
+          php -l app/Services/UpdateService.php
+          python3 -m py_compile bin/legacy-sqlserver-stage-import.py bin/legacy-sqlserver-inventory.py
       - name: Build and validate admin update package
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -36,7 +44,7 @@ jobs:
           import subprocess
           import zipfile
 
-          BASE = "c21eac429684362b48c939082c73a03af92f4944"
+          BASE = "591ebec0c56f292699e51c6a7fdffca5731ff268"
           ROOT = pathlib.Path(".")
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
@@ -46,7 +54,7 @@ jobs:
           if not match:
               raise SystemExit("Cannot read semantic application version.")
           version = match.group(1)
-          if version != "1.0.49":
+          if version != "1.0.51":
               raise SystemExit(f"Unexpected package version: {version}")
 
           changed = subprocess.check_output(
@@ -61,7 +69,7 @@ jobs:
           exact = {"README.md", "DEPLOY.md", "CHANGELOG.md"}
           extensions = {"php", "js", "css", "sql", "md", "json", "svg",
                         "png", "jpg", "jpeg", "webp", "woff2", "txt",
-                        "sh", "bat", "html"}
+                        "sh", "bat", "html", "py"}
 
           def allowed(path):
               p = pathlib.PurePosixPath(path)
@@ -93,7 +101,7 @@ jobs:
           manifest = {
               "name": "DigiBilePay",
               "version": version,
-              "description": "نسخه ۱.۰.۴۹: انتخاب ارتقا، تعمیر نصب ناقص یا نصب مجدد همان نسخه؛ بازگشت کنترل‌شده به نسخه قدیمی؛ تهیه پشتیبان دیتابیس و فایل‌ها پیش از تغییر؛ نمایش اختلاف نسخه و فهرست فایل‌ها پیش از تأیید. داده‌ها و تنظیمات نصب‌شده در بسته قرار نمی‌گیرند.",
+              "description": "نسخه ۱.۰.۵۱: ابزار فهرست‌برداری فقط‌خواندنی ساختار SQL Server، ورود امن داده‌ها به جداول staging مجزا در MySQL، ثبت تعداد رکوردهای مبدأ و مقصد و مستندات ممیزی. داده‌های عملیاتی و بکاپ‌های اصلی در بسته قرار نمی‌گیرند.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
@@ -150,9 +158,9 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-1.0.49-update
+          name: diginilepay-1.0.51-update
           path: |
-            dist/diginilepay-1.0.49-update.zip
-            dist/diginilepay-1.0.49-update.zip.sha256
+            dist/diginilepay-1.0.51-update.zip
+            dist/diginilepay-1.0.51-update.zip.sha256
           if-no-files-found: error
           retention-days: 30

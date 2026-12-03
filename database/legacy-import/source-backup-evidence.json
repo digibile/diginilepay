@@ -1,0 +1,52 @@
+{
+  "project": "digibile/diginilepay",
+  "captured_at_utc": "2026-12-03",
+  "source": "User-provided backup files in this conversation",
+  "inspection_method": "file identification, ZIP directory inspection, SHA-256, UTF-16LE printable-string inspection; no SQL Server RESTORE performed",
+  "backups": [
+    {
+      "filename": "vamcityc_vamcity_2026-12-02_23-57-53",
+      "bytes": 361881088,
+      "sha256": "88eba861588086e6b82cd6e9852ba7df8d18336c410e0a95a3584ab970997f51",
+      "format": "Microsoft SQL Server native backup",
+      "observed_database_name": "vamciydb",
+      "observed_logical_files": [
+        "vamciydb",
+        "vamciydb_log"
+      ],
+      "observed_mdf_path": "C:\\Program Files\\Microsoft SQL Server\\MSSQL15.MSSQLSERVER\\MSSQL\\DATA\\vamcityc_vamcity_518dcd745dcb41f48e6c8c342d4c6c14.mdf",
+      "observed_ldf_path": "C:\\Program Files\\Microsoft SQL Server\\MSSQL15.MSSQLSERVER\\MSSQL\\DATA\\vamcityc_vamcity_5a3d6c613f264da4a52c971ea7b17532.ldf"
+    },
+    {
+      "filename": "vamcityc_transferDb_2026-12-02_23-57-46.zip",
+      "bytes": 371829,
+      "sha256": "b2811f644c68ec7c96d54e9c4922852f2a53bf045b1e65021b39899a0894ff18",
+      "archive_member": "vamcityc_transferDb_2026-12-02_23-57-46",
+      "archive_member_bytes": 4289024,
+      "archive_member_sha256": "c8476b9c1b9d29e707ece4b69d611758072764c2c6ed333ffb70e92e5a3b768f",
+      "format": "Microsoft SQL Server native backup",
+      "observed_database_name": "vamcityc_transferDb",
+      "observed_logical_files": [
+        "vamcityc_transferDb",
+        "vamcityc_transferDb_log"
+      ],
+      "observed_mdf_path": "C:\\Program Files\\Microsoft SQL Server\\MSSQL15.MSSQLSERVER\\MSSQL\\DATA\\vamcityc_transferDb_6ae4a5abeaf147acab4a4408b6fd0b22.mdf",
+      "observed_ldf_path": "C:\\Program Files\\Microsoft SQL Server\\MSSQL15.MSSQLSERVER\\MSSQL\\DATA\\vamcityc_transferDb_e7b81b1f43b24c02a2ee7932fcf62c7b.ldf"
+    }
+  ],
+  "interpretation": {
+    "sql_server_major_version_hint": "MSSQL15 path suggests SQL Server 2019; must be confirmed by RESTORE HEADERONLY.",
+    "first_database_name_note": "The backup's visible UTF-16LE metadata spells the name vamciydb (not vamcitydb). Confirm using SQL Server RESTORE HEADERONLY.",
+    "transfer_database_name_note": "The visible UTF-16LE metadata spells vamcityc_transferDb."
+  },
+  "not_yet_obtained": [
+    "RESTORE HEADERONLY output",
+    "RESTORE FILELISTONLY output",
+    "verified database compatibility level and encryption status",
+    "table and column inventory",
+    "primary and foreign keys, indexes, views, triggers, stored procedures",
+    "per-table source row counts",
+    "any customer, loan, payment or accounting records"
+  ],
+  "privacy": "Raw backups and personal/financial records are intentionally not committed to this public repository."
+}

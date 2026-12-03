@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>گزارش بررسی بکاپ‌های VamCity | دیجی‌بایل‌پی</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#25344b;--muted:#9aabc2;--text:#edf4ff;--cyan:#62d5df;--amber:#f5c46b;--red:#ff8f8f;--green:#80d6a5}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b2c);color:var(--text);font:14px/1.8 Tahoma,Arial,sans-serif}
+main{max-width:1100px;margin:auto;padding:28px 18px 56px}.top{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:25px;margin:0 0 6px}.sub{color:var(--muted)}.pill{border:1px solid #6c5528;background:#332914;color:#ffdc91;border-radius:999px;padding:5px 12px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.card,.section{background:rgba(18,29,48,.94);border:1px solid var(--line);border-radius:16px;padding:16px}
+.k{color:var(--muted);font-size:12px}.v{font-size:23px;font-weight:700;margin-top:3px}.small{font-size:12px;color:var(--muted)}
+h2{font-size:17px;margin:0 0 13px}.section{margin-top:14px}.files{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.file{border:1px solid var(--line);border-radius:12px;padding:14px}.filename{font-weight:700;direction:ltr;text-align:left;overflow-wrap:anywhere}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11px;background:#183c38;color:#8ce0b1}.tag.warn{background:#46351c;color:#ffd88c}.tag.bad{background:#45272d;color:#ffadb1}
+dl{display:grid;grid-template-columns:120px 1fr;gap:5px 10px;margin:12px 0 0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}td,th{text-align:right;border-bottom:1px solid var(--line);padding:9px 8px}th{color:var(--muted);font-weight:500}
+.notice{border-right:3px solid var(--amber);background:#292719;padding:12px 14px;border-radius:8px;color:#ffe4ad;margin-top:12px}
+.ok{border-right:3px solid var(--green);background:#172b29;padding:12px 14px;border-radius:8px;color:#b8f0ce;margin-top:12px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.files{grid-template-columns:1fr}h1{font-size:20px}}
+</style></head>
+<body><main>
+<header class="top"><div><h1>گزارش بررسی بکاپ‌های VamCity</h1><div class="sub">پروژه مقصد: دیجی‌بایل‌پی · گزارش شواهد و آمادگی انتقال</div></div><span class="pill">وضعیت: بررسی محتوای واقعی در انتظار Restore</span></header>
+<div class="grid">
+<div class="card"><div class="k">بکاپ‌های تحویل‌شده</div><div class="v">۲ فایل</div><div class="small">هر دو از نوع SQL Server native backup</div></div>
+<div class="card"><div class="k">جدول‌های منبع تأییدشده</div><div class="v">نامشخص</div><div class="small">هنوز Restore نشده‌اند</div></div>
+<div class="card"><div class="k">رکورد مشتری واقعی استخراج‌شده</div><div class="v">۰</div><div class="small">صفر استخراج‌شده، نه صفر موجود در بکاپ</div></div>
+<div class="card"><div class="k">انتقال به جداول عملیاتی</div><div class="v">انجام نشده</div><div class="small">هیچ داده‌ای تغییر نکرده است</div></div>
+</div>
+<section class="section"><h2>۱. شواهد واقعی فایل‌های دریافتی</h2><div class="files">
+<div class="file"><div class="filename">vamcityc_vamcity_2026-12-02_23-57-53</div><p><span class="tag">SQL Server backup</span></p><dl>
+<dt>اندازه</dt><dd>361,881,088 بایت (346 MiB)</dd>
+<dt>نام دیتابیس مشاهده‌شده</dt><dd><bdi>vamciydb</bdi></dd>
+<dt>فایل منطقی</dt><dd><bdi>vamciydb_log</bdi></dd>
+<dt>هش SHA-256</dt><dd class="small"><bdi>88eba861588086e6b82cd6e9852ba7df8d18336c410e0a95a3584ab970997f51</bdi></dd>
+</dl></div>
+<div class="file"><div class="filename">vamcityc_transferDb_2026-12-02_23-57-46.zip</div><p><span class="tag">ZIP containing SQL Server backup</span></p><dl>
+<dt>اندازه ZIP</dt><dd>371,829 بایت</dd>
+<dt>فایل داخلی</dt><dd><bdi>vamcityc_transferDb_2026-12-02_23-57-46</bdi></dd>
+<dt>اندازه داخلی</dt><dd>4,289,024 بایت</dd>
+<dt>نام دیتابیس مشاهده‌شده</dt><dd><bdi>vamcityc_transferDb</bdi></dd>
+<dt>هش SHA-256 فایل داخلی</dt><dd class="small"><bdi>c8476b9c1b9d29e707ece4b69d611758072764c2c6ed333ffb70e92e5a3b768f</bdi></dd>
+</dl></div></div>
+<div class="notice">این نام‌ها و هش‌ها از خود فایل‌های تحویل‌شده استخراج شده‌اند. مشاهده رشته‌های داخلی فایل، اثبات وجود مشتری یا تراکنش مشخص نیست. برای اثبات محتوا باید بکاپ در SQL Server بازیابی شود.</div>
+</section>
+<section class="section"><h2>۲. چه چیزهایی در دیتابیس مقصد دیجی‌بایل‌پی وجود دارد؟</h2><div class="tablewrap"><table><thead><tr><th>حوزه</th><th>جدول‌های مقصد شناسایی‌شده در Migrationها</th><th>وضعیت داده مبدأ</th></tr></thead><tbody>
+<tr><td>هویت و کاربران</td><td><code>users</code>، <code>roles</code>، <code>role_permissions</code></td><td><span class="tag warn">نیازمند بررسی</span></td></tr>
+<tr><td>مشتریان و تسهیلات</td><td><code>customers</code>، <code>loan_plans</code>، <code>loans</code>، <code>installments</code></td><td><span class="tag warn">نیازمند بررسی</span></td></tr>
+<tr><td>پرداخت و کیف پول</td><td><code>payments</code>، <code>wallet_transactions</code></td><td><span class="tag warn">نیازمند بررسی</span></td></tr>
+<tr><td>حسابداری</td><td><code>accounts</code>، <code>journal_entries</code>، <code>journal_lines</code></td><td><span class="tag warn">نیازمند بررسی</span></td></tr>
+<tr><td>هسته و ممیزی</td><td><code>companies</code>، <code>login_attempts</code>، <code>audit_logs</code>، <code>menu_items</code></td><td><span class="tag warn">نیازمند بررسی</span></td></tr>
+</tbody></table></div><div class="small">این جدول‌ها از Migrationهای مقصد استخراج شده‌اند، نه از بکاپ‌های VamCity. وجود جدول در مقصد به معنی وجود داده یا رکورد متناظر در منبع نیست.</div></section>
+<section class="section"><h2>۳. وضعیت واقعی اطلاعاتی که می‌خواهی ببینی</h2><div class="tablewrap"><table><thead><tr><th>اطلاعات</th><th>آیا رکورد واقعی استخراج شده؟</th><th>آنچه برای تأیید لازم است</th></tr></thead><tbody>
+<tr><td>مشتریان و مشخصاتشان</td><td><span class="tag bad">خیر</span></td><td>Restore و شمارش جدول‌های مشتری</td></tr>
+<tr><td>کاربران و نقش‌ها</td><td><span class="tag bad">خیر</span></td><td>بررسی کاربران، نقش‌ها و روش هش رمز</td></tr>
+<tr><td>خدمات و طرح‌های وام</td><td><span class="tag bad">خیر</span></td><td>استخراج کاتالوگ خدمات و طرح‌ها</td></tr>
+<tr><td>درخواست‌ها، اقساط و مانده‌ها</td><td><span class="tag bad">خیر</span></td><td>بررسی روابط، مبالغ و سررسیدها</td></tr>
+<tr><td>پرداخت‌ها و سوابق مالی</td><td><span class="tag bad">خیر</span></td><td>تطبیق تراکنش‌ها و اسناد حسابداری</td></tr>
+</tbody></table></div><div class="ok">هیچ مشتری، کاربر، شماره موبایل، کد ملی یا تراکنش ساختگی در این پیش‌نمایش نمایش داده نشده است.</div></section>
+<footer class="small" style="margin-top:18px">تهیه‌شده بر پایه فایل‌های بکاپ تحویل‌شده و Migrationهای مقصد در شاخه مهاجرت · تاریخ بررسی: ۱۴۰۵/۰۹/۱۲</footer>
+</main></body></html>

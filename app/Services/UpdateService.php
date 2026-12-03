@@ -124,7 +124,7 @@ final class UpdateService
     public const MAX_FILES = 2000;
     private const ROOTS = ['app/', 'resources/', 'routes/', 'public/assets/', 'database/migrations/', 'bin/', 'tests/', 'docs/'];
     private const EXACT = ['README.md', 'DEPLOY.md', 'CHANGELOG.md'];
-    private const EXT = ['php', 'js', 'css', 'sql', 'md', 'json', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'woff2', 'txt', 'sh', 'bat', 'html'];
+    private const EXT = ['php', 'js', 'css', 'sql', 'md', 'json', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'woff2', 'txt', 'sh', 'bat', 'html', 'py'];
 
     public static function enabled(): bool
     {
