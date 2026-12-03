@@ -1,0 +1,39 @@
+name: Publish VamCity database preview
+on:
+  push:
+    branches:
+      - migration/vamcity-sqlserver-import-2026-12-03
+    paths:
+      - 'public/vamcity-source-preview/**'
+      - '.github/workflows/publish-vamcity-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: vamcity-preview-pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+      - name: Prepare static preview
+        run: |
+          mkdir -p _site
+          cp public/vamcity-source-preview/index.html _site/index.html
+          test -s _site/index.html
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
