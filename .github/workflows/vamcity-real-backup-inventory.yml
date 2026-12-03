@@ -46,7 +46,13 @@ jobs:
           fi
           if [[ "$VAMCITY_BACKUP_URL" != https://* ]]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Backup URL must use HTTPS. Skipping restore."
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "The configured backup URL is not HTTPS. No download or restore was attempted."
+              echo "Correct the repository Actions Secret `VAMCITY_BACKUP_URL`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: backup URL must use HTTPS."
             exit 0
           fi
           key_file="$(mktemp)"
@@ -54,7 +60,13 @@ jobs:
           trap 'rm -f "$key_file" "$key_info"' EXIT
           if ! printf '%s' "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" | base64 --decode > "$key_file" 2>/dev/null; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Recipient public key variable is not valid Base64. Skipping restore."
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "The recipient public-key variable is not valid Base64. No backup was downloaded."
+              echo "Regenerate the public PEM Base64 and update `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: recipient key Base64 is invalid."
             exit 0
           fi
           if ! grep -q "BEGIN PUBLIC KEY" "$key_file" ||
@@ -62,7 +74,13 @@ jobs:
              ! openssl rsa -pubin -in "$key_file" -text -noout > "$key_info" 2>/dev/null ||
              ! grep -q "Public-Key: (3072 bit)" "$key_info"; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Recipient key must be a valid 3072-bit RSA public PEM. Skipping restore."
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "The recipient key is not a valid RSA 3072-bit public PEM. No backup was downloaded."
+              echo "Create a fresh 3072-bit recipient key pair and update `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: RSA public key must be valid and 3072 bits."
             exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
