@@ -65,6 +65,13 @@ jobs:
           $sample = @{
             database = "vamcityc_inventory_ci"
             sql_server_version = "15.0.test"
+            schemas = @(@{ name = "dbo" })
+            check_constraints = @()
+            sequences = @()
+            synonyms = @()
+            user_defined_types = @()
+            table_types = @()
+            database_principals = @()
             tables = @(
               @{ schema = "dbo"; name = "Customers"; row_count = 2; columns = @(@{ name = "Id" }) },
               @{ schema = "dbo"; name = "Loans"; row_count = 1; columns = @(@{ name = "Id" }) }
@@ -80,10 +87,20 @@ jobs:
           $sample | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $inputPath -Encoding utf8
           ./database/legacy-vamcity-migration/validate-inventory.ps1 -InventoryPath $inputPath -ReportPath $reportPath
           $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
-          if (-not $report.validation_passed -or $report.table_count -ne 2 -or $report.total_rows -ne 3) {
+          if (-not $report.validation_passed -or $report.table_count -ne 2 -or $report.total_rows -ne 3 -or $report.schema_count -ne 1) {
             throw "Synthetic inventory validation did not produce the expected result."
           }
-          Write-Host "Synthetic inventory validator test passed."
+          $invalid = $sample.Clone()
+          $invalid.Remove("sequences")
+          $invalidPath = Join-Path $env:RUNNER_TEMP "inventory-invalid.json"
+          $invalidReportPath = Join-Path $env:RUNNER_TEMP "validation-invalid.json"
+          $invalid | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $invalidPath -Encoding utf8
+          $failedAsExpected = $false
+          try {
+            ./database/legacy-vamcity-migration/validate-inventory.ps1 -InventoryPath $invalidPath -ReportPath $invalidReportPath
+          } catch { $failedAsExpected = $true }
+          if (-not $failedAsExpected) { throw "Validator accepted an inventory with a required section missing." }
+          Write-Host "Synthetic inventory validator positive and negative tests passed."
 
   mysql-target-inventory:
     runs-on: ubuntu-latest
