@@ -16,3 +16,13 @@ Import-Module SqlServer
 ساختار واقعی VamCity باید از inventory استخراج و با schema واقعی مقصد DigiBilePay تطبیق داده شود. نگاشت از روی حدس مجاز نیست؛ مخصوصاً برای شناسه‌ها، پرونده‌ها، اقساط، پرداخت‌ها و مبالغ مالی. پس از inventory، نگاشت قطعی و importer تراکنشی ساخته می‌شود.
 
 **امنیت:** فایل BAK و inventory حساس‌اند؛ آن‌ها را در GitHub عمومی یا artifact عمومی قرار ندهید.
+
+
+## اعتبارسنجی inventory
+پس از Restore، فایل JSON را با اسکریپت اعتبارسنجی محلی بررسی کنید:
+
+```powershell
+.\validate-inventory.ps1 -InventoryPath ".\inventory-output\vamcityc_inventory_YYYYMMDD_HHMMSS.inventory.json" -ReportPath ".\inventory-output\validation.json"
+```
+
+این بررسی نام دیتابیس ایزوله، وجود جدول و ستون‌ها، شمارش ردیف‌ها و ارجاع جداول در کلیدهای خارجی را کنترل می‌کند. گزارش فقط در مسیر محلی تولید می‌شود. در صورت وجود خطا، مرحله نگاشت و انتقال نباید شروع شود.
