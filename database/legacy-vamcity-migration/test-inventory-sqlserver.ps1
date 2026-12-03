@@ -60,6 +60,19 @@ BEGIN
   SET NOCOUNT ON;
 END;
 GO
+CREATE ROLE inventory_reader;
+CREATE USER inventory_ci_user WITHOUT LOGIN;
+ALTER ROLE inventory_reader ADD MEMBER inventory_ci_user;
+GRANT SELECT ON dbo.InventoryCustomers TO inventory_reader;
+GO
+CREATE TRIGGER InventoryDatabaseDdlTrigger ON DATABASE
+FOR CREATE_TABLE AS
+BEGIN
+  PRINT N'Inventory fixture DDL trigger';
+END;
+GO
+EXEC sys.sp_addextendedproperty @name=N'InventoryFixture', @value=N'fixture-only';
+GO
 "@
   Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query $fixture -ErrorAction Stop
   Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query @"
@@ -84,7 +97,15 @@ INSERT INTO dbo.InventoryLoans (CustomerId,Amount)
       @($parsed.synonyms).Count -lt 1 -or
       @($parsed.user_defined_types).Count -lt 1 -or
       @($parsed.table_types).Count -lt 1 -or
-      @($parsed.programmable_objects).Count -lt 3) {
+      @($parsed.programmable_objects).Count -lt 3 -or
+      @($parsed.database_role_memberships).Count -lt 1 -or
+      @($parsed.database_permissions).Count -lt 1 -or
+      @($parsed.database_triggers).Count -lt 1 -or
+      @($parsed.database_scoped_configurations).Count -lt 1 -or
+      @($parsed.database_files).Count -lt 1 -or
+      @($parsed.filegroups).Count -lt 1 -or
+      @($parsed.sql_dependencies).Count -lt 1 -or
+      @($parsed.extended_property_names).Count -lt 1) {
     throw "SQL Server inventory did not capture all expected fixture object types."
   }
   Write-Host "SQL Server LocalDB inventory integration test passed."
