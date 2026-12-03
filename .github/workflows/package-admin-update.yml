@@ -152,7 +152,7 @@ jobs:
         with:
           name: diginilepay-1.0.50-update
           path: |
-            dist/diginilepay-1.0.49-update.zip
-            dist/diginilepay-1.0.49-update.zip.sha256
+            dist/diginilepay-1.0.50-update.zip
+            dist/diginilepay-1.0.50-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
