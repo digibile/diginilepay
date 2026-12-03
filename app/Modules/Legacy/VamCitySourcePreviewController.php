@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Modules\\Legacy;
+namespace App\Modules\Legacy;
 
-use App\\Core\\Controller;
+use App\Core\Controller;
 
 final class VamCitySourcePreviewController extends Controller
 {
