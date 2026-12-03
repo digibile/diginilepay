@@ -7,22 +7,23 @@
 - [x] اعتبارسنجی ساختاری inventory و کنترل ارجاع جداول در کلیدهای خارجی
 - [x] برداشت metadata-only از ساختار MySQL/MariaDB مقصد
 - [x] خروجی JSON یکپارچه metadata مقصد شامل جدول‌ها، ستون‌ها، شاخص‌ها، کلیدهای خارجی، viewها، triggerها، routineها، charset و collation
-- [x] توسعه آزمون MySQL برای assert کردن وجود همه بخش‌های JSON (آزمون commit جدید در حال اجرا/انتظار تأیید CI)
+- [x] آزمون MySQL برای assert کردن همه بخش‌های JSON شامل index، FK، view، trigger و routine
 - [x] مقایسه محافظه‌کارانه schema؛ فقط نامزدهای تطبیق، بدون نگاشت یا انتقال خودکار
 - [x] رمزنگاری inventory با AES-256-GCM و بسته‌بندی کلید با RSA-OAEP-SHA256
 - [x] رمزگشایی محلی با private key که نزد کاربر می‌ماند
 - [x] workflow دریافت بکاپ از Actions Secret، کنترل SHA256 و Restore روی LocalDB تازه
 - [x] CI آزمون مثبت/منفی validator، مقایسه schema، SQL Server LocalDB، MySQL metadata و رفت‌وبرگشت رمزنگاری
 - [x] PHP syntax validation
+- [x] اعتبارسنجی پیش از Restore برای کلید عمومی RSA واقعی 3072 بیتی؛ رد Base64 خراب، کلید نامعتبر و کلید ضعیف‌تر از 3072 بیت
 
 ## آخرین CI تأییدشده
 
-آخرین تغییرات inventory مقصد در commit `586b60e82e8b7b52ff71700474e2ce7c299a4677` و مستندات/ثبت وضعیت در commitهای بعدی branch اعمال شدند.
+آخرین head شاخه توسعه: `2251f754db3b4717943150e2a826c487bbee317d`
 
-- [x] [Push migration tooling run 47050906683](https://github.com/digibile/diginilepay/actions/runs/47050906683) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند. آزمون MySQL اکنون وجود index، FK، view، trigger و routine را نیز assert می‌کند.
-- [x] [Pull request migration tooling run 47050915145](https://github.com/digibile/diginilepay/actions/runs/47050915145) — success؛ هر سه job موفق شدند.
-- [x] [PHP syntax validation run 47050915208](https://github.com/digibile/diginilepay/actions/runs/47050915208) — success.
-- [x] [Real-backup workflow run 47050906560](https://github.com/digibile/diginilepay/actions/runs/47050906560) — preflight success؛ Restore job به‌دلیل تنظیم نبودن ورودی‌های محرمانه Skip شد. این اجرا Restore واقعی نیست.
+- [x] [Pull request migration tooling run 47052730270](https://github.com/digibile/diginilepay/actions/runs/47052730270) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند.
+- [x] [PHP syntax validation run 47052730194](https://github.com/digibile/diginilepay/actions/runs/47052730194) — success.
+- [x] آزمون محلی OpenSSL برای کلید RSA عمومی 3072 بیتی — مثبت؛ بررسی کلید عمومی با دستور مخصوص public key انجام شد.
+- [x] [Real-backup preflight run 47052624174](https://github.com/digibile/diginilepay/actions/runs/47052624174) — preflight success؛ Restore job به‌علت نبود ورودی‌های محرمانه Skip شد. این اجرا Restore واقعی نیست.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
