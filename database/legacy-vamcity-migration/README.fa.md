@@ -10,7 +10,9 @@ Import-Module SqlServer
 .\restore-and-inventory.ps1 -BackupPath "D:\secure\vamcityc_transferDb.bak" -SqlInstance "localhost" -DataDirectory "D:\SqlData\VamCityInventory" -OutputDirectory ".\inventory-output"
 ```
 
-اسکریپت ابتدا `RESTORE VERIFYONLY` و سپس `RESTORE FILELISTONLY` را اجرا می‌کند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها، ستون‌ها، نوع داده، identity، default، computed، index، PK/FK، شمارش ردیف‌ها، viewها، procedureها، functionها و triggerها است.
+اسکریپت ابتدا safety gate دیتابیس ایزوله را اجرا می‌کند، سپس `RESTORE VERIFYONLY` و `RESTORE FILELISTONLY` را اجرا می‌کند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها، ستون‌ها، نوع داده، identity، default، computed، index، PK/FK، شمارش ردیف‌ها، viewها، procedureها، functionها و triggerها است.
+
+پس از استخراج JSON، اعتبارسنجی ساختاری به‌صورت خودکار اجرا می‌شود. در صورت شکست اعتبارسنجی، دیتابیس ایزوله برای بررسی حفظ می‌شود و هیچ پاک‌سازی خودکاری انجام نمی‌شود.
 
 ## مرحله تبدیل
 ساختار واقعی VamCity باید از inventory استخراج و با schema واقعی مقصد DigiBilePay تطبیق داده شود. نگاشت از روی حدس مجاز نیست؛ مخصوصاً برای شناسه‌ها، پرونده‌ها، اقساط، پرداخت‌ها و مبالغ مالی. پس از inventory، نگاشت قطعی و importer تراکنشی ساخته می‌شود.
