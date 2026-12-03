@@ -462,7 +462,8 @@ final class UpdateService
             $log[] = '[' . date('H:i:s') . '] ' . $m;
         };
         $backup = '';
-        $touched = [];   // path => existed(bool)
+        $touched = [];   // application path => existed(bool)
+        $mirrorTouched = []; // public mirror path => existed(bool)
         try {
             $ins = self::inspect($zipPath, $token, $mode);   // بازبینی کامل درست پیش از نصب
             if (!$ins['ok']) {
@@ -489,11 +490,30 @@ final class UpdateService
                 }
             }
             foreach ($m['delete'] as $d) {
+                $deleteTarget = self::safeTarget($d);
+                if ($deleteTarget === null || !is_file($deleteTarget)) {
+                    throw new \RuntimeException('فایل حذف برای پشتیبان‌گیری پیدا نشد یا مسیر امن نیست: ' . $d);
+                }
                 $touched[$d] = true;
-                self::copyTo(BASE_PATH . '/' . $d, $backup . '/files/' . $d);
+                self::copyTo($deleteTarget, $backup . '/files/' . $d);
             }
             file_put_contents($backup . '/index.json', json_encode($touched, JSON_UNESCAPED_UNICODE));
-            $say('پشتیبان فایل‌ها گرفته شد (' . count($touched) . ' مسیر) در storage/updates/backup/' . $id);
+            $mirrorCandidates = array_unique(array_merge(
+                array_map(static fn ($f) => $f['path'], $changes),
+                $m['delete']
+            ));
+            foreach ($mirrorCandidates as $p) {
+                $mirror = self::mirrorTarget($p);
+                if ($mirror === null) {
+                    continue;
+                }
+                $mirrorTouched[$p] = is_file($mirror);
+                if ($mirrorTouched[$p]) {
+                    self::copyTo($mirror, $backup . '/mirror/' . substr($p, 7));
+                }
+            }
+            file_put_contents($backup . '/mirror-index.json', json_encode($mirrorTouched, JSON_UNESCAPED_UNICODE));
+            $say('پشتیبان فایل‌های برنامه و نسخه‌ی عمومی گرفته شد (' . count($touched) . ' + ' . count($mirrorTouched) . ' مسیر) در storage/updates/backup/' . $id);
             foreach ($changes as $f) {
                 $data = (string) $zip->getFromName('payload/' . $f['path']);
                 $dest = self::safeTarget($f['path']);
@@ -516,6 +536,10 @@ final class UpdateService
                 $deleteTarget = self::safeTarget($d);
                 if ($deleteTarget === null || (is_file($deleteTarget) && !@unlink($deleteTarget))) {
                     throw new \RuntimeException('حذف فایل ناموفق بود: ' . $d);
+                }
+                $mirror = self::mirrorTarget($d);
+                if ($mirror !== null && is_file($mirror) && !@unlink($mirror)) {
+                    throw new \RuntimeException('حذف نسخه‌ی عمومی فایل ناموفق بود: ' . $d);
                 }
                 $say('حذف: ' . $d);
             }
@@ -545,7 +569,7 @@ final class UpdateService
             $say('خطا: ' . mb_substr($msg, 0, 400));
             if ($touched) {
                 $say('بازگردانی خودکار فایل‌ها…');
-                $say(self::restore($backup, $touched) ? 'فایل‌ها به حالت قبل برگشت.' : 'هشدار: بازگردانی کامل نشد؛ storage/updates/backup/' . $id . ' را دستی بررسی کنید.');
+                $say(self::restore($backup, $touched, $mirrorTouched) ? 'فایل‌های برنامه و نسخه‌ی عمومی به حالت قبل برگشتند.' : 'هشدار: بازگردانی کامل نشد؛ storage/updates/backup/' . $id . ' را دستی بررسی کنید.');
                 if (function_exists('opcache_reset')) {
                     @opcache_reset();
                 }
@@ -579,9 +603,11 @@ final class UpdateService
         if (!is_array($idx)) {
             return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
         }
+        $mirrorIndex = is_file($dir . '/mirror-index.json') ? json_decode((string) file_get_contents($dir . '/mirror-index.json'), true) : [];
+        $mirrorIndex = is_array($mirrorIndex) ? $mirrorIndex : [];
         $log = (array) preg_split('/\n/', (string) $row['log']);
         $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
-        $ok = self::restore($dir, $idx);
+        $ok = self::restore($dir, $idx, $mirrorIndex);
         $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
         if (function_exists('opcache_reset')) {
             @opcache_reset();
@@ -613,7 +639,7 @@ final class UpdateService
         return array_values(array_unique($bad));
     }
 
-    private static function restore(string $backup, array $touched): bool
+    private static function restore(string $backup, array $touched, array $mirrorTouched = []): bool
     {
         $all = true;
         foreach ($touched as $p => $existed) {
@@ -632,6 +658,22 @@ final class UpdateService
                 $all = @unlink($dest) && $all;
             }
         }
+        foreach ($mirrorTouched as $p => $existed) {
+            $dest = self::mirrorTarget((string) $p);
+            if ($dest === null) {
+                $all = false;
+                continue;
+            }
+            if ($existed) {
+                $src = $backup . '/mirror/' . substr((string) $p, 7);
+                if (!is_dir(dirname($dest))) {
+                    @mkdir(dirname($dest), 0755, true);
+                }
+                $all = is_file($src) && @copy($src, $dest) && $all;
+            } elseif (is_file($dest)) {
+                $all = @unlink($dest) && $all;
+            }
+        }
         return $all;
     }
 
@@ -639,18 +681,66 @@ final class UpdateService
      * چیدمان «dbp + public_html جدا»: فایل‌های public/assets/ را به PUBLIC_MIRROR (مثلاً .../public_html) هم کپی می‌کند
      * تا CSS/JS سایت همراه بروزرسانی عوض شوند. اختیاری و فقط وقتی PUBLIC_MIRROR در .env باشد.
      */
+    private static function mirrorTarget(string $path): ?string
+    {
+        if (!str_starts_with($path, 'public/assets/')) {
+            return null;
+        }
+        $configured = rtrim((string) Env::get('PUBLIC_MIRROR', ''), '/');
+        if ($configured === '') {
+            return null;
+        }
+        $root = realpath($configured);
+        if ($root === false || !is_dir($root)) {
+            throw new \RuntimeException('PUBLIC_MIRROR تنظیم شده اما پوشه‌ی مقصد در دسترس نیست.');
+        }
+        $relative = substr($path, 7);
+        if ($relative === '' || str_contains($relative, '..') || str_starts_with($relative, '/')) {
+            throw new \RuntimeException('مسیر فایل عمومی نامعتبر است: ' . $path);
+        }
+        $parts = explode('/', $relative);
+        $last = array_pop($parts);
+        $walk = $root;
+        foreach ($parts as $part) {
+            $next = $walk . '/' . $part;
+            if (is_link($next)) {
+                throw new \RuntimeException('مسیر نسخه‌ی عمومی شامل پیوند نمادین است: ' . $path);
+            }
+            if (is_dir($next)) {
+                $real = realpath($next);
+                if ($real === false || ($real !== $root && !str_starts_with($real, $root . DIRECTORY_SEPARATOR))) {
+                    throw new \RuntimeException('مسیر نسخه‌ی عمومی از ریشه خارج شده است: ' . $path);
+                }
+                $walk = $real;
+            } elseif (file_exists($next)) {
+                throw new \RuntimeException('یکی از پوشه‌های نسخه‌ی عمومی فایل است: ' . $path);
+            } else {
+                $walk = $next;
+            }
+        }
+        $dest = $walk . '/' . $last;
+        if (is_link($dest)) {
+            throw new \RuntimeException('مقصد نسخه‌ی عمومی پیوند نمادین است: ' . $path);
+        }
+        return $dest;
+    }
+
     private static function mirrorAsset(string $path, string $data, callable $say): void
     {
-        $root = rtrim((string) \App\Core\Env::get('PUBLIC_MIRROR', ''), '/');
-        if ($root === '' || !str_starts_with($path, 'public/assets/') || str_contains($path, '..') || !is_dir($root)) {
+        $dest = self::mirrorTarget($path);
+        if ($dest === null) {
             return;
         }
-        $dest = $root . '/' . substr($path, 7);
-        if ((!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) || @file_put_contents($dest, $data, LOCK_EX) === false) {
-            $say('هشدار: کپی در PUBLIC_MIRROR ممکن نشد: ' . $path);
-            return;
+        if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
+            throw new \RuntimeException('ساخت پوشه‌ی نسخه‌ی عمومی ممکن نشد: ' . $path);
+        }
+        $tmp = $dest . '.upd' . bin2hex(random_bytes(3));
+        if (@file_put_contents($tmp, $data, LOCK_EX) === false || !@rename($tmp, $dest)) {
+            @unlink($tmp);
+            throw new \RuntimeException('کپی اتمیک فایل در PUBLIC_MIRROR ناموفق بود: ' . $path);
         }
         @chmod($dest, 0644);
+        $say('نسخه‌ی عمومی همگام شد: ' . $path);
     }
 
     private static function copyTo(string $src, string $dst): void
