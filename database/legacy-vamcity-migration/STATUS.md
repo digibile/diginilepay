@@ -17,14 +17,12 @@
 - [x] اعتبارسنجی پیش از Restore برای کلید عمومی RSA واقعی 3072 بیتی؛ رد Base64 خراب، کلید نامعتبر و کلید ضعیف‌تر از 3072 بیت
 
 ## آخرین CI تأییدشده
+Commit بررسی‌شده: `bf8436dd75b9d00034b03d2e73104ca9f8796cb7`
 
-- [x] [Push migration tooling run 47055227139](https://github.com/digibile/diginilepay/actions/runs/47055227139) — هر چهار job موفق: PowerShell/safety، SQL Server LocalDB، MySQL metadata و ساخت schema واقعی مقصد.
-- [x] اجرای 47055227139 روی commit `ea4a7e633ee8d3b9a87771f43cf711cc1edb4023` با جزئیات هر چهار job بررسی شد؛ همه stepها موفق.
-- [x] آخرین PHP syntax run تأییدشده برای commit قبلی: [47054585190](https://github.com/digibile/diginilepay/actions/runs/47054585190) — موفق.
-- [x] Migrationهای واقعی مخزن روی MySQL 8 ایزوله اجرا شدند؛ inventory مقصد با جدول‌ها، ستون‌ها، indexها و FKها استخراج و assert شد.
-- [x] آزمون validator مثبت/منفی، از جمله رد FK با ستون مبدأ ناموجود.
-- [x] آزمون مقایسه محافظه‌کارانه schema بدون mapping خودکار.
-- [ ] [اجرای بکاپ واقعی 47055227004](https://github.com/digibile/diginilepay/actions/runs/47055227004) — preflight موفق؛ job بازیابی Skip شد، چون Secret/Variable خصوصی تنظیم نشده‌اند. این run هیچ بکاپی دانلود یا Restore نکرد و Artifact رمزنگاری‌شده‌ای تولید نشد.
+- [x] [Push migration tooling run 47055655300](https://github.com/digibile/diginilepay/actions/runs/47055655300) — هر چهار job و تمام stepها موفق: SQL Server LocalDB inventory، PowerShell/safety، MySQL metadata و ساخت schema مقصد از Migrationهای مخزن.
+- [x] [Pull request migration tooling run 47055662581](https://github.com/digibile/diginilepay/actions/runs/47055662581) — هر چهار job و تمام stepها موفق.
+- [x] [PHP syntax validation 47055663041](https://github.com/digibile/diginilepay/actions/runs/47055663041) — موفق.
+- [ ] [اجرای بکاپ واقعی 47055655362](https://github.com/digibile/diginilepay/actions/runs/47055655362) — preflight موفق، اما job مربوط به Restore و inventory به‌علت نبود ورودی‌های محرمانه Skip شد؛ بکاپ دانلود یا Restore نشد و artifact تولید نشد.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
