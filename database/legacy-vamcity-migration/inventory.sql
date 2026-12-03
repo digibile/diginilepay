@@ -137,6 +137,18 @@ SELECT @databasePrincipals = (
   ORDER BY name FOR JSON PATH
 );
 
+SET @schemas = COALESCE(@schemas,N'[]');
+SET @tables = COALESCE(@tables,N'[]');
+SET @foreignKeys = COALESCE(@foreignKeys,N'[]');
+SET @checkConstraints = COALESCE(@checkConstraints,N'[]');
+SET @views = COALESCE(@views,N'[]');
+SET @modules = COALESCE(@modules,N'[]');
+SET @sequences = COALESCE(@sequences,N'[]');
+SET @synonyms = COALESCE(@synonyms,N'[]');
+SET @userTypes = COALESCE(@userTypes,N'[]');
+SET @tableTypes = COALESCE(@tableTypes,N'[]');
+SET @databasePrincipals = COALESCE(@databasePrincipals,N'[]');
+
 SELECT (
   SELECT DB_NAME() AS [database],
     CONVERT(varchar(128),SERVERPROPERTY('ProductVersion')) AS [sql_server_version],
