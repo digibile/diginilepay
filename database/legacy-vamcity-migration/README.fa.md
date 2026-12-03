@@ -79,7 +79,7 @@ $pub = Get-Content "$HOME/vamcity-key/vamcity-inventory-recipient.public.pem" -R
 
 خروجی Base64 را در Repository Settings → Secrets and variables → Actions → Variables با نام `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64` ذخیره کنید. لینک HTTPS خصوصی و کوتاه‌عمر فایل BAK را در همان بخش، این بار در **Secrets** با نام `VAMCITY_BACKUP_URL` ذخیره کنید. لینک باید مستقیماً فایل را برگرداند و تا پایان اجرای workflow معتبر باشد.
 
-پس از آماده شدن workflow در default branch، از تب Actions آن را با `Run workflow` اجرا کنید. GitHub برای اجرای دستی `workflow_dispatch` لازم دارد فایل workflow در default branch موجود باشد؛ این PR عمداً Draft است و تا قبل از تأیید و merge، workflow دستی از UI فعال نخواهد شد. آن را برای فعال‌سازی زودهنگام merge نکنید.
+برای جلوگیری از merge زودهنگام PR، workflow علاوه بر `workflow_dispatch`، روی push به branch توسعه نیز trigger می‌شود. پس از ذخیره هر دو مقدار بالا، یک commit جدید روی همین branch اجرای ایزوله را آغاز می‌کند. اگر مقدارها هنوز تنظیم نشده باشند، preflight با موفقیت تمام می‌شود و job مربوط به Restore را Skip می‌کند؛ هیچ دانلود یا Restore انجام نمی‌شود. اجرای دستی از تب Actions همچنان فقط وقتی ممکن است که فایل workflow در default branch موجود باشد. برای این پروژه فعلاً از trigger خودکار branch استفاده می‌کنیم و PR را Draft نگه می‌داریم.
 
 پس از اجرای موفق، artifact با نام `vamcity-encrypted-inventory` را دریافت کنید و روی دستگاهی که private key در آن نگهداری می‌شود، رمزگشایی کنید:
 
