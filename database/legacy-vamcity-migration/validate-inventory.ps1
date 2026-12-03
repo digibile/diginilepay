@@ -22,7 +22,7 @@ function Get-InventoryArray {
 if ([string]::IsNullOrWhiteSpace([string]$db.database)) { $errors.Add("Database name is missing.") }
 if ([string]$db.database -notlike "vamcityc_inventory_*") { $errors.Add("Database name is outside the isolated inventory namespace.") }
 
-$requiredArrays = @("schemas","tables","foreign_keys","check_constraints","views","programmable_objects","sequences","synonyms","user_defined_types","table_types","database_principals")
+$requiredArrays = @("schemas","tables","foreign_keys","check_constraints","views","programmable_objects","sequences","synonyms","user_defined_types","table_types","database_principals","database_role_memberships","database_permissions","database_triggers","database_scoped_configurations","database_files","filegroups","partition_functions","partition_schemes","partition_ranges","assemblies","xml_schema_collections","full_text_objects","sql_dependencies","extended_property_names")
 foreach ($property in $requiredArrays) {
   if ($null -eq $db.PSObject.Properties[$property]) {
     $errors.Add("Required inventory section is missing: $property")
@@ -109,6 +109,19 @@ $report = [ordered]@{
   user_defined_type_count = @(Get-InventoryArray -Object $db -Name 'user_defined_types').Count
   table_type_count = @(Get-InventoryArray -Object $db -Name 'table_types').Count
   database_principal_count = @(Get-InventoryArray -Object $db -Name 'database_principals').Count
+  database_role_membership_count = @(Get-InventoryArray -Object $db -Name 'database_role_memberships').Count
+  database_permission_count = @(Get-InventoryArray -Object $db -Name 'database_permissions').Count
+  database_trigger_count = @(Get-InventoryArray -Object $db -Name 'database_triggers').Count
+  database_scoped_configuration_count = @(Get-InventoryArray -Object $db -Name 'database_scoped_configurations').Count
+  database_file_count = @(Get-InventoryArray -Object $db -Name 'database_files').Count
+  filegroup_count = @(Get-InventoryArray -Object $db -Name 'filegroups').Count
+  partition_function_count = @(Get-InventoryArray -Object $db -Name 'partition_functions').Count
+  partition_scheme_count = @(Get-InventoryArray -Object $db -Name 'partition_schemes').Count
+  assembly_count = @(Get-InventoryArray -Object $db -Name 'assemblies').Count
+  xml_schema_collection_count = @(Get-InventoryArray -Object $db -Name 'xml_schema_collections').Count
+  full_text_object_count = @(Get-InventoryArray -Object $db -Name 'full_text_objects').Count
+  sql_dependency_count = @(Get-InventoryArray -Object $db -Name 'sql_dependencies').Count
+  extended_property_name_count = @(Get-InventoryArray -Object $db -Name 'extended_property_names').Count
   errors = @($errors)
   warnings = @($warnings)
   validation_passed = ($errors.Count -eq 0)
