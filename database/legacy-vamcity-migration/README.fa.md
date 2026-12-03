@@ -7,10 +7,10 @@ PowerShell، ماژول رسمی `SqlServer` (فرمان `Invoke-Sqlcmd`)، دس
 
 ```powershell
 Import-Module SqlServer
-.\restore-and-inventory.ps1 -BackupPath "D:\secure\vamcityc_transferDb.bak" -SqlInstance "localhost" -DataDirectory "D:\SqlData\VamCityInventory" -OutputDirectory ".\inventory-output"
+.\restore-and-inventory.ps1 -BackupPath "D:\secure\vamcityc_transferDb.bak" -SqlInstance "localhost\SQL2019_ISOLATED" -ExpectedServerName "HOSTNAME\SQL2019_ISOLATED" -ConfirmIsolatedInstance "I_CONFIRM_THIS_IS_AN_ISOLATED_NON_PRODUCTION_SQL_SERVER" -DataDirectory "D:\SqlData\VamCityInventory" -OutputDirectory ".\inventory-output"
 ```
 
-اسکریپت ابتدا safety gate دیتابیس ایزوله را اجرا می‌کند، سپس `RESTORE VERIFYONLY` و `RESTORE FILELISTONLY` را اجرا می‌کند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها، ستون‌ها، نوع داده، identity، default، computed، index، PK/FK، شمارش ردیف‌ها، viewها، procedureها، functionها و triggerها است.
+اسکریپت پیش از هر Restore، SHA256 بکاپ را با مقدار ثبت‌شده تطبیق می‌دهد، هویت دقیق SQL Server را کنترل می‌کند، اجرای SQL Server 2019 یا جدیدتر را الزامی می‌کند و نام دیتابیس داخل header بکاپ را می‌سنجد. پارامتر تأیید صریح نیز باید وارد شود؛ این تأیید جایگزین انتخاب یک میزبان واقعاً ایزوله و غیرعملیاتی نیست. سپس safety gate دیتابیس ایزوله، `RESTORE HEADERONLY`، `RESTORE VERIFYONLY` و `RESTORE FILELISTONLY` اجرا می‌شوند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها، ستون‌ها، نوع داده، identity، default، computed، index، PK/FK، شمارش ردیف‌ها، viewها، procedureها، functionها و triggerها است.
 
 پس از استخراج JSON، اعتبارسنجی ساختاری به‌صورت خودکار اجرا می‌شود. در صورت شکست اعتبارسنجی، دیتابیس ایزوله برای بررسی حفظ می‌شود و هیچ پاک‌سازی خودکاری انجام نمی‌شود.
 
