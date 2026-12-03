@@ -99,10 +99,10 @@ jobs:
             database_principals = @()
             tables = @(
               @{ schema = "dbo"; name = "Customers"; row_count = 2; columns = @(@{ name = "Id" }) },
-              @{ schema = "dbo"; name = "Loans"; row_count = 1; columns = @(@{ name = "Id" }) }
+              @{ schema = "dbo"; name = "Loans"; row_count = 1; columns = @(@{ name = "Id" }, @{ name = "CustomerId" }) }
             )
             foreign_keys = @(
-              @{ from_schema = "dbo"; from_table = "Loans"; to_schema = "dbo"; to_table = "Customers" }
+              @{ from_schema = "dbo"; from_table = "Loans"; from_column = "CustomerId"; to_schema = "dbo"; to_table = "Customers"; to_column = "Id" }
             )
             views = @()
             programmable_objects = @()
@@ -125,7 +125,20 @@ jobs:
             ./database/legacy-vamcity-migration/validate-inventory.ps1 -InventoryPath $invalidPath -ReportPath $invalidReportPath
           } catch { $failedAsExpected = $true }
           if (-not $failedAsExpected) { throw "Validator accepted an inventory with a required section missing." }
-          Write-Host "Synthetic inventory validator positive and negative tests passed."
+
+          $invalidForeignKey = $sample.Clone()
+          $invalidForeignKey.foreign_keys = @(
+            @{ from_schema = "dbo"; from_table = "Loans"; from_column = "MissingCustomerId"; to_schema = "dbo"; to_table = "Customers"; to_column = "Id" }
+          )
+          $invalidFkPath = Join-Path $env:RUNNER_TEMP "inventory-invalid-fk.json"
+          $invalidFkReportPath = Join-Path $env:RUNNER_TEMP "validation-invalid-fk.json"
+          $invalidForeignKey | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $invalidFkPath -Encoding utf8
+          $fkFailedAsExpected = $false
+          try {
+            ./database/legacy-vamcity-migration/validate-inventory.ps1 -InventoryPath $invalidFkPath -ReportPath $invalidFkReportPath
+          } catch { $fkFailedAsExpected = $true }
+          if (-not $fkFailedAsExpected) { throw "Validator accepted a foreign key referencing a missing source column." }
+          Write-Host "Synthetic inventory validator positive and negative tests passed, including FK column integrity."
 
       - name: Exercise conservative source-target comparison
         shell: pwsh
