@@ -42,7 +42,11 @@ foreach ($fk in @($db.foreign_keys)) {
   if (-not $tableKeys.ContainsKey($to)) { $errors.Add("Foreign key target table missing: $to") }
 }
 foreach ($obj in @($db.programmable_objects)) {
-  if ($obj.is_encrypted -eq 1 -or [string]::IsNullOrWhiteSpace([string]$obj.definition)) {
+  $encryptedProperty = $obj.PSObject.Properties["is_encrypted"]
+  $definitionProperty = $obj.PSObject.Properties["definition"]
+  $isEncrypted = ($null -ne $encryptedProperty -and $encryptedProperty.Value -eq 1)
+  $definitionMissing = ($null -eq $definitionProperty -or [string]::IsNullOrWhiteSpace([string]$definitionProperty.Value))
+  if ($isEncrypted -or $definitionMissing) {
     $warnings.Add("Definition unavailable (possibly encrypted): $($obj.schema).$($obj.name)")
   }
 }
