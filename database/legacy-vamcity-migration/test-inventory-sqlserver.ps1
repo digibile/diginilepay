@@ -62,6 +62,11 @@ END;
 GO
 "@
   Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query $fixture -ErrorAction Stop
+  Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query @"
+INSERT INTO dbo.InventoryCustomers (Email,Name) VALUES (N'ci@example.test',N'CI Fixture');
+INSERT INTO dbo.InventoryLoans (CustomerId,Amount)
+  SELECT Id,123.4500 FROM dbo.InventoryCustomers WHERE Email=N'ci@example.test';
+"@ -ErrorAction Stop
   $query = Get-Content -LiteralPath (Join-Path $PSScriptRoot "inventory.sql") -Raw
   Write-Host "Executing full inventory query on SQL Server LocalDB..."
   $result = Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query $query -QueryTimeout 60 -ConnectionTimeout 15 -MaxCharLength 2147483647 -ErrorAction Stop
@@ -72,6 +77,8 @@ GO
   $out = Join-Path $env:RUNNER_TEMP "vamcityc_inventory_ci.inventory.json"
   [System.IO.File]::WriteAllText($out, ($parsed | ConvertTo-Json -Depth 100), [System.Text.UTF8Encoding]::new($false))
   & (Join-Path $PSScriptRoot "validate-inventory.ps1") -InventoryPath $out -ReportPath (Join-Path $env:RUNNER_TEMP "inventory-validation.json")
+  $inventoryRows = [long](($parsed.tables | Measure-Object -Property row_count -Sum).Sum)
+  if ($inventoryRows -ne 2) { throw "Expected two fixture rows in inventory; found $inventoryRows." }
   if (@($parsed.check_constraints).Count -lt 1 -or
       @($parsed.sequences).Count -lt 1 -or
       @($parsed.synonyms).Count -lt 1 -or
