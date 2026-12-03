@@ -91,7 +91,7 @@ final class UpdateController extends Controller
         $i = (int) ($_POST['i'] ?? -1);
         $n = (int) ($_POST['n'] ?? 0);
         $f = $_FILES['part'] ?? null;
-        $maxChunks = (int) ceil(UpdateService::maxZip() / (128 * 1024)) + 1;
+        $maxChunks = (int) ceil(UpdateService::maxZip() / max(1, UpdateService::chunkBytes())) + 1;
         if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n || $n > $maxChunks) {
             $out(['ok' => false, 'error' => 'پارامتر آپلود نامعتبر است.']);
         }
@@ -139,9 +139,17 @@ final class UpdateController extends Controller
         if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
             $out(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
         }
-        $dir = UpdateService::dir('up-' . $id);
-        $asm = UpdateService::dir() . '/asm-' . $id . '.zip';
-        $w = fopen($asm, 'wb');
+        if ($size < 100 || $size > UpdateService::maxZip()
+            || $n !== max(1, (int) ceil($size / max(1, UpdateService::chunkBytes())))) {
+            $out(['ok' => false, 'error' => 'اندازه یا تعداد تکه‌های ارسالی با سقف مجاز هم‌خوانی ندارد.']);
+        }
+        $root = UpdateService::dir();
+        $dir = $root . '/up-' . $id;
+        if (!is_dir($dir)) {
+            $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت پیدا نشد؛ آپلود را دوباره شروع کنید.']);
+        }
+        $asm = $root . '/asm-' . $id . '.zip';
+        $w = fopen($asm, 'xb');
         if (!$w) {
             $out(['ok' => false, 'error' => 'ساخت فایل موقت ممکن نشد.']);
         }
@@ -154,8 +162,14 @@ final class UpdateController extends Controller
                 @unlink($asm);
                 $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد؛ آپلود را دوباره شروع کنید.']);
             }
-            $total += (int) stream_copy_to_stream($r, $w);
+            $copied = stream_copy_to_stream($r, $w);
             fclose($r);
+            if ($copied === false) {
+                fclose($w);
+                @unlink($asm);
+                $out(['ok' => false, 'error' => 'خواندن یکی از تکه‌ها ناموفق بود؛ آپلود را دوباره انجام دهید.']);
+            }
+            $total += (int) $copied;
         }
         fclose($w);
         array_map('unlink', glob($dir . '/*') ?: []);
