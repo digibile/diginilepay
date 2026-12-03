@@ -3,7 +3,14 @@ DECLARE
   @tables nvarchar(max), @foreignKeys nvarchar(max), @views nvarchar(max),
   @modules nvarchar(max), @schemas nvarchar(max), @checkConstraints nvarchar(max),
   @sequences nvarchar(max), @synonyms nvarchar(max), @userTypes nvarchar(max),
-  @tableTypes nvarchar(max), @databasePrincipals nvarchar(max);
+  @tableTypes nvarchar(max), @databasePrincipals nvarchar(max),
+  @databaseRoleMemberships nvarchar(max), @databasePermissions nvarchar(max),
+  @databaseTriggers nvarchar(max), @databaseScopedConfigurations nvarchar(max),
+  @databaseFiles nvarchar(max), @filegroups nvarchar(max),
+  @partitionFunctions nvarchar(max), @partitionSchemes nvarchar(max),
+  @partitionRanges nvarchar(max), @assemblies nvarchar(max),
+  @xmlSchemaCollections nvarchar(max), @fullText nvarchar(max),
+  @dependencies nvarchar(max), @extendedPropertyNames nvarchar(max);
 
 SELECT @tables = (
   SELECT s.name AS [schema], t.name AS [name],
@@ -137,6 +144,108 @@ SELECT @databasePrincipals = (
   ORDER BY name FOR JSON PATH
 );
 
+
+SELECT @databaseRoleMemberships = (
+  SELECT r.name AS [role_name], m.name AS [member_name],
+    m.type_desc AS [member_type], m.authentication_type_desc AS [authentication_type]
+  FROM sys.database_role_members drm
+  JOIN sys.database_principals r ON r.principal_id=drm.role_principal_id
+  JOIN sys.database_principals m ON m.principal_id=drm.member_principal_id
+  ORDER BY r.name,m.name FOR JSON PATH
+);
+SELECT @databasePermissions = (
+  SELECT grantee.name AS [grantee], grantee.type_desc AS [grantee_type],
+    grantor.name AS [grantor], p.class_desc, p.major_id, p.minor_id,
+    p.permission_name, p.state_desc,
+    OBJECT_SCHEMA_NAME(p.major_id) AS [object_schema],
+    OBJECT_NAME(p.major_id) AS [object_name],
+    COL_NAME(p.major_id,p.minor_id) AS [column_name]
+  FROM sys.database_permissions p
+  JOIN sys.database_principals grantee ON grantee.principal_id=p.grantee_principal_id
+  LEFT JOIN sys.database_principals grantor ON grantor.principal_id=p.grantor_principal_id
+  ORDER BY grantee.name,p.class_desc,p.major_id,p.minor_id,p.permission_name FOR JSON PATH
+);
+SELECT @databaseTriggers = (
+  SELECT tr.name, tr.is_disabled, tr.is_instead_of_trigger,
+    OBJECT_DEFINITION(tr.object_id) AS [definition],
+    OBJECTPROPERTY(tr.object_id,'ExecIsEncrypted') AS [is_encrypted]
+  FROM sys.triggers tr WHERE tr.parent_class=0
+  ORDER BY tr.name FOR JSON PATH
+);
+SELECT @databaseScopedConfigurations = (
+  SELECT name, value, value_for_secondary
+  FROM sys.database_scoped_configurations ORDER BY name FOR JSON PATH
+);
+SELECT @databaseFiles = (
+  SELECT file_id, name AS [logical_name], type_desc, data_space_id,
+    physical_name, state_desc, size, max_size, growth, is_percent_growth
+  FROM sys.database_files ORDER BY file_id FOR JSON PATH
+);
+SELECT @filegroups = (
+  SELECT data_space_id, name, type_desc, is_default, is_read_only, is_autogrow_all_files
+  FROM sys.filegroups ORDER BY data_space_id FOR JSON PATH
+);
+SELECT @partitionFunctions = (
+  SELECT function_id, name, fanout, boundary_value_on_right, is_range
+  FROM sys.partition_functions ORDER BY name FOR JSON PATH
+);
+SELECT @partitionSchemes = (
+  SELECT ps.data_space_id, ps.name, pf.name AS [partition_function]
+  FROM sys.partition_schemes ps
+  JOIN sys.partition_functions pf ON pf.function_id=ps.function_id
+  ORDER BY ps.name FOR JSON PATH
+);
+SELECT @partitionRanges = (
+  SELECT pf.name AS [partition_function], prv.boundary_id,
+    CONVERT(nvarchar(4000),prv.value) AS [boundary_value],
+    TYPE_NAME(prv.system_type_id) AS [system_type]
+  FROM sys.partition_range_values prv
+  JOIN sys.partition_functions pf ON pf.function_id=prv.function_id
+  ORDER BY pf.name,prv.boundary_id FOR JSON PATH
+);
+SELECT @assemblies = (
+  SELECT name, clr_name, permission_set_desc, is_visible, create_date, modify_date
+  FROM sys.assemblies WHERE is_user_defined=1 ORDER BY name FOR JSON PATH
+);
+SELECT @xmlSchemaCollections = (
+  SELECT s.name AS [schema], x.name, x.xml_collection_id
+  FROM sys.xml_schema_collections x
+  JOIN sys.schemas s ON s.schema_id=x.schema_id
+  WHERE x.xml_collection_id>1
+  ORDER BY s.name,x.name FOR JSON PATH
+);
+SELECT @fullText = (
+  SELECT 'CATALOG' AS [kind], name, is_default, is_accent_sensitivity_on,
+    NULL AS [table_name], NULL AS [key_index_name]
+  FROM sys.fulltext_catalogs
+  UNION ALL
+  SELECT 'INDEX' AS [kind], OBJECT_NAME(fi.object_id) AS [name], NULL, NULL,
+    OBJECT_NAME(fi.object_id), i.name
+  FROM sys.fulltext_indexes fi
+  LEFT JOIN sys.indexes i ON i.object_id=fi.object_id AND i.index_id=fi.unique_index_id
+  FOR JSON PATH
+);
+SELECT @dependencies = (
+  SELECT OBJECT_SCHEMA_NAME(d.referencing_id) AS [referencing_schema],
+    OBJECT_NAME(d.referencing_id) AS [referencing_object],
+    d.referencing_class_desc, d.is_schema_bound_reference,
+    d.referenced_server_name, d.referenced_database_name,
+    d.referenced_schema_name, d.referenced_entity_name,
+    d.referenced_class_desc, d.is_ambiguous
+  FROM sys.sql_expression_dependencies d
+  ORDER BY referencing_schema,referencing_object,referenced_schema_name,referenced_entity_name
+  FOR JSON PATH
+);
+SELECT @extendedPropertyNames = (
+  SELECT ep.class, ep.class_desc, ep.major_id, ep.minor_id, ep.name,
+    CASE WHEN ep.class=0 THEN DB_NAME()
+         WHEN ep.class=1 THEN OBJECT_SCHEMA_NAME(ep.major_id)+N'.'+OBJECT_NAME(ep.major_id)
+         ELSE NULL END AS [target_name]
+  FROM sys.extended_properties ep
+  ORDER BY ep.class,ep.major_id,ep.minor_id,ep.name FOR JSON PATH
+);
+
+
 SET @schemas = COALESCE(@schemas,N'[]');
 SET @tables = COALESCE(@tables,N'[]');
 SET @foreignKeys = COALESCE(@foreignKeys,N'[]');
@@ -148,6 +257,21 @@ SET @synonyms = COALESCE(@synonyms,N'[]');
 SET @userTypes = COALESCE(@userTypes,N'[]');
 SET @tableTypes = COALESCE(@tableTypes,N'[]');
 SET @databasePrincipals = COALESCE(@databasePrincipals,N'[]');
+
+SET @databaseRoleMemberships = COALESCE(@databaseRoleMemberships,N'[]');
+SET @databasePermissions = COALESCE(@databasePermissions,N'[]');
+SET @databaseTriggers = COALESCE(@databaseTriggers,N'[]');
+SET @databaseScopedConfigurations = COALESCE(@databaseScopedConfigurations,N'[]');
+SET @databaseFiles = COALESCE(@databaseFiles,N'[]');
+SET @filegroups = COALESCE(@filegroups,N'[]');
+SET @partitionFunctions = COALESCE(@partitionFunctions,N'[]');
+SET @partitionSchemes = COALESCE(@partitionSchemes,N'[]');
+SET @partitionRanges = COALESCE(@partitionRanges,N'[]');
+SET @assemblies = COALESCE(@assemblies,N'[]');
+SET @xmlSchemaCollections = COALESCE(@xmlSchemaCollections,N'[]');
+SET @fullText = COALESCE(@fullText,N'[]');
+SET @dependencies = COALESCE(@dependencies,N'[]');
+SET @extendedPropertyNames = COALESCE(@extendedPropertyNames,N'[]');
 
 SELECT (
   SELECT DB_NAME() AS [database],
@@ -165,7 +289,21 @@ SELECT (
     JSON_QUERY(@synonyms) AS [synonyms],
     JSON_QUERY(@userTypes) AS [user_defined_types],
     JSON_QUERY(@tableTypes) AS [table_types],
-    JSON_QUERY(@databasePrincipals) AS [database_principals]
+    JSON_QUERY(@databasePrincipals) AS [database_principals],
+    JSON_QUERY(@databaseRoleMemberships) AS [database_role_memberships],
+    JSON_QUERY(@databasePermissions) AS [database_permissions],
+    JSON_QUERY(@databaseTriggers) AS [database_triggers],
+    JSON_QUERY(@databaseScopedConfigurations) AS [database_scoped_configurations],
+    JSON_QUERY(@databaseFiles) AS [database_files],
+    JSON_QUERY(@filegroups) AS [filegroups],
+    JSON_QUERY(@partitionFunctions) AS [partition_functions],
+    JSON_QUERY(@partitionSchemes) AS [partition_schemes],
+    JSON_QUERY(@partitionRanges) AS [partition_ranges],
+    JSON_QUERY(@assemblies) AS [assemblies],
+    JSON_QUERY(@xmlSchemaCollections) AS [xml_schema_collections],
+    JSON_QUERY(@fullText) AS [full_text_objects],
+    JSON_QUERY(@dependencies) AS [sql_dependencies],
+    JSON_QUERY(@extendedPropertyNames) AS [extended_property_names]
   FROM sys.databases d WHERE d.database_id=DB_ID()
   FOR JSON PATH,WITHOUT_ARRAY_WRAPPER
 ) AS inventory_json;
