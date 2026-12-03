@@ -45,4 +45,22 @@ if ([string]::IsNullOrWhiteSpace($json)) { throw "Inventory query returned empty
 $parsed = $json | ConvertFrom-Json
 $out = Join-Path $OutputDirectory "$dbName.inventory.json"
 [System.IO.File]::WriteAllText($out, ($parsed | ConvertTo-Json -Depth 100), [System.Text.UTF8Encoding]::new($false))
-[pscustomobject]@{ Database=$dbName; Inventory=(Resolve-Path $out).Path; Tables=@($parsed.tables).Count; ForeignKeys=@($parsed.foreign_keys).Count; Views=@($parsed.views).Count; ProgrammableObjects=@($parsed.programmable_objects).Count; Status="RESTORED_TO_ISOLATED_DATABASE" } | Format-List
+
+$validator = Join-Path $PSScriptRoot "validate-inventory.ps1"
+if (-not (Test-Path -LiteralPath $validator -PathType Leaf)) {
+ throw "Inventory validator is missing: $validator. Database remains isolated for manual review."
+}
+$validation = Join-Path $OutputDirectory "$dbName.validation.json"
+& $validator -InventoryPath $out -ReportPath $validation
+if ($LASTEXITCODE -ne 0) { throw "Inventory validation failed. Isolated database '$dbName' was retained; no source or target production database was modified." }
+
+[pscustomobject]@{
+ Database=$dbName
+ Inventory=(Resolve-Path $out).Path
+ Validation=(Resolve-Path $validation).Path
+ Tables=@($parsed.tables).Count
+ ForeignKeys=@($parsed.foreign_keys).Count
+ Views=@($parsed.views).Count
+ ProgrammableObjects=@($parsed.programmable_objects).Count
+ Status="RESTORED_AND_INVENTORY_VALIDATED_IN_ISOLATION"
+} | Format-List
