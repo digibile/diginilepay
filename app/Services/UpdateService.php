@@ -617,7 +617,7 @@ final class UpdateService
             $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
             try {
                 $ok = self::restore($dir, $idx, $mirrorIndex);
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 $ok = false;
                 $log[] = '[' . date('H:i:s') . '] خطای بازگردانی: ' . mb_substr($e->getMessage(), 0, 250);
             }
@@ -678,7 +678,7 @@ final class UpdateService
         foreach ($mirrorTouched as $p => $existed) {
             try {
                 $dest = self::mirrorTarget((string) $p);
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 $all = false;
                 continue;
             }
