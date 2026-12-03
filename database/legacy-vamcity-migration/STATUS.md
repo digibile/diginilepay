@@ -18,13 +18,13 @@
 
 ## آخرین CI تأییدشده
 
-- [x] [Push migration tooling run 47054580503](https://github.com/digibile/diginilepay/actions/runs/47054580503) — هر چهار job موفق: PowerShell/safety، SQL Server LocalDB، MySQL metadata و ساخت schema واقعی مقصد.
-- [x] [Pull request migration tooling run 47054585114](https://github.com/digibile/diginilepay/actions/runs/47054585114) — هر چهار job موفق.
-- [x] [PHP syntax run 47054585190](https://github.com/digibile/diginilepay/actions/runs/47054585190) — موفق.
+- [x] [Push migration tooling run 47055227139](https://github.com/digibile/diginilepay/actions/runs/47055227139) — هر چهار job موفق: PowerShell/safety، SQL Server LocalDB، MySQL metadata و ساخت schema واقعی مقصد.
+- [x] اجرای 47055227139 روی commit `ea4a7e633ee8d3b9a87771f43cf711cc1edb4023` با جزئیات هر چهار job بررسی شد؛ همه stepها موفق.
+- [x] آخرین PHP syntax run تأییدشده برای commit قبلی: [47054585190](https://github.com/digibile/diginilepay/actions/runs/47054585190) — موفق.
 - [x] Migrationهای واقعی مخزن روی MySQL 8 ایزوله اجرا شدند؛ inventory مقصد با جدول‌ها، ستون‌ها، indexها و FKها استخراج و assert شد.
 - [x] آزمون validator مثبت/منفی، از جمله رد FK با ستون مبدأ ناموجود.
 - [x] آزمون مقایسه محافظه‌کارانه schema بدون mapping خودکار.
-- [ ] [اجرای بکاپ واقعی 47054580605](https://github.com/digibile/diginilepay/actions/runs/47054580605) — preflight موفق؛ job بازیابی Skip شد، چون Secret/Variable خصوصی تنظیم نشده‌اند. این run هیچ بکاپی دانلود یا Restore نکرد و Artifact رمزنگاری‌شده‌ای تولید نشد.
+- [ ] [اجرای بکاپ واقعی 47055227004](https://github.com/digibile/diginilepay/actions/runs/47055227004) — preflight موفق؛ job بازیابی Skip شد، چون Secret/Variable خصوصی تنظیم نشده‌اند. این run هیچ بکاپی دانلود یا Restore نکرد و Artifact رمزنگاری‌شده‌ای تولید نشد.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
