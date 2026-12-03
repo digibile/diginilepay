@@ -68,8 +68,10 @@ SELECT @checkConstraints = (
 
 SELECT @views = (
   SELECT s.name AS [schema], v.name, OBJECT_DEFINITION(v.object_id) AS [definition],
-    v.with_check_option, v.is_schema_bound
-  FROM sys.views v JOIN sys.schemas s ON s.schema_id=v.schema_id
+    v.with_check_option, vsm.is_schema_bound
+  FROM sys.views v
+  JOIN sys.schemas s ON s.schema_id=v.schema_id
+  LEFT JOIN sys.sql_modules vsm ON vsm.object_id=v.object_id
   ORDER BY s.name,v.name FOR JSON PATH
 );
 
