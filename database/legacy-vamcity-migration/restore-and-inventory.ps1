@@ -19,8 +19,8 @@ $backup = (Resolve-Path -LiteralPath $BackupPath).Path
 $backupSql = QL $backup
 $exists = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("SELECT DB_ID(" + (QL $dbName) + ") AS database_id;") -ErrorAction Stop
 if ($null -ne $exists.database_id) { throw "Target database already exists. Refusing overwrite: $dbName" }
-Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE VERIFYONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -ErrorAction Stop | Out-Null
-$fileRows = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE FILELISTONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -ErrorAction Stop
+Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE VERIFYONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop | Out-Null
+$fileRows = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE FILELISTONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop
 if (-not $fileRows) { throw "RESTORE FILELISTONLY returned no files." }
 $moves = @()
 $dataIndex = 0
@@ -37,9 +37,9 @@ foreach ($f in $fileRows) {
  $moves += "MOVE $(QL $logical) TO $(QL $dest)"
 }
 $restore = "RESTORE DATABASE $(QI $dbName) FROM DISK = $backupSql WITH " + ($moves -join ", ") + ", RECOVERY, STATS = 5;"
-Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query $restore -QueryTimeout 0 -ErrorAction Stop | Out-Null
+Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query $restore -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop | Out-Null
 $sql = Get-Content -LiteralPath (Join-Path $PSScriptRoot "inventory.sql") -Raw
-$result = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database $dbName -Query $sql -QueryTimeout 0 -ErrorAction Stop
+$result = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database $dbName -Query $sql -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop
 $json = [string]$result.inventory_json
 if ([string]::IsNullOrWhiteSpace($json)) { throw "Inventory query returned empty JSON." }
 $parsed = $json | ConvertFrom-Json
