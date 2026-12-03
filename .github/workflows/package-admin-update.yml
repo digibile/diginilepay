@@ -20,6 +20,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate PHP and Python syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l app/Core/Version.php
+          php -l app/Services/UpdateService.php
+          python3 -m py_compile bin/legacy-sqlserver-stage-import.py
       - name: Build and validate admin update package
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
