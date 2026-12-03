@@ -51,3 +51,40 @@ mysql --default-character-set=utf8mb4 -h DB_HOST -u DB_USER -p DB_NAME < target-
 این فایل فقط metadata می‌خواند: جدول‌ها، ستون‌ها، نوع داده، شاخص‌ها، کلیدهای خارجی، viewها، triggerها و routineها. محتوای رکوردهای مشتریان یا اطلاعات مالی را استخراج نمی‌کند. مقدار `TABLE_ROWS` در InnoDB تخمینی است و برای تطبیق تعداد دقیق رکوردها کافی نیست.
 
 **مهم:** این فرمان را فقط روی دیتابیس آزمایشی/ایزوله اجرا کنید؛ خروجی metadata را قبل از هر نگاشت بررسی می‌کنیم. دیتابیس عملیاتی را برای این مرحله تغییر ندهید.
+
+
+## اجرای امن بکاپ واقعی از GitHub Actions
+
+فایل workflow با نام `.github/workflows/vamcity-real-backup-inventory.yml` برای اجرای دستی روی Windows runner آماده شده است. این workflow:
+- لینک خصوصی بکاپ را فقط از Actions Secret با نام `VAMCITY_BACKUP_URL` می‌خواند؛ لینک را در ورودی دستی workflow یا log قرار ندهید.
+- SHA256 ثابت بکاپ را قبل از Restore کنترل می‌کند.
+- یک LocalDB تازه و موقت می‌سازد و Restore را فقط در همان instance انجام می‌دهد.
+- inventory و گزارش اعتبارسنجی را با کلید عمومی RSA متعلق به شما رمزنگاری می‌کند.
+- فقط فایل رمزنگاری‌شده را برای ۳ روز به‌عنوان artifact نگه می‌دارد؛ BAK و inventory متنی upload نمی‌شوند و در پایان پاک‌سازی runner اجرا می‌شود.
+
+### آماده‌سازی کلید رمزنگاری روی دستگاه خودتان
+
+با PowerShell 7، در یک پوشه خصوصی اجرا کنید:
+
+```powershell
+./create-inventory-recipient-key.ps1 -OutputDirectory "$HOME/vamcity-key"
+```
+
+فایل `vamcity-inventory-recipient.private.pem` را فقط نزد خود نگه دارید و هرگز به GitHub ندهید. محتوای فایل public را Base64 کنید:
+
+```powershell
+$pub = Get-Content "$HOME/vamcity-key/vamcity-inventory-recipient.public.pem" -Raw
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pub))
+```
+
+خروجی Base64 را در Repository Settings → Secrets and variables → Actions → Variables با نام `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64` ذخیره کنید. لینک HTTPS خصوصی و کوتاه‌عمر فایل BAK را در همان بخش، این بار در **Secrets** با نام `VAMCITY_BACKUP_URL` ذخیره کنید. لینک باید مستقیماً فایل را برگرداند و تا پایان اجرای workflow معتبر باشد.
+
+پس از آماده شدن workflow در default branch، از تب Actions آن را با `Run workflow` اجرا کنید. GitHub برای اجرای دستی `workflow_dispatch` لازم دارد فایل workflow در default branch موجود باشد؛ این PR عمداً Draft است و تا قبل از تأیید و merge، workflow دستی از UI فعال نخواهد شد. آن را برای فعال‌سازی زودهنگام merge نکنید.
+
+پس از اجرای موفق، artifact با نام `vamcity-encrypted-inventory` را دریافت کنید و روی دستگاهی که private key در آن نگهداری می‌شود، رمزگشایی کنید:
+
+```powershell
+./decrypt-inventory.ps1 -EncryptedBundlePath "./vamcity-inventory.encrypted.json" -RsaPrivateKeyPemPath "$HOME/vamcity-key/vamcity-inventory-recipient.private.pem" -OutputDirectory "./vamcity-inventory-decrypted"
+```
+
+این artifact فقط metadata ساختاری و گزارش اعتبارسنجی دارد، نه ردیف‌های مشتری یا تراکنش‌ها. با این حال نام schemaها و جدول‌ها می‌توانند اطلاعات داخلی باشند؛ artifact را فقط با حساب‌های مجاز به اشتراک بگذارید.
