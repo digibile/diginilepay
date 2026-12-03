@@ -29,3 +29,7 @@
 - [ ] اجرای workflow روی بکاپ واقعی؛ نیازمند تنظیم Secret/Variable و فعال بودن workflow در default branch
 - [ ] استخراج inventory واقعی VamCity و schema واقعی مقصد
 - [ ] تأیید mapping، importer تراکنشی و انتقال آزمایشی داده
+
+- [x] اجرای workflow از طریق push به branch توسعه، بدون نیاز به merge PR؛ preflight در نبود Secret/Variable، Restore را skip می‌کند
+- [x] preflight اجباری HTTPS و اعتبارسنجی Base64 PEM پیش از شروع job بازیابی
+- [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` و Actions Variable با نام `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64`؛ آخرین اجرا به دلیل تنظیم نبودن ورودی‌ها، امن skip شد
