@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مرکز بررسی و مشاهده داده‌های VamCity | دیجی‌بایل‌پی</title>
+<style>
+@font-face{font-family:Vazir;src:local(Tahoma)}:root{--bg:#f4f7fb;--paper:#fff;--ink:#17243a;--muted:#75839a;--line:#e4eaf2;--nav:#111d31;--nav2:#1b2b45;--blue:#2764d8;--teal:#079b91;--gold:#bd8321;--red:#c84c55;--green:#198754;--shadow:0 8px 26px #15243b0c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.8 Tahoma,Arial,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.app{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}
+aside{background:var(--nav);color:#eaf1fc;padding:22px 14px;min-height:100vh}.brand{padding:0 12px 22px;border-bottom:1px solid #ffffff1a}.brand strong{display:block;font-size:17px}.brand small{color:#9eafc9}.nav-title{color:#8193ae;font-size:10px;padding:20px 12px 6px}.nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:#cbd6e7;text-align:right;padding:10px 12px;border-radius:9px;margin:2px 0}.nav button.active,.nav button:hover{background:var(--nav2);color:white}.nav .ico{width:22px;text-align:center;color:#8fb4ff}.side-note{margin:22px 5px 0;padding:12px;border:1px solid #ffffff1c;border-radius:10px;color:#aab8cd;font-size:11px}
+main{min-width:0;padding:24px 28px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.top h1{font-size:21px;margin:0}.sub{color:var(--muted);font-size:12px}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.btn{border:1px solid var(--line);background:white;color:var(--ink);border-radius:8px;padding:8px 12px}.btn.primary{background:var(--blue);color:white;border-color:var(--blue)}.status{background:#fff7e6;border:1px solid #f1dfb8;color:#8a641c;border-radius:999px;padding:5px 11px;font-size:11px}
+.notice{margin:18px 0;background:#fff9eb;border:1px solid #f0dfb8;border-right:4px solid #d59a31;border-radius:10px;padding:12px 15px;color:#73551c}.notice b{color:#563e13}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.stat{padding:14px}.stat label{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:23px;display:block;margin:3px 0}.stat small{color:var(--muted);font-size:10px}
+.panel{padding:16px;margin:13px 0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.panel h2{font-size:15px;margin:0}.muted{color:var(--muted)}.tag{display:inline-block;font-size:10px;border-radius:5px;padding:2px 7px;background:#eef3fb;color:#536783}.tag.good{background:#e8f6ef;color:#187a4b}.tag.warn{background:#fff4dc;color:#946716}.tag.bad{background:#fcebed;color:#a63843}
+.grid2{display:grid;grid-template-columns:1.2fr .8fr;gap:13px}.db-card{border:1px solid var(--line);border-radius:10px;padding:13px;margin:8px 0}.ltr{direction:ltr;text-align:left;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:11px}.db-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.db-meta{display:grid;grid-template-columns:110px 1fr;gap:4px 8px;margin-top:8px}.db-meta span:nth-child(odd){color:var(--muted)}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px}.tabs button{border:1px solid transparent;background:transparent;color:#62718a;padding:7px 10px;border-radius:7px}.tabs button.active{background:#edf3ff;color:#1d56bc;border-color:#dbe7ff}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.toolbar input,.toolbar select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);min-width:180px}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:9px}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{background:#f8fafd;color:#63718a;font-size:11px;font-weight:600}tbody tr:hover{background:#f8fbff}.empty{text-align:center;padding:35px 12px;color:var(--muted)}.empty strong{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.hidden{display:none!important}.barlist{display:grid;gap:9px}.barrow{display:grid;grid-template-columns:160px 1fr 60px;align-items:center;gap:10px;font-size:11px}.bar{height:8px;background:#edf1f7;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#4f82df;border-radius:9px;width:0}.foot{color:var(--muted);font-size:10px;text-align:center;padding:20px}
+@media(max-width:900px){.app{grid-template-columns:1fr}aside{min-height:auto;padding:12px}.brand{padding-bottom:10px}.nav{display:flex;overflow:auto;gap:5px}.nav-title,.side-note{display:none}.nav button{white-space:nowrap;width:auto;padding:8px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:17px 12px 35px}.grid2{grid-template-columns:1fr}}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat strong{font-size:19px}.top h1{font-size:17px}.barrow{grid-template-columns:105px 1fr 45px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+ <div class="brand"><strong>دیجی‌بایل‌پی</strong><small>مرکز بررسی دیتابیس قدیمی VamCity</small></div>
+ <div class="nav-title">بررسی و استخراج</div>
+ <nav class="nav" id="nav">
+  <button class="active" data-view="overview"><span class="ico">▦</span> نمای کلی</button>
+  <button data-view="databases"><span class="ico">▤</span> دیتابیس‌های منبع</button>
+  <button data-view="tables"><span class="ico">▥</span> جدول‌ها و رکوردها</button>
+  <button data-view="columns"><span class="ico">☷</span> ستون‌ها و ساختار</button>
+  <button data-view="relations"><span class="ico">⇄</span> ارتباط جدول‌ها</button>
+  <button data-view="objects"><span class="ico">⌘</span> View و Procedure</button>
+  <div class="nav-title">اطلاعات کسب‌وکار</div>
+  <button data-view="customers"><span class="ico">♙</span> مشتریان</button>
+  <button data-view="users"><span class="ico">♟</span> کاربران و نقش‌ها</button>
+  <button data-view="services"><span class="ico">▣</span> خدمات و طرح‌ها</button>
+  <button data-view="loans"><span class="ico">▤</span> پرونده‌های تسهیلات</button>
+  <button data-view="installments"><span class="ico">◷</span> اقساط و سررسیدها</button>
+  <button data-view="payments"><span class="ico">⇥</span> پرداخت‌ها</button>
+  <button data-view="accounting"><span class="ico">▧</span> حسابداری</button>
+ </nav>
+ <div class="side-note">حالت امن و فقط‌خواندنی<br>این صفحه فایل گزارش را فقط در مرورگر خودت می‌خواند. چیزی به سرور ارسال نمی‌شود.</div>
+</aside>
+<main>
+ <div class="top">
+  <div><h1 id="pageTitle">نمای کلی دیتابیس VamCity</h1><div class="sub">بازبینی منبع پیش از هرگونه نگاشت یا انتقال به ساختار عملیاتی</div></div>
+  <div class="actions"><span class="status" id="loadState">هنوز گزارش Restore بارگذاری نشده</span><label class="btn primary" for="reportFile">بارگذاری گزارش واقعی JSON</label><input id="reportFile" type="file" accept=".json,application/json" hidden></div>
+ </div>
+ <div class="notice"><b>وضعیت شفاف داده‌ها:</b> دو فایل بکاپ واقعی دریافت و اثرانگشت آن‌ها بررسی شده است؛ اما هنوز Restore SQL Server و استخراج رکوردهای مشتریان/کاربران انجام نشده. این صفحه داده ساختگی را به‌عنوان اطلاعات واقعی نشان نمی‌دهد.</div>
+ <section id="view-overview">
+  <div class="stats">
+   <div class="stat"><label>بکاپ‌های دریافت‌شده</label><strong>۲</strong><small>هر دو SQL Server native backup</small></div>
+   <div class="stat"><label>دیتابیس Restoreشده</label><strong id="sDbs">۰</strong><small>در این محیط هنوز بازیابی نشده</small></div>
+   <div class="stat"><label>جدول‌های منبع شمارش‌شده</label><strong id="sTables">۰</strong><small>پس از بارگذاری گزارش تغییر می‌کند</small></div>
+   <div class="stat"><label>رکوردهای منبع شمارش‌شده</label><strong id="sRows">—</strong><small>— یعنی هنوز گزارش شمارش نداریم</small></div>
+  </div>
+  <div class="grid2">
+   <div class="panel"><div class="panel-head"><h2>فایل‌های بکاپ شناسایی‌شده</h2><span class="tag good">هش بررسی شده</span></div>
+    <div class="db-card"><div class="db-head"><b>بکاپ اصلی VamCity</b><span class="tag">346 MiB</span></div><div class="ltr">vamcityc_vamcity_2026-12-02_23-57-53</div><div class="db-meta"><span>نام دیتابیس</span><bdi>vamciydb</bdi><span>فایل منطقی</span><bdi>vamciydb_log</bdi><span>SHA-256</span><span class="ltr">88eba861588086e6b82cd6e9852ba7df8d18336c410e0a95a3584ab970997f51</span></div></div>
+    <div class="db-card"><div class="db-head"><b>بکاپ انتقال</b><span class="tag">ZIP · 364 KiB</span></div><div class="ltr">vamcityc_transferDb_2026-12-02_23-57-46.zip</div><div class="db-meta"><span>فایل داخلی</span><bdi>vamcityc_transferDb_2026-12-02_23-57-46</bdi><span>نام دیتابیس</span><bdi>vamcityc_transferDb</bdi><span>اندازه داخلی</span><bdi>4,289,024 bytes</bdi><span>SHA-256 داخلی</span><span class="ltr">c8476b9c1b9d29e707ece4b69d611758072764c2c6ed333ffb70e92e5a3b768f</span></div></div>
+   </div>
+   <div class="panel"><div class="panel-head"><h2>وضعیت مراحل مهاجرت</h2><span class="tag warn">در حال بررسی</span></div>
+    <div class="barlist">
+     <div class="barrow"><span>دریافت بکاپ‌ها</span><div class="bar"><i style="width:100%"></i></div><b>انجام شد</b></div>
+     <div class="barrow"><span>بررسی هش و متادیتا</span><div class="bar"><i style="width:100%"></i></div><b>انجام شد</b></div>
+     <div class="barrow"><span>Restore SQL Server</span><div class="bar"><i style="width:0"></i></div><b>مانده</b></div>
+     <div class="barrow"><span>فهرست جدول و ستون</span><div class="bar"><i style="width:0"></i></div><b>مانده</b></div>
+     <div class="barrow"><span>شمارش رکوردها</span><div class="bar"><i style="width:0"></i></div><b>مانده</b></div>
+     <div class="barrow"><span>بررسی و نگاشت</span><div class="bar"><i style="width:0"></i></div><b>پس از استخراج</b></div>
+    </div>
+   </div>
+  </div>
+  <div class="panel"><div class="panel-head"><h2>چه اطلاعاتی واقعاً قابل مشاهده است؟</h2><span class="tag warn">منتظر گزارش SQL Server</span></div>
+   <div class="tablewrap"><table><thead><tr><th>حوزه</th><th>اطلاعات مورد انتظار</th><th>وضعیت فعلی</th></tr></thead><tbody>
+    <tr><td>مشتریان</td><td>شناسه، نام، موبایل، مشخصات و پرونده</td><td>رکوردی استخراج نشده</td></tr>
+    <tr><td>کاربران</td><td>نام کاربری، نقش، وضعیت و آخرین فعالیت</td><td>رکوردی استخراج نشده</td></tr>
+    <tr><td>خدمات</td><td>عنوان خدمت، طرح، شرایط و کارمزد</td><td>رکوردی استخراج نشده</td></tr>
+    <tr><td>تسهیلات</td><td>شماره پرونده، اصل، مانده و وضعیت</td><td>رکوردی استخراج نشده</td></tr>
+    <tr><td>اقساط و پرداخت‌ها</td><td>مبلغ، سررسید، پرداخت و مانده</td><td>رکوردی استخراج نشده</td></tr>
+    <tr><td>حسابداری</td><td>سرفصل، سند، بدهکار و بستانکار</td><td>رکوردی استخراج نشده</td></tr>
+   </tbody></table></div>
+  </div>
+ </section>
+ <section id="view-databases" class="hidden"><div class="panel"><div class="panel-head"><h2>دیتابیس‌های بازیابی‌شده</h2><span class="tag">گزارش منبع</span></div><div id="dbList" class="empty"><strong>گزارش واقعی در دسترس نیست</strong>پس از اجرای ابزار inventory و بارگذاری JSON، مشخصات هر دیتابیس اینجا نمایش داده می‌شود.</div></div></section>
+ <section id="view-tables" class="hidden"><div class="panel"><div class="panel-head"><h2>جدول‌های منبع و تعداد رکورد</h2><span class="muted" id="tableCount">۰ جدول</span></div><div class="toolbar"><input id="tableSearch" placeholder="جستجوی نام جدول..." type="search"><select id="dbFilter"><option value="">همه دیتابیس‌ها</option></select></div><div class="tablewrap"><table><thead><tr><th>دیتابیس</th><th>Schema</th><th>نام جدول</th><th>تعداد ستون</th><th>تعداد رکورد</th></tr></thead><tbody id="tableRows"><tr><td colspan="5" class="empty">ابتدا گزارش واقعی را بارگذاری کن.</td></tr></tbody></table></div></div></section>
+ <section id="view-columns" class="hidden"><div class="panel"><div class="panel-head"><h2>ساختار ستون‌ها و نوع داده</h2></div><div class="toolbar"><input id="columnSearch" placeholder="جستجو در جدول یا ستون..." type="search"><select id="columnDb"><option value="">همه دیتابیس‌ها</option></select></div><div class="tablewrap"><table><thead><tr><th>دیتابیس</th><th>جدول</th><th>ستون</th><th>نوع داده</th><th>طول</th><th>Nullable</th><th>Identity</th></tr></thead><tbody id="columnRows"><tr><td colspan="7" class="empty">ساختار واقعی هنوز استخراج نشده است.</td></tr></tbody></table></div></div></section>
+ <section id="view-relations" class="hidden"><div class="panel"><div class="panel-head"><h2>کلیدهای اصلی و ارتباط جدول‌ها</h2></div><div class="tablewrap"><table><thead><tr><th>دیتابیس</th><th>جدول مبدأ</th><th>ستون مبدأ</th><th>جدول مقصد</th><th>ستون مقصد</th><th>قانون حذف</th></tr></thead><tbody id="fkRows"><tr><td colspan="6" class="empty">هیچ رابطه‌ای هنوز از SQL Server استخراج نشده است.</td></tr></tbody></table></div></div></section>
+ <section id="view-objects" class="hidden"><div class="panel"><div class="panel-head"><h2>View / Procedure / Trigger / Function</h2></div><div class="tablewrap"><table><thead><tr><th>دیتابیس</th><th>Schema</th><th>نام شیء</th><th>نوع</th><th>جدول وابسته</th></tr></thead><tbody id="objectRows"><tr><td colspan="5" class="empty">فهرست اشیای برنامه‌پذیر هنوز استخراج نشده است.</td></tr></tbody></table></div></div></section>
+ <section id="view-customers" class="hidden"><div class="panel"><h2>مشتریان واقعی VamCity</h2><div class="empty"><strong>داده مشتری هنوز بازیابی نشده است</strong>بعد از Restore و استخراج داده‌ها، این بخش باید از جدول منبع واقعی پر شود. در حال حاضر هیچ نام یا شماره‌ای حدس زده نشده.</div></div></section>
+ <section id="view-users" class="hidden"><div class="panel"><h2>کاربران و نقش‌ها</h2><div class="empty"><strong>فهرست کاربران هنوز استخراج نشده است</strong>برای نمایش امن، رمز عبور، توکن و اطلاعات احراز هویت هرگز در این صفحه نشان داده نمی‌شود.</div></div></section>
+ <section id="view-services" class="hidden"><div class="panel"><h2>خدمات و طرح‌ها</h2><div class="empty"><strong>کاتالوگ واقعی خدمات در انتظار استخراج است</strong>نام خدمت، شرایط، مبلغ، نرخ و کارمزد باید از جدول‌های منبع شناسایی شوند.</div></div></section>
+ <section id="view-loans" class="hidden"><div class="panel"><h2>پرونده‌های تسهیلات</h2><div class="empty"><strong>پرونده‌ای هنوز بارگذاری نشده است</strong>پس از استخراج، اصل، مانده، وضعیت و شناسه مشتری با روابط واقعی نمایش داده می‌شود.</div></div></section>
+ <section id="view-installments" class="hidden"><div class="panel"><h2>اقساط و سررسیدها</h2><div class="empty"><strong>اطلاعات اقساط هنوز استخراج نشده است</strong>مبالغ و تاریخ‌ها تا زمان بررسی نوع داده و تقویم منبع تبدیل نمی‌شوند.</div></div></section>
+ <section id="view-payments" class="hidden"><div class="panel"><h2>پرداخت‌ها و تراکنش‌ها</h2><div class="empty"><strong>تراکنشی هنوز بازیابی نشده است</strong>برای جلوگیری از نمایش مانده اشتباه، هیچ جمع مبلغی حدس زده نمی‌شود.</div></div></section>
+ <section id="view-accounting" class="hidden"><div class="panel"><h2>اسناد و سرفصل‌های حسابداری</h2><div class="empty"><strong>اطلاعات حسابداری هنوز استخراج نشده است</strong>سندها و ردیف‌های بدهکار/بستانکار باید پس از بررسی روابط و ترازها نمایش داده شوند.</div></div></section>
+ <div class="foot">پیش‌نمایش مستقل و فقط‌خواندنی · بدون تغییر در ساختار سایت یا دیتابیس عملیاتی · فایل گزارش در مرورگر محلی پردازش می‌شود</div>
+</main>
+</div>
+<script>
+(()=>{'use strict';
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+let report=null, flat=[];
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function n(v){return v==null?'—':Number(v).toLocaleString('fa-IR');}
+function activate(view){$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$$('main section[id^=view-]').forEach(s=>s.classList.toggle('hidden',s.id!=='view-'+view));const b=$('.nav button[data-view="'+view+'"]');$('#pageTitle').textContent=b?b.textContent.trim():'نمای کلی';}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b)activate(b.dataset.view)});
+function initReport(data){
+ if(!data||!Array.isArray(data.databases))throw Error('ساختار گزارش معتبر نیست؛ databases باید آرایه باشد.');
+ report=data;flat=data.databases.map((d,i)=>({d,i}));
+ const totalTables=data.databases.reduce((a,d)=>a+(d.totals?.tables??d.tables?.length??0),0);
+ const hasRows=data.databases.every(d=>d.totals&&d.totals.rows!==null&&d.totals.rows!==undefined);
+ const totalRows=hasRows?data.databases.reduce((a,d)=>a+Number(d.totals.rows),0):null;
+ $('#sDbs').textContent=n(data.databases.length);$('#sTables').textContent=n(totalTables);$('#sRows').textContent=totalRows===null?'—':n(totalRows);
+ $('#loadState').textContent='گزارش JSON بارگذاری شد';$('#loadState').style.background='#e8f6ef';$('#loadState').style.color='#187a4b';
+ const options=data.databases.map((d,i)=>'<option value="'+i+'">'+esc(d.database?.database_name||'دیتابیس '+(i+1))+'</option>').join('');
+ $('#dbFilter').innerHTML='<option value="">همه دیتابیس‌ها</option>'+options;$('#columnDb').innerHTML='<option value="">همه دیتابیس‌ها</option>'+options;
+ $('#dbList').innerHTML=data.databases.map((d,i)=>'<div class="db-card"><b>'+esc(d.database?.database_name||'دیتابیس '+(i+1))+'</b><div class="db-meta"><span>Collation</span><span>'+esc(d.database?.collation||'—')+'</span><span>Compatibility</span><span>'+esc(d.database?.compatibility_level??'—')+'</span><span>جدول‌ها</span><b>'+n(d.totals?.tables??d.tables?.length??0)+'</b><span>ستون‌ها</span><b>'+n(d.totals?.columns??d.columns?.length??0)+'</b><span>رکوردها</span><b>'+n(d.totals?.rows)+'</b></div></div>').join('');
+ renderTables();renderColumns();renderRelations();renderObjects();
+}
+function renderTables(){
+ const q=$('#tableSearch').value.toLowerCase(), f=$('#dbFilter').value;let out=[];
+ flat.forEach(({d,i})=>{if(f!==''&&Number(f)!==i)return;const counts=new Map((d.row_counts||[]).map(x=>[x.schema_name+'.'+x.table_name,x.row_count]));(d.tables||[]).forEach(t=>{const name=t.table_name||'',schema=t.schema_name||'dbo';if((schema+'.'+name).toLowerCase().includes(q)){const cols=(d.columns||[]).filter(c=>c.schema_name===schema&&c.table_name===name).length;out.push('<tr><td>'+esc(d.database?.database_name)+'</td><td>'+esc(schema)+'</td><td><b>'+esc(name)+'</b></td><td>'+n(cols)+'</td><td>'+n(counts.get(schema+'.'+name))+'</td></tr>')}})});
+ $('#tableRows').innerHTML=out.join('')||'<tr><td colspan="5" class="empty">جدولی مطابق جستجو پیدا نشد.</td></tr>';$('#tableCount').textContent=n(out.length)+' جدول';
+}
+function renderColumns(){if(!report)return;const q=$('#columnSearch').value.toLowerCase(),f=$('#columnDb').value;let out=[];flat.forEach(({d,i})=>{if(f!==''&&Number(f)!==i)return;(d.columns||[]).forEach(c=>{const s=(c.table_name+'.'+c.column_name).toLowerCase();if(s.includes(q))out.push('<tr><td>'+esc(d.database?.database_name)+'</td><td>'+esc(c.schema_name+'.'+c.table_name)+'</td><td><b>'+esc(c.column_name)+'</b></td><td>'+esc(c.type_name)+'</td><td>'+n(c.max_length)+'</td><td>'+((c.is_nullable)?'بله':'خیر')+'</td><td>'+((c.is_identity)?'بله':'خیر')+'</td></tr>')})});$('#columnRows').innerHTML=out.join('')||'<tr><td colspan="7" class="empty">ستونی یافت نشد.</td></tr>'}
+function renderRelations(){let out=[];flat.forEach(({d})=>(d.foreign_keys||[]).forEach(x=>out.push('<tr><td>'+esc(d.database?.database_name)+'</td><td>'+esc(x.schema_name+'.'+x.table_name)+'</td><td>'+esc(x.column_name)+'</td><td>'+esc(x.referenced_schema+'.'+x.referenced_table)+'</td><td>'+esc(x.referenced_column)+'</td><td>'+esc(x.on_delete)+'</td></tr>')));$('#fkRows').innerHTML=out.join('')||'<tr><td colspan="6" class="empty">در گزارش، کلید خارجی ثبت نشده یا هنوز گزارش بارگذاری نشده است.</td></tr>'}
+function renderObjects(){let out=[];flat.forEach(({d})=>(d.programmable_objects||[]).forEach(x=>out.push('<tr><td>'+esc(d.database?.database_name)+'</td><td>'+esc(x.schema_name)+'</td><td>'+esc(x.object_name)+'</td><td>'+esc(x.type_desc)+'</td><td>'+esc(x.parent_table)+'</td></tr>')));$('#objectRows').innerHTML=out.join('')||'<tr><td colspan="5" class="empty">شیء برنامه‌پذیری در گزارش وجود ندارد یا گزارش بارگذاری نشده است.</td></tr>'}
+$('#reportFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());initReport(data)}catch(err){alert('گزارش بارگذاری نشد: '+err.message)}e.target.value=''});
+['tableSearch','dbFilter'].forEach(id=>$('#'+id).addEventListener(id==='tableSearch'?'input':'change',renderTables));
+['columnSearch','columnDb'].forEach(id=>$('#'+id).addEventListener(id==='columnSearch'?'input':'change',renderColumns));
+})();
+</script>
+</body></html>
