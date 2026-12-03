@@ -39,7 +39,8 @@ jobs:
             exit 0
           fi
           key_file="$(mktemp)"
-          trap 'rm -f "$key_file"' EXIT
+          key_info="$(mktemp)"
+          trap 'rm -f "$key_file" "$key_info"' EXIT
           if ! printf '%s' "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" | base64 --decode > "$key_file" 2>/dev/null; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Recipient public key variable is not valid Base64. Skipping restore."
@@ -47,7 +48,8 @@ jobs:
           fi
           if ! grep -q "BEGIN PUBLIC KEY" "$key_file" ||
              ! openssl rsa -pubin -in "$key_file" -noout -check >/dev/null 2>&1 ||
-             ! openssl rsa -pubin -in "$key_file" -text -noout 2>/dev/null | grep -q "Public-Key: (3072 bit)"; then
+             ! openssl rsa -pubin -in "$key_file" -text -noout > "$key_info" 2>/dev/null ||
+             ! grep -q "Public-Key: (3072 bit)" "$key_info"; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Recipient key must be a valid 3072-bit RSA public PEM. Skipping restore."
             exit 0
