@@ -1,19 +1,18 @@
-# انتقال داده واقعی VamCity به DigiBilePay
+# VamCity → DigiBilePay: ابزار استخراج واقعی ساختار
 
-این مسیر فقط ابزار مهاجرت و مستندات است. بکاپ SQL Server حاوی داده واقعی و محرمانه است و نباید وارد Git شود.
+این ابزار بکاپ واقعی را به‌صورت ایزوله Restore می‌کند و inventory کامل SQL Server را JSON می‌سازد. هیچ دیتابیس موجودی حذف یا جایگزین نمی‌شود.
 
-## مبدأ و مقصد
-- مبدأ شناسایی‌شده: دیتابیس SQL Server با نام داخلی `vamcityc_transferDb`.
-- مقصد برنامه: DigiBilePay با PDO/MySQL و schema تحت کنترل فایل‌های `database/migrations`.
-- فایل بکاپ باید در محیط ایزوله Restore شود؛ سپس inventory واقعی مبنای نگاشت می‌شود.
+## پیش‌نیاز و اجرا
+PowerShell، ماژول رسمی `SqlServer` (فرمان `Invoke-Sqlcmd`)، دسترسی به SQL Server و مسیر فایل بکاپ از دید سرویس SQL Server.
 
-## قواعد غیرقابل‌نقض
-1. هیچ دیتابیس موجودی DROP، جایگزین یا بازنویسی نمی‌شود.
-2. Restore فقط با نامی که پیشوند `vamcityc_inventory_` دارد انجام می‌شود.
-3. بکاپ، خروجی inventory، داده شخصی و فایل env هرگز commit نمی‌شوند.
-4. پیش از نگاشت، همه جدول‌ها، ستون‌ها، کلیدها، روابط، viewها، procedureها، functionها و triggerها فهرست می‌شوند.
-5. انتقال به schema عملیاتی DigiBilePay فقط پس از تهیه نگاشت تأییدشده، اجرای dry-run و تطبیق شمارش و مجموع‌های مالی انجام می‌شود.
-6. هیچ schema یا ستون مقصدی بر اساس حدس ساخته نمی‌شود.
+```powershell
+Import-Module SqlServer
+.\restore-and-inventory.ps1 -BackupPath "D:\secure\vamcityc_transferDb.bak" -SqlInstance "localhost" -DataDirectory "D:\SqlData\VamCityInventory" -OutputDirectory ".\inventory-output"
+```
 
-## وضعیت
-ابزار Restore ایمن و inventory در بسته همراه این مخزن آماده شده‌اند، اما Restore واقعی هنوز در محیط دارای SQL Server اجرا نشده است. بنابراین این commit ادعای تبدیل داده یا ساخت ZIP عملیاتی ندارد.
+اسکریپت ابتدا `RESTORE VERIFYONLY` و سپس `RESTORE FILELISTONLY` را اجرا می‌کند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها، ستون‌ها، نوع داده، identity، default، computed، index، PK/FK، شمارش ردیف‌ها، viewها، procedureها، functionها و triggerها است.
+
+## مرحله تبدیل
+ساختار واقعی VamCity باید از inventory استخراج و با schema واقعی مقصد DigiBilePay تطبیق داده شود. نگاشت از روی حدس مجاز نیست؛ مخصوصاً برای شناسه‌ها، پرونده‌ها، اقساط، پرداخت‌ها و مبالغ مالی. پس از inventory، نگاشت قطعی و importer تراکنشی ساخته می‌شود.
+
+**امنیت:** فایل BAK و inventory حساس‌اند؛ آن‌ها را در GitHub عمومی یا artifact عمومی قرار ندهید.

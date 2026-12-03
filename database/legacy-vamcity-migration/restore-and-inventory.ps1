@@ -1,0 +1,48 @@
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory=$true)][string]$BackupPath,
+ [string]$SqlInstance = "localhost",
+ [Parameter(Mandatory=$true)][string]$DataDirectory,
+ [string]$OutputDirectory = ".\vamcity-inventory"
+)
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+function QL([string]$v) { "N'" + $v.Replace("'","''") + "'" }
+function QI([string]$v) { "[" + $v.Replace("]","]]") + "]" }
+if (-not (Test-Path -LiteralPath $BackupPath -PathType Leaf)) { throw "Backup file not found: $BackupPath" }
+if (-not (Get-Command Invoke-Sqlcmd -ErrorAction SilentlyContinue)) { throw "SqlServer PowerShell module / Invoke-Sqlcmd is required. No database was changed." }
+New-Item -ItemType Directory -Path $DataDirectory -Force | Out-Null
+New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+$stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+$dbName = "vamcityc_inventory_$stamp"
+$backup = (Resolve-Path -LiteralPath $BackupPath).Path
+$backupSql = QL $backup
+$exists = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("SELECT DB_ID(" + (QL $dbName) + ") AS database_id;") -ErrorAction Stop
+if ($null -ne $exists.database_id) { throw "Target database already exists. Refusing overwrite: $dbName" }
+Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE VERIFYONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -ErrorAction Stop | Out-Null
+$fileRows = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE FILELISTONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -ErrorAction Stop
+if (-not $fileRows) { throw "RESTORE FILELISTONLY returned no files." }
+$moves = @()
+$dataIndex = 0
+$logIndex = 0
+foreach ($f in $fileRows) {
+ $logical = [string]$f.LogicalName
+ $type = [string]$f.Type
+ if ($type -eq "L") {
+  $logIndex++; $dest = Join-Path $DataDirectory ("{0}_{1}.ldf" -f $dbName,$logIndex)
+ } elseif ($type -in @("D","F")) {
+  $dataIndex++; $ext = if ($dataIndex -eq 1) { ".mdf" } else { ".ndf" }
+  $dest = Join-Path $DataDirectory ("{0}_{1}{2}" -f $dbName,$dataIndex,$ext)
+ } else { throw "Unsupported backup file type '$type' for '$logical'. Refusing partial restore." }
+ $moves += "MOVE $(QL $logical) TO $(QL $dest)"
+}
+$restore = "RESTORE DATABASE $(QI $dbName) FROM DISK = $backupSql WITH " + ($moves -join ", ") + ", RECOVERY, STATS = 5;"
+Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query $restore -QueryTimeout 0 -ErrorAction Stop | Out-Null
+$sql = Get-Content -LiteralPath (Join-Path $PSScriptRoot "inventory.sql") -Raw
+$result = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database $dbName -Query $sql -QueryTimeout 0 -ErrorAction Stop
+$json = [string]$result.inventory_json
+if ([string]::IsNullOrWhiteSpace($json)) { throw "Inventory query returned empty JSON." }
+$parsed = $json | ConvertFrom-Json
+$out = Join-Path $OutputDirectory "$dbName.inventory.json"
+[System.IO.File]::WriteAllText($out, ($parsed | ConvertTo-Json -Depth 100), [System.Text.UTF8Encoding]::new($false))
+[pscustomobject]@{ Database=$dbName; Inventory=(Resolve-Path $out).Path; Tables=@($parsed.tables).Count; ForeignKeys=@($parsed.foreign_keys).Count; Views=@($parsed.views).Count; ProgrammableObjects=@($parsed.programmable_objects).Count; Status="RESTORED_TO_ISOLATED_DATABASE" } | Format-List
