@@ -3,7 +3,10 @@
 ## ابزارها و آزمون‌ها
 - [x] شناسایی فایل بکاپ native SQL Server و نام دیتابیس داخلی
 - [x] ساخت اسکریپت Restore ایزوله با کنترل SHA256، هویت instance، header و VERIFYONLY
-- [x] ساخت inventory توسعه‌یافته SQL Server شامل schema، جدول‌ها، ستون‌ها، identity، default، computed، index، PK/FK، CHECK، view، routine، trigger، sequence، synonym و typeهای سفارشی
+- [x] توسعه inventory SQL Server برای schema، جدول‌ها، ستون‌ها، identity، default، computed، index، PK/FK، CHECK، view، routine و ماژول CLR، triggerهای جدول/دیتابیس، sequence، synonym و typeهای سفارشی
+- [x] افزودن metadata امنیت دیتابیس: principalها و roleها، عضویت نقش‌ها و مجوزهای GRANT/DENY/REVOKE
+- [x] افزودن تنظیمات scoped دیتابیس، فایل‌ها و filegroupها، پارتیشن‌ها، اسمبلی‌ها، XML schema collectionها، Full-Text، وابستگی‌های SQL و نام extended propertyها (بدون مقدار متنی)
+- [x] توسعه validator برای الزام و شمارش بخش‌های جدید inventory
 - [x] اعتبارسنجی ساختاری inventory شامل یکتایی ستون‌ها، ارجاع ستون‌های index و کنترل مبدأ/مقصد ستون‌های کلید خارجی
 - [x] برداشت metadata-only از ساختار MySQL/MariaDB مقصد
 - [x] خروجی JSON یکپارچه metadata مقصد شامل جدول‌ها، ستون‌ها، شاخص‌ها، کلیدهای خارجی، viewها، triggerها، routineها، charset و collation
@@ -16,7 +19,8 @@
 - [x] PHP syntax validation
 - [x] اعتبارسنجی پیش از Restore برای کلید عمومی RSA واقعی 3072 بیتی؛ رد Base64 خراب، کلید نامعتبر و کلید ضعیف‌تر از 3072 بیت
 
-## آخرین CI تأییدشده
+## آخرین CI تأییدشده پیش از گسترش inventory
+
 Commit بررسی‌شده: `5a81ef558f25fee3e48a46b54c1d2d7b6b9fd521`
 
 - [x] [Pull request migration tooling run 47058536786](https://github.com/digibile/diginilepay/actions/runs/47058536786) — هر چهار job و تمام stepها موفق: PowerShell/safety، schema مقصد ساخته‌شده از Migrationهای مخزن، SQL Server LocalDB inventory و MySQL metadata.
@@ -45,3 +49,10 @@ Commit بررسی‌شده: `5a81ef558f25fee3e48a46b54c1d2d7b6b9fd521`
 - PR شماره ۹ باید Draft بماند تا Restore واقعی، mapping، انتقال آزمایشی و تطبیق مالی تأیید شوند.
 
 **وضعیت واقعی:** ابزارها و CI روی محیط‌های آزمایشی موفق‌اند؛ داده واقعی هنوز Restore یا منتقل نشده است و بسته نصب نهایی ساخته نشده.
+
+
+## تغییرات اخیر و وضعیت اعتبارسنجی
+- تغییرات گسترش inventory روی همین branch ثبت شده‌اند؛ آخرین commit فعلی: `81132862afa72c5787f6da41ee0b5ee134deb38b`.
+- این تغییرات هنوز با اجرای جدید CI و اجرای واقعی روی بکاپ تأیید نشده‌اند؛ موفقیت CI قبلی، صحت SQL جدید را اثبات نمی‌کند.
+- Restore بکاپ واقعی همچنان مسدود است تا ورودی‌های محرمانه Actions تنظیم شوند. فایل BAK در محیط گفت‌وگو SHA256 مورد انتظار را دارد، اما موتور SQL Server در این محیط نصب نیست.
+- موارد سطح سرور مانند SQL Agent jobs و server logins در BAK دیتابیس قرار ندارند و باید جداگانه از سرور مبدأ فهرست شوند.
