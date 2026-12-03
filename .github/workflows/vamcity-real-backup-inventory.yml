@@ -30,7 +30,18 @@ jobs:
         run: |
           if [ -z "$VAMCITY_BACKUP_URL" ] || [ -z "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Private backup inputs are not configured. Skipping restore safely."
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "No backup was downloaded or restored. The restore job was intentionally skipped."
+              echo ""
+              echo "Configure both repository Actions inputs:"
+              echo "- Secret: `VAMCITY_BACKUP_URL` (private, direct HTTPS backup URL)"
+              echo "- Variable: `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64` (Base64-encoded RSA 3072-bit public PEM)"
+              echo ""
+              echo "Keep the matching private key only on the owner's device. Never upload it to GitHub."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: required private Actions inputs are missing."
             exit 0
           fi
           if [[ "$VAMCITY_BACKUP_URL" != https://* ]]; then
