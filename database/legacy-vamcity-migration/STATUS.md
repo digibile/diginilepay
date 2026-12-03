@@ -11,17 +11,16 @@
 - [x] رمزنگاری inventory با AES-256-GCM و بسته‌بندی کلید با RSA-OAEP-SHA256
 - [x] رمزگشایی محلی با private key که نزد کاربر می‌ماند
 - [x] workflow دریافت بکاپ از Actions Secret، کنترل SHA256 و Restore روی LocalDB تازه
-- [x] پاک‌سازی فایل بکاپ، inventory متنی و LocalDB موقت در پایان workflow
-- [x] CI آزمون مثبت/منفی validator، مقایسه schema، SQL Server LocalDB، MySQL 8 metadata و رفت‌وبرگشت رمزنگاری
+- [x] CI آزمون مثبت/منفی validator، مقایسه schema، SQL Server LocalDB، MySQL metadata و رفت‌وبرگشت رمزنگاری
 - [x] PHP syntax validation
 
 ## آخرین CI تأییدشده
-Commit: `229d79450837802fd5c81afb167a288953db1249`
+Commit: `b77d51a68b385ae18120c4f7828f58b8f5839a05`
 
-- [x] Push migration tooling: run [47049189036](https://github.com/digibile/diginilepay/actions/runs/47049189036) — success
-- [x] Pull request migration tooling: run [47049194193](https://github.com/digibile/diginilepay/actions/runs/47049194193) — success
-- [x] PHP syntax validation: run [47049194548](https://github.com/digibile/diginilepay/actions/runs/47049194548) — success
-- [x] Real-backup workflow preflight: run [47049189101](https://github.com/digibile/diginilepay/actions/runs/47049189101) — success با Skip ایمن مرحله Restore، چون ورودی‌های محرمانه تنظیم نشده بودند
+- [x] [Push migration tooling run 47050004107](https://github.com/digibile/diginilepay/actions/runs/47050004107) — success؛ هر سه job شامل SQL Server LocalDB و MySQL metadata موفق شدند
+- [x] [Pull request migration tooling run 47050011135](https://github.com/digibile/diginilepay/actions/runs/47050011135) — success؛ هر سه job موفق شدند
+- [x] [PHP syntax validation run 47050012089](https://github.com/digibile/diginilepay/actions/runs/47050012089) — success
+- [x] [Real-backup workflow run 47050004111](https://github.com/digibile/diginilepay/actions/runs/47050004111) — preflight success؛ job بازیابی عمداً Skip شد، چون Secret/Variable هنوز تنظیم نشده بودند. این اجرا Restore واقعی محسوب نمی‌شود.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
@@ -42,4 +41,4 @@ Commit: `229d79450837802fd5c81afb167a288953db1249`
 - `main` و دیتابیس عملیاتی دست‌نخورده‌اند.
 - PR شماره ۹ باید Draft بماند تا Restore واقعی، mapping، انتقال آزمایشی و تطبیق مالی تأیید شوند.
 
-**وضعیت واقعی:** ابزارها و آزمون‌های CI آماده و موفق‌اند؛ داده واقعی هنوز Restore یا منتقل نشده است. اجرای مرحله بعد به تنظیم دو ورودی محرمانه در GitHub Actions نیاز دارد.
+**وضعیت واقعی:** ابزارها و CI روی محیط‌های آزمایشی موفق‌اند؛ داده واقعی هنوز Restore یا منتقل نشده است.
