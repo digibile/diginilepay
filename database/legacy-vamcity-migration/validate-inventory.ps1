@@ -13,6 +13,12 @@ try { $db = $raw | ConvertFrom-Json } catch { throw "Inventory JSON is invalid: 
 
 $errors = [System.Collections.Generic.List[string]]::new()
 $warnings = [System.Collections.Generic.List[string]]::new()
+function Get-InventoryArray {
+  param([object]$Object,[string]$Name)
+  $property = $Object.PSObject.Properties[$Name]
+  if ($null -eq $property -or $null -eq $property.Value) { return @() }
+  return @($property.Value)
+}
 if ([string]::IsNullOrWhiteSpace([string]$db.database)) { $errors.Add("Database name is missing.") }
 if ([string]$db.database -notlike "vamcityc_inventory_*") { $errors.Add("Database name is outside the isolated inventory namespace.") }
 
@@ -25,7 +31,7 @@ foreach ($property in $requiredArrays) {
   }
 }
 
-$tables = @($db.tables)
+$tables = @(Get-InventoryArray -Object $db -Name 'tables')
 if ($tables.Count -eq 0) { $errors.Add("No tables were found in the inventory.") }
 $tableKeys = @{}
 foreach ($table in $tables) {
@@ -35,13 +41,13 @@ foreach ($table in $tables) {
   if ($null -eq $table.row_count -or [long]$table.row_count -lt 0) { $errors.Add("Invalid row count for $key") }
   if (@($table.columns).Count -eq 0) { $errors.Add("No columns captured for $key") }
 }
-foreach ($fk in @($db.foreign_keys)) {
+foreach ($fk in (Get-InventoryArray -Object $db -Name 'foreign_keys')) {
   $from = "$($fk.from_schema).$($fk.from_table)"
   $to = "$($fk.to_schema).$($fk.to_table)"
   if (-not $tableKeys.ContainsKey($from)) { $errors.Add("Foreign key source table missing: $from") }
   if (-not $tableKeys.ContainsKey($to)) { $errors.Add("Foreign key target table missing: $to") }
 }
-foreach ($obj in @($db.programmable_objects)) {
+foreach ($obj in (Get-InventoryArray -Object $db -Name 'programmable_objects')) {
   $encryptedProperty = $obj.PSObject.Properties["is_encrypted"]
   $definitionProperty = $obj.PSObject.Properties["definition"]
   $isEncrypted = ($null -ne $encryptedProperty -and $encryptedProperty.Value -eq 1)
@@ -51,7 +57,7 @@ foreach ($obj in @($db.programmable_objects)) {
   }
 }
 if ([string]::IsNullOrWhiteSpace([string]$db.sql_server_version)) { $warnings.Add("SQL Server version was not captured.") }
-if (@($db.database_principals).Count -gt 0) {
+if (@(Get-InventoryArray -Object $db -Name 'database_principals').Count -gt 0) {
   $warnings.Add("Database principal names are metadata only; server logins and effective permissions require a separate security review.")
 }
 
@@ -60,18 +66,18 @@ foreach ($table in $tables) { $totalRows += [long]$table.row_count }
 $report = [ordered]@{
   database = $db.database
   sql_server_version = $db.sql_server_version
-  schema_count = @($db.schemas).Count
+  schema_count = @(Get-InventoryArray -Object $db -Name 'schemas').Count
   table_count = $tables.Count
   total_rows = $totalRows
-  foreign_key_count = @($db.foreign_keys).Count
-  check_constraint_count = @($db.check_constraints).Count
-  view_count = @($db.views).Count
-  programmable_object_count = @($db.programmable_objects).Count
-  sequence_count = @($db.sequences).Count
-  synonym_count = @($db.synonyms).Count
-  user_defined_type_count = @($db.user_defined_types).Count
-  table_type_count = @($db.table_types).Count
-  database_principal_count = @($db.database_principals).Count
+  foreign_key_count = @(Get-InventoryArray -Object $db -Name 'foreign_keys').Count
+  check_constraint_count = @(Get-InventoryArray -Object $db -Name 'check_constraints').Count
+  view_count = @(Get-InventoryArray -Object $db -Name 'views').Count
+  programmable_object_count = @(Get-InventoryArray -Object $db -Name 'programmable_objects').Count
+  sequence_count = @(Get-InventoryArray -Object $db -Name 'sequences').Count
+  synonym_count = @(Get-InventoryArray -Object $db -Name 'synonyms').Count
+  user_defined_type_count = @(Get-InventoryArray -Object $db -Name 'user_defined_types').Count
+  table_type_count = @(Get-InventoryArray -Object $db -Name 'table_types').Count
+  database_principal_count = @(Get-InventoryArray -Object $db -Name 'database_principals').Count
   errors = @($errors)
   warnings = @($warnings)
   validation_passed = ($errors.Count -eq 0)
