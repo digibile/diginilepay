@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feature/sms-gateway-admin-enhancement
+      - fix/update-center-1.0.51
 
 permissions:
   contents: read

@@ -100,7 +100,12 @@ final class UpdateService
     public static function chunkBytes(): int
     {
         $php = self::phpLimit();
-        return $php >= PHP_INT_MAX / 2 ? 2 * 1024 * 1024 : max(128 * 1024, min(2 * 1024 * 1024, (int) ($php * 0.7)));
+        if ($php >= PHP_INT_MAX / 2) {
+            return 2 * 1024 * 1024;
+        }
+        // Keep multipart overhead well below post_max_size; never return a chunk
+        // larger than the actual PHP request limit.
+        return max(8 * 1024, min(2 * 1024 * 1024, (int) floor($php * 0.60)));
     }
 
     /** فایل‌های ZIP گذاشته‌شده با FTP/File Manager در storage/updates/incoming @return list<array{name:string,size:int}> */
@@ -185,6 +190,40 @@ final class UpdateService
     }
 
     /**
+     * Resolve an update path without following symlinks outside the application root.
+     * The final target may not itself be a symlink.
+     */
+    private static function safeTarget(string $relative): ?string
+    {
+        $base = realpath(BASE_PATH);
+        if ($base === false || !self::pathAllowed($relative)) {
+            return null;
+        }
+        $parts = explode('/', $relative);
+        $walk = $base;
+        $last = array_pop($parts);
+        foreach ($parts as $part) {
+            $next = $walk . '/' . $part;
+            if (is_link($next)) {
+                return null;
+            }
+            if (is_dir($next)) {
+                $real = realpath($next);
+                if ($real === false || ($real !== $base && !str_starts_with($real, $base . DIRECTORY_SEPARATOR))) {
+                    return null;
+                }
+                $walk = $real;
+            } elseif (file_exists($next)) {
+                return null;
+            } else {
+                $walk = $next;
+            }
+        }
+        $target = $walk . '/' . $last;
+        return is_link($target) ? null : $target;
+    }
+
+    /**
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
      */
@@ -216,13 +255,26 @@ final class UpdateService
             }
             $unpacked = 0;
             $payload = [];
+            $seenEntries = [];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $st = $zip->statIndex($i);
                 $n = (string) ($st['name'] ?? '');
+                if (isset($seenEntries[$n])) {
+                    $res['errors'][] = 'ورودی تکراری در ZIP مجاز نیست: ' . self::safe($n);
+                    continue;
+                }
+                $seenEntries[$n] = true;
                 if (str_ends_with($n, '/')) {
                     continue;
                 }
-                $unpacked += (int) $st['size'];
+                $unpacked += (int) ($st['size'] ?? 0);
+                $opsys = 0;
+                $attributes = 0;
+                if ($zip->getExternalAttributesIndex($i, $opsys, $attributes)
+                    && (((($attributes >> 16) & 0170000) === 0120000))) {
+                    $res['errors'][] = 'فایل پیوندی (symlink) در بسته مجاز نیست: ' . self::safe($n);
+                    continue;
+                }
                 if ($n === 'manifest.json' || $n === 'manifest.sig') {
                     continue;
                 }
@@ -230,7 +282,12 @@ final class UpdateService
                     $res['errors'][] = 'مسیر غیرمجاز در بسته: ' . self::safe($n);
                     continue;
                 }
-                $payload[substr($n, 8)] = $i;
+                $relative = substr($n, 8);
+                if ($relative === '' || isset($payload[$relative])) {
+                    $res['errors'][] = 'مسیر فایل تکراری یا خالی در بسته: ' . self::safe($n);
+                    continue;
+                }
+                $payload[$relative] = $i;
             }
             if ($unpacked > self::MAX_UNPACKED) {
                 return $err('حجم بازشده‌ی بسته بیش از حد مجاز است.');
@@ -260,7 +317,11 @@ final class UpdateService
             }
             // فایل‌ها و هش‌ها
             $files = is_array($m['files'] ?? null) ? $m['files'] : [];
-            if (!$files && empty($m['delete'])) {
+            $deletions = is_array($m['delete'] ?? null) ? $m['delete'] : [];
+            if (count($files) > self::MAX_FILES || count($deletions) > self::MAX_FILES) {
+                $res['errors'][] = 'تعداد فایل‌های تغییر یا حذف در manifest بیش از حد مجاز است.';
+            }
+            if (!$files && !$deletions) {
                 $res['errors'][] = 'بسته فایلی ندارد.';
             }
             foreach ($files as $p => $h) {
@@ -285,7 +346,11 @@ final class UpdateService
                         $res['errors'][] = 'خطای نحو PHP در ' . $p . ' (خط ' . $e->getLine() . '): ' . mb_substr($e->getMessage(), 0, 120);
                     }
                 }
-                $dest = BASE_PATH . '/' . $p;
+                $dest = self::safeTarget($p);
+                if ($dest === null) {
+                    $res['errors'][] = 'مسیر مقصد شامل پیوند نمادین یا مسیر خارج از ریشه‌ی برنامه است: ' . self::safe($p);
+                    continue;
+                }
                 $status = !is_file($dest) ? 'new' : (hash_file('sha256', $dest) === hash('sha256', $data) ? 'same' : 'changed');
                 $res['files'][] = ['path' => $p, 'status' => $status, 'php' => str_ends_with($p, '.php')];
                 if (str_starts_with($p, 'database/migrations/') && $status === 'new') {
@@ -301,8 +366,13 @@ final class UpdateService
                 $d = (string) $d;
                 if (!self::pathAllowed($d, true)) {
                     $res['errors'][] = 'مسیر حذف غیرمجاز: ' . self::safe($d);
-                } elseif (is_file(BASE_PATH . '/' . $d)) {
-                    $res['manifest']['delete'][] = $d;
+                } else {
+                    $target = self::safeTarget($d);
+                    if ($target === null) {
+                        $res['errors'][] = 'مسیر حذف از ریشه‌ی برنامه خارج است یا پیوند نمادین دارد: ' . self::safe($d);
+                    } elseif (is_file($target)) {
+                        $res['manifest']['delete'][] = $d;
+                    }
                 }
             }
             if ($res['errors'] === [] && $mode !== 'preview') {
@@ -392,7 +462,8 @@ final class UpdateService
             $log[] = '[' . date('H:i:s') . '] ' . $m;
         };
         $backup = '';
-        $touched = [];   // path => existed(bool)
+        $touched = [];   // application path => existed(bool)
+        $mirrorTouched = []; // public mirror path => existed(bool)
         try {
             $ins = self::inspect($zipPath, $token, $mode);   // بازبینی کامل درست پیش از نصب
             if (!$ins['ok']) {
@@ -419,14 +490,36 @@ final class UpdateService
                 }
             }
             foreach ($m['delete'] as $d) {
+                $deleteTarget = self::safeTarget($d);
+                if ($deleteTarget === null || !is_file($deleteTarget)) {
+                    throw new \RuntimeException('فایل حذف برای پشتیبان‌گیری پیدا نشد یا مسیر امن نیست: ' . $d);
+                }
                 $touched[$d] = true;
-                self::copyTo(BASE_PATH . '/' . $d, $backup . '/files/' . $d);
+                self::copyTo($deleteTarget, $backup . '/files/' . $d);
             }
             file_put_contents($backup . '/index.json', json_encode($touched, JSON_UNESCAPED_UNICODE));
-            $say('پشتیبان فایل‌ها گرفته شد (' . count($touched) . ' مسیر) در storage/updates/backup/' . $id);
+            $mirrorCandidates = array_unique(array_merge(
+                array_map(static fn ($f) => $f['path'], $changes),
+                $m['delete']
+            ));
+            foreach ($mirrorCandidates as $p) {
+                $mirror = self::mirrorTarget($p);
+                if ($mirror === null) {
+                    continue;
+                }
+                $mirrorTouched[$p] = is_file($mirror);
+                if ($mirrorTouched[$p]) {
+                    self::copyTo($mirror, $backup . '/mirror/' . substr($p, 7));
+                }
+            }
+            file_put_contents($backup . '/mirror-index.json', json_encode($mirrorTouched, JSON_UNESCAPED_UNICODE));
+            $say('پشتیبان فایل‌های برنامه و نسخه‌ی عمومی گرفته شد (' . count($touched) . ' + ' . count($mirrorTouched) . ' مسیر) در storage/updates/backup/' . $id);
             foreach ($changes as $f) {
                 $data = (string) $zip->getFromName('payload/' . $f['path']);
-                $dest = BASE_PATH . '/' . $f['path'];
+                $dest = self::safeTarget($f['path']);
+                if ($dest === null) {
+                    throw new \RuntimeException('مسیر مقصد امن نیست یا شامل پیوند نمادین است: ' . $f['path']);
+                }
                 if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
                     throw new \RuntimeException('ساخت پوشه ممکن نشد: ' . dirname($f['path']));
                 }
@@ -440,7 +533,14 @@ final class UpdateService
             }
             $zip->close();
             foreach ($m['delete'] as $d) {
-                @unlink(BASE_PATH . '/' . $d);
+                $deleteTarget = self::safeTarget($d);
+                if ($deleteTarget === null || (is_file($deleteTarget) && !@unlink($deleteTarget))) {
+                    throw new \RuntimeException('حذف فایل ناموفق بود: ' . $d);
+                }
+                $mirror = self::mirrorTarget($d);
+                if ($mirror !== null && is_file($mirror) && !@unlink($mirror)) {
+                    throw new \RuntimeException('حذف نسخه‌ی عمومی فایل ناموفق بود: ' . $d);
+                }
                 $say('حذف: ' . $d);
             }
             if (function_exists('opcache_reset')) {
@@ -469,7 +569,7 @@ final class UpdateService
             $say('خطا: ' . mb_substr($msg, 0, 400));
             if ($touched) {
                 $say('بازگردانی خودکار فایل‌ها…');
-                $say(self::restore($backup, $touched) ? 'فایل‌ها به حالت قبل برگشت.' : 'هشدار: بازگردانی کامل نشد؛ storage/updates/backup/' . $id . ' را دستی بررسی کنید.');
+                $say(self::restore($backup, $touched, $mirrorTouched) ? 'فایل‌های برنامه و نسخه‌ی عمومی به حالت قبل برگشتند.' : 'هشدار: بازگردانی کامل نشد؛ storage/updates/backup/' . $id . ' را دستی بررسی کنید.');
                 if (function_exists('opcache_reset')) {
                     @opcache_reset();
                 }
@@ -491,27 +591,46 @@ final class UpdateService
     /** بازگردانی فایل‌های آخرین به‌روزرسانی نصب‌شده (مهاجرت‌ها برنمی‌گردند). */
     public static function rollback(int $id, int $userId): array
     {
-        $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
-        if (!$row || $row['status'] !== 'applied') {
-            return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+        $lockF = @fopen(self::dir() . '/.lock', 'c');
+        if (!$lockF || !flock($lockF, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lockF)) {
+                fclose($lockF);
+            }
+            return ['ok' => false, 'error' => 'یک عملیات به‌روزرسانی دیگر در حال اجراست؛ کمی بعد دوباره تلاش کنید.'];
         }
-        if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
-            return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+        try {
+            $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
+            if (!$row || $row['status'] !== 'applied') {
+                return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+            }
+            if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
+                return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+            }
+            $dir = self::dir('backup') . '/' . $id;
+            $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
+            if (!is_array($idx)) {
+                return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
+            }
+            $mirrorIndex = is_file($dir . '/mirror-index.json') ? json_decode((string) file_get_contents($dir . '/mirror-index.json'), true) : [];
+            $mirrorIndex = is_array($mirrorIndex) ? $mirrorIndex : [];
+            $log = (array) preg_split('/\\n/', (string) $row['log']);
+            $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
+            try {
+                $ok = self::restore($dir, $idx, $mirrorIndex);
+            } catch (\Throwable $e) {
+                $ok = false;
+                $log[] = '[' . date('H:i:s') . '] خطای بازگردانی: ' . mb_substr($e->getMessage(), 0, 250);
+            }
+            $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
+            return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
+        } finally {
+            flock($lockF, LOCK_UN);
+            fclose($lockF);
         }
-        $dir = self::dir('backup') . '/' . $id;
-        $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
-        if (!is_array($idx)) {
-            return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
-        }
-        $log = (array) preg_split('/\n/', (string) $row['log']);
-        $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
-        $ok = self::restore($dir, $idx);
-        $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
-        }
-        self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
-        return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
     }
 
     /** @param array<string,bool> $touched */
@@ -537,13 +656,41 @@ final class UpdateService
         return array_values(array_unique($bad));
     }
 
-    private static function restore(string $backup, array $touched): bool
+    private static function restore(string $backup, array $touched, array $mirrorTouched = []): bool
     {
         $all = true;
         foreach ($touched as $p => $existed) {
-            $dest = BASE_PATH . '/' . $p;
+            $dest = self::safeTarget((string) $p);
+            if ($dest === null) {
+                $all = false;
+                continue;
+            }
             if ($existed) {
                 $src = $backup . '/files/' . $p;
+                if (!is_dir(dirname($dest))) {
+                    @mkdir(dirname($dest), 0755, true);
+                }
+                $all = is_file($src) && @copy($src, $dest) && $all;
+            } elseif (is_file($dest)) {
+                $all = @unlink($dest) && $all;
+            }
+        }
+        foreach ($mirrorTouched as $p => $existed) {
+            try {
+                $dest = self::mirrorTarget((string) $p);
+            } catch (\Throwable $e) {
+                $all = false;
+                continue;
+            }
+            if ($dest === null) {
+                $all = false;
+                continue;
+            }
+            if ($existed) {
+                $src = $backup . '/mirror/' . substr((string) $p, 7);
+                if (!is_dir(dirname($dest))) {
+                    @mkdir(dirname($dest), 0755, true);
+                }
                 $all = is_file($src) && @copy($src, $dest) && $all;
             } elseif (is_file($dest)) {
                 $all = @unlink($dest) && $all;
@@ -556,18 +703,66 @@ final class UpdateService
      * چیدمان «dbp + public_html جدا»: فایل‌های public/assets/ را به PUBLIC_MIRROR (مثلاً .../public_html) هم کپی می‌کند
      * تا CSS/JS سایت همراه بروزرسانی عوض شوند. اختیاری و فقط وقتی PUBLIC_MIRROR در .env باشد.
      */
+    private static function mirrorTarget(string $path): ?string
+    {
+        if (!str_starts_with($path, 'public/assets/')) {
+            return null;
+        }
+        $configured = rtrim((string) Env::get('PUBLIC_MIRROR', ''), '/');
+        if ($configured === '') {
+            return null;
+        }
+        $root = realpath($configured);
+        if ($root === false || !is_dir($root)) {
+            throw new \RuntimeException('PUBLIC_MIRROR تنظیم شده اما پوشه‌ی مقصد در دسترس نیست.');
+        }
+        $relative = substr($path, 7);
+        if ($relative === '' || str_contains($relative, '..') || str_starts_with($relative, '/')) {
+            throw new \RuntimeException('مسیر فایل عمومی نامعتبر است: ' . $path);
+        }
+        $parts = explode('/', $relative);
+        $last = array_pop($parts);
+        $walk = $root;
+        foreach ($parts as $part) {
+            $next = $walk . '/' . $part;
+            if (is_link($next)) {
+                throw new \RuntimeException('مسیر نسخه‌ی عمومی شامل پیوند نمادین است: ' . $path);
+            }
+            if (is_dir($next)) {
+                $real = realpath($next);
+                if ($real === false || ($real !== $root && !str_starts_with($real, $root . DIRECTORY_SEPARATOR))) {
+                    throw new \RuntimeException('مسیر نسخه‌ی عمومی از ریشه خارج شده است: ' . $path);
+                }
+                $walk = $real;
+            } elseif (file_exists($next)) {
+                throw new \RuntimeException('یکی از پوشه‌های نسخه‌ی عمومی فایل است: ' . $path);
+            } else {
+                $walk = $next;
+            }
+        }
+        $dest = $walk . '/' . $last;
+        if (is_link($dest)) {
+            throw new \RuntimeException('مقصد نسخه‌ی عمومی پیوند نمادین است: ' . $path);
+        }
+        return $dest;
+    }
+
     private static function mirrorAsset(string $path, string $data, callable $say): void
     {
-        $root = rtrim((string) \App\Core\Env::get('PUBLIC_MIRROR', ''), '/');
-        if ($root === '' || !str_starts_with($path, 'public/assets/') || str_contains($path, '..') || !is_dir($root)) {
+        $dest = self::mirrorTarget($path);
+        if ($dest === null) {
             return;
         }
-        $dest = $root . '/' . substr($path, 7);
-        if ((!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) || @file_put_contents($dest, $data, LOCK_EX) === false) {
-            $say('هشدار: کپی در PUBLIC_MIRROR ممکن نشد: ' . $path);
-            return;
+        if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
+            throw new \RuntimeException('ساخت پوشه‌ی نسخه‌ی عمومی ممکن نشد: ' . $path);
+        }
+        $tmp = $dest . '.upd' . bin2hex(random_bytes(3));
+        if (@file_put_contents($tmp, $data, LOCK_EX) === false || !@rename($tmp, $dest)) {
+            @unlink($tmp);
+            throw new \RuntimeException('کپی اتمیک فایل در PUBLIC_MIRROR ناموفق بود: ' . $path);
         }
         @chmod($dest, 0644);
+        $say('نسخه‌ی عمومی همگام شد: ' . $path);
     }
 
     private static function copyTo(string $src, string $dst): void
