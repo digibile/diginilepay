@@ -47,8 +47,15 @@ jobs:
             throw "Destructive database command found in restore script."
           }
           if ($restore -notmatch 'RESTORE VERIFYONLY' -or
-              $restore -notmatch 'vamcityc_inventory_') {
-            throw "Required backup verification or isolated database naming is missing."
+              $restore -notmatch 'vamcityc_inventory_' -or
+              $restore -notmatch 'ExpectedServerName' -or
+              $restore -notmatch 'ConfirmIsolatedInstance' -or
+              $restore -notmatch 'Get-FileHash' -or
+              $restore -notmatch 'RESTORE HEADERONLY') {
+            throw "Required backup verification, hash, server identity, or isolation gates are missing."
+          }
+          if ($restore -notmatch 'c8476b9c1b9d29e707ece4b69d611758072764c2c6ed333ffb70e92e5a3b768f') {
+            throw "Pinned backup SHA256 is missing."
           }
           Write-Host "Restore safety invariants OK."
 
