@@ -4,7 +4,7 @@
 - [x] شناسایی فایل بکاپ native SQL Server و نام دیتابیس داخلی
 - [x] ساخت اسکریپت Restore ایزوله با کنترل SHA256، هویت instance، header و VERIFYONLY
 - [x] ساخت inventory توسعه‌یافته SQL Server شامل schema، جدول‌ها، ستون‌ها، identity، default، computed، index، PK/FK، CHECK، view، routine، trigger، sequence، synonym و typeهای سفارشی
-- [x] اعتبارسنجی ساختاری inventory و کنترل ارجاع جداول در کلیدهای خارجی
+- [x] اعتبارسنجی ساختاری inventory شامل یکتایی ستون‌ها، ارجاع ستون‌های index و کنترل مبدأ/مقصد ستون‌های کلید خارجی
 - [x] برداشت metadata-only از ساختار MySQL/MariaDB مقصد
 - [x] خروجی JSON یکپارچه metadata مقصد شامل جدول‌ها، ستون‌ها، شاخص‌ها، کلیدهای خارجی، viewها، triggerها، routineها، charset و collation
 - [x] آزمون MySQL برای assert کردن همه بخش‌های JSON شامل index، FK، view، trigger و routine
@@ -18,12 +18,10 @@
 
 ## آخرین CI تأییدشده
 
-آخرین head پیش از این به‌روزرسانی وضعیت: `d50143bda6688a8df4645207cbf40aa22b15178f`
-
-- [x] [Pull request migration tooling run 47052887004](https://github.com/digibile/diginilepay/actions/runs/47052887004) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند.
-- [x] [Push migration tooling run 47052878639](https://github.com/digibile/diginilepay/actions/runs/47052878639) — success؛ هر سه job موفق شدند.
-- [x] [PHP syntax validation run 47052886806](https://github.com/digibile/diginilepay/actions/runs/47052886806) — success.
-- [x] [Real-backup preflight run 47052878732](https://github.com/digibile/diginilepay/actions/runs/47052878732) — preflight success؛ Restore job به‌دلیل نبود ورودی‌های محرمانه Skip شد. این اجرا Restore واقعی نیست.
+- [x] [Push migration tooling run 47053300420](https://github.com/digibile/diginilepay/actions/runs/47053300420) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند.
+- [x] آزمون validator مثبت برای inventory معتبر و منفی برای بخش ضروری مفقود.
+- [x] آزمون validator منفی برای Foreign Key با ستون مبدأ ناموجود؛ باید رد شود.
+- [x] آزمون مقایسه محافظه‌کارانه schema بدون ساخت mapping خودکار.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
