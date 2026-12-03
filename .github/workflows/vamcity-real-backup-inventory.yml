@@ -29,12 +29,15 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:VAMCITY_BACKUP_URL)) {
             throw "Configure repository Actions secret VAMCITY_BACKUP_URL with a short-lived private HTTPS download URL. Do not paste the URL into workflow inputs or logs."
           }
-          if ([string]::IsNullOrWhiteSpace($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY)) {
-            throw "Configure repository Actions variable VAMCITY_INVENTORY_RSA_PUBLIC_KEY with the recipient RSA public key in PEM format."
+          if ([string]::IsNullOrWhiteSpace($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64)) {
+            throw "Configure repository Actions variable VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 with the Base64-encoded recipient public PEM."
           }
           Write-Output "::add-mask::$env:VAMCITY_BACKUP_URL"
-          if ($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY -notmatch "BEGIN PUBLIC KEY") {
-            throw "Recipient key must be a PEM SubjectPublicKeyInfo public key."
+          try {
+            $pem = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64))
+          } catch { throw "Recipient public key variable is not valid Base64." }
+          if ($pem -notmatch "BEGIN PUBLIC KEY") {
+            throw "Decoded recipient key is not a PEM SubjectPublicKeyInfo public key."
           }
 
       - name: Install SQL Server PowerShell module
