@@ -19,6 +19,9 @@ $backup = (Resolve-Path -LiteralPath $BackupPath).Path
 $backupSql = QL $backup
 $exists = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("SELECT DB_ID(" + (QL $dbName) + ") AS database_id;") -ErrorAction Stop
 if ($null -ne $exists.database_id) { throw "Target database already exists. Refusing overwrite: $dbName" }
+$safetyGate = Join-Path $PSScriptRoot "restore-safety.sql"
+if (-not (Test-Path -LiteralPath $safetyGate -PathType Leaf)) { throw "Restore safety gate is missing: $safetyGate" }
+Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -InputFile $safetyGate -Variable @("DatabaseName=$dbName") -ErrorAction Stop | Out-Null
 Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE VERIFYONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop | Out-Null
 $fileRows = Invoke-Sqlcmd -ServerInstance $SqlInstance -Database master -Query ("RESTORE FILELISTONLY FROM DISK = " + $backupSql + ";") -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop
 if (-not $fileRows) { throw "RESTORE FILELISTONLY returned no files." }
