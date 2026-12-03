@@ -77,3 +77,65 @@ jobs:
             throw "Synthetic inventory validation did not produce the expected result."
           }
           Write-Host "Synthetic inventory validator test passed."
+
+  mysql-target-inventory:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: inventory_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install MySQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mysql-client
+
+      - name: Create isolated schema fixtures
+        env:
+          MYSQL_PWD: ci-root-password
+        run: |
+          mysql -h 127.0.0.1 -uroot inventory_ci <<'SQL'
+          CREATE TABLE inventory_parent (
+            id BIGINT PRIMARY KEY,
+            label VARCHAR(80) NOT NULL
+          ) ENGINE=InnoDB;
+          CREATE TABLE inventory_child (
+            id BIGINT PRIMARY KEY,
+            parent_id BIGINT NOT NULL,
+            KEY ix_inventory_child_parent (parent_id),
+            CONSTRAINT fk_inventory_child_parent
+              FOREIGN KEY (parent_id) REFERENCES inventory_parent(id)
+          ) ENGINE=InnoDB;
+          CREATE VIEW inventory_child_view AS
+            SELECT id, parent_id FROM inventory_child;
+          CREATE TRIGGER inventory_child_before_insert
+            BEFORE INSERT ON inventory_child
+            FOR EACH ROW SET NEW.id = COALESCE(NEW.id, 0);
+          CREATE PROCEDURE inventory_ci_ping()
+            SELECT 1;
+          SQL
+
+      - name: Execute metadata-only target inventory
+        env:
+          MYSQL_PWD: ci-root-password
+        run: |
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -uroot inventory_ci \
+            < database/legacy-vamcity-migration/target-inventory.mysql.sql \
+            > "$RUNNER_TEMP/target-inventory.txt"
+          grep -q "TABLES" "$RUNNER_TEMP/target-inventory.txt"
+          grep -q "FOREIGN_KEYS" "$RUNNER_TEMP/target-inventory.txt"
+          grep -q "TRIGGERS" "$RUNNER_TEMP/target-inventory.txt"
+          grep -q "ROUTINES" "$RUNNER_TEMP/target-inventory.txt"
+          echo "MySQL target metadata inventory executed successfully."
