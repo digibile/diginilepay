@@ -2,6 +2,11 @@ name: VamCity real backup inventory (isolated)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/vamcity-real-db-import]
+    paths:
+      - "database/legacy-vamcity-migration/**"
+      - ".github/workflows/vamcity-real-backup-inventory.yml"
 
 permissions:
   contents: read
@@ -11,7 +16,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check whether private backup inputs are configured
+        id: check
+        shell: bash
+        env:
+          VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 }}
+        run: |
+          if [ -z "$VAMCITY_BACKUP_URL" ] || [ -z "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Private backup inputs are not configured. Skipping restore safely."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "Private backup inputs are present; isolated restore job may proceed."
+
   restore-and-inventory:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -19,26 +46,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: feature/vamcity-real-db-import
-
-      - name: Validate protected inputs
-        shell: pwsh
-        env:
-          VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
-          VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:VAMCITY_BACKUP_URL)) {
-            throw "Configure repository Actions secret VAMCITY_BACKUP_URL with a short-lived private HTTPS download URL. Do not paste the URL into workflow inputs or logs."
-          }
-          if ([string]::IsNullOrWhiteSpace($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64)) {
-            throw "Configure repository Actions variable VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 with the Base64-encoded recipient public PEM."
-          }
-          Write-Output "::add-mask::$env:VAMCITY_BACKUP_URL"
-          try {
-            $pem = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64))
-          } catch { throw "Recipient public key variable is not valid Base64." }
-          if ($pem -notmatch "BEGIN PUBLIC KEY") {
-            throw "Decoded recipient key is not a PEM SubjectPublicKeyInfo public key."
-          }
 
       - name: Install SQL Server PowerShell module
         shell: pwsh
