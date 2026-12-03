@@ -1,0 +1,132 @@
+name: VamCity real backup inventory (isolated)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vamcity-real-backup-inventory
+  cancel-in-progress: false
+
+jobs:
+  restore-and-inventory:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout migration tooling
+        uses: actions/checkout@v4
+        with:
+          ref: feature/vamcity-real-db-import
+
+      - name: Validate protected inputs
+        shell: pwsh
+        env:
+          VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:VAMCITY_BACKUP_URL)) {
+            throw "Configure repository Actions secret VAMCITY_BACKUP_URL with a short-lived private HTTPS download URL. Do not paste the URL into workflow inputs or logs."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY)) {
+            throw "Configure repository Actions variable VAMCITY_INVENTORY_RSA_PUBLIC_KEY with the recipient RSA public key in PEM format."
+          }
+          Write-Output "::add-mask::$env:VAMCITY_BACKUP_URL"
+          if ($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY -notmatch "BEGIN PUBLIC KEY") {
+            throw "Recipient key must be a PEM SubjectPublicKeyInfo public key."
+          }
+
+      - name: Install SQL Server PowerShell module
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module SqlServer -Scope CurrentUser -Force -AllowClobber
+          Import-Module SqlServer -ErrorAction Stop
+
+      - name: Download backup privately and verify pinned SHA256
+        shell: pwsh
+        env:
+          VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Write-Output "::add-mask::$env:VAMCITY_BACKUP_URL"
+          $backup = Join-Path $env:RUNNER_TEMP "vamcityc_transferDb.bak"
+          Invoke-WebRequest -Uri $env:VAMCITY_BACKUP_URL -OutFile $backup -MaximumRedirection 3
+          $actual = (Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "c8476b9c1b9d29e707ece4b69d611758072764c2c6ed333ffb70e92e5a3b768f"
+          if ($actual -ne $expected) { throw "Backup SHA256 mismatch. No restore was attempted." }
+          "Backup downloaded to ephemeral runner storage; SHA256 verified."
+
+      - name: Create fresh isolated LocalDB instance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $instance = "VamCityInventory"
+          & sqllocaldb.exe create $instance
+          if ($LASTEXITCODE -ne 0) { throw "Could not create fresh LocalDB instance." }
+          & sqllocaldb.exe start $instance
+          if ($LASTEXITCODE -ne 0) { throw "Could not start isolated LocalDB instance." }
+          "Instance created: $instance"
+
+      - name: Restore backup and extract validated metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Import-Module SqlServer -ErrorAction Stop
+          $instance = "(localdb)\VamCityInventory"
+          $server = Invoke-Sqlcmd -ServerInstance $instance -Database master -Query "SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) AS server_name;" -ErrorAction Stop
+          $out = Join-Path $env:RUNNER_TEMP "vamcity-inventory"
+          $data = Join-Path $env:RUNNER_TEMP "vamcity-data"
+          ./database/legacy-vamcity-migration/restore-and-inventory.ps1 `
+            -BackupPath (Join-Path $env:RUNNER_TEMP "vamcityc_transferDb.bak") `
+            -SqlInstance $instance `
+            -ExpectedServerName ([string]$server.server_name) `
+            -ConfirmIsolatedInstance "I_CONFIRM_THIS_IS_AN_ISOLATED_NON_PRODUCTION_SQL_SERVER" `
+            -DataDirectory $data `
+            -OutputDirectory $out
+          $inventory = Get-ChildItem -LiteralPath $out -Filter "*.inventory.json" | Select-Object -First 1
+          $validation = Get-ChildItem -LiteralPath $out -Filter "*.validation.json" | Select-Object -First 1
+          if (-not $inventory -or -not $validation) { throw "Restore script did not produce both validated outputs." }
+          "Inventory and validation created on ephemeral runner."
+
+      - name: Encrypt inventory to the user's public key
+        shell: pwsh
+        env:
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY }}
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "vamcity-inventory"
+          $inventory = Get-ChildItem -LiteralPath $out -Filter "*.inventory.json" | Select-Object -First 1
+          $validation = Get-ChildItem -LiteralPath $out -Filter "*.validation.json" | Select-Object -First 1
+          $encrypted = Join-Path $env:RUNNER_TEMP "vamcity-inventory.encrypted.json"
+          ./database/legacy-vamcity-migration/encrypt-inventory.ps1 `
+            -InventoryPath $inventory.FullName `
+            -ValidationPath $validation.FullName `
+            -RsaPublicKeyPem $env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY `
+            -OutputPath $encrypted
+          if (-not (Test-Path -LiteralPath $encrypted)) { throw "Encrypted bundle was not created." }
+          "Only the encrypted inventory bundle will be retained as a workflow artifact."
+
+      - name: Upload encrypted inventory only
+        uses: actions/upload-artifact@v4
+        with:
+          name: vamcity-encrypted-inventory
+          path: ${{ runner.temp }}/vamcity-inventory.encrypted.json
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Remove backup and plaintext metadata from runner
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          foreach ($path in @(
+            (Join-Path $env:RUNNER_TEMP "vamcityc_transferDb.bak"),
+            (Join-Path $env:RUNNER_TEMP "vamcity-inventory"),
+            (Join-Path $env:RUNNER_TEMP "vamcity-data")
+          )) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+          }
+          & sqllocaldb.exe stop VamCityInventory -k 2>$null
+          & sqllocaldb.exe delete VamCityInventory 2>$null
+          "Ephemeral backup, plaintext inventory and LocalDB instance cleanup attempted."
