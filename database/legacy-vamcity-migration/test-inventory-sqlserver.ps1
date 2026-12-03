@@ -17,9 +17,13 @@ try {
   Invoke-Sqlcmd -ServerInstance $server -Database master -Query "CREATE DATABASE vamcityc_inventory_ci;" -ErrorAction Stop
   $fixture = @"
 CREATE SCHEMA migration_fixture;
+GO
 CREATE TYPE dbo.EmailAddress FROM nvarchar(255) NOT NULL;
+GO
 CREATE TYPE dbo.InventoryIdList AS TABLE (Id bigint NOT NULL PRIMARY KEY);
+GO
 CREATE SEQUENCE dbo.InventorySequence AS bigint START WITH 100 INCREMENT BY 5;
+GO
 CREATE TABLE dbo.InventoryCustomers (
   Id bigint IDENTITY(10,2) NOT NULL PRIMARY KEY,
   Email dbo.EmailAddress NOT NULL,
@@ -34,6 +38,7 @@ CREATE TABLE dbo.InventoryLoans (
   CONSTRAINT CK_InventoryLoans_Amount CHECK (Amount > 0),
   CONSTRAINT FK_InventoryLoans_Customers FOREIGN KEY (CustomerId) REFERENCES dbo.InventoryCustomers(Id)
 );
+GO
 CREATE VIEW dbo.InventoryLoanView AS
   SELECT l.Id, l.Amount, c.Email FROM dbo.InventoryLoans l
   JOIN dbo.InventoryCustomers c ON c.Id=l.CustomerId;
