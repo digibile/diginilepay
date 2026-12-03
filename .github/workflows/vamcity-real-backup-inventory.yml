@@ -47,7 +47,7 @@ jobs:
             exit 0
           fi
           if ! grep -q "BEGIN PUBLIC KEY" "$key_file" ||
-             ! openssl rsa -pubin -in "$key_file" -noout -check >/dev/null 2>&1 ||
+             ! openssl pkey -pubin -in "$key_file" -noout >/dev/null 2>&1 ||
              ! openssl rsa -pubin -in "$key_file" -text -noout > "$key_info" 2>/dev/null ||
              ! grep -q "Public-Key: (3072 bit)" "$key_info"; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
