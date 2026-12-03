@@ -1,14 +1,12 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory=$true)][string]$InventoryPath,
-  [string]$ReportPath = ".\vamcity-inventory-validation.json"
+  [string]$ReportPath = ".\\vamcity-inventory-validation.json"
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) {
-  throw "Inventory file not found: $InventoryPath"
-}
+if (-not (Test-Path -LiteralPath $InventoryPath -PathType Leaf)) { throw "Inventory file not found: $InventoryPath" }
 $raw = Get-Content -LiteralPath $InventoryPath -Raw -Encoding UTF8
 if ([string]::IsNullOrWhiteSpace($raw)) { throw "Inventory file is empty." }
 try { $db = $raw | ConvertFrom-Json } catch { throw "Inventory JSON is invalid: $($_.Exception.Message)" }
@@ -16,20 +14,25 @@ try { $db = $raw | ConvertFrom-Json } catch { throw "Inventory JSON is invalid: 
 $errors = [System.Collections.Generic.List[string]]::new()
 $warnings = [System.Collections.Generic.List[string]]::new()
 if ([string]::IsNullOrWhiteSpace([string]$db.database)) { $errors.Add("Database name is missing.") }
-if ([string]$db.database -notlike "vamcityc_inventory_*") {
-  $errors.Add("Database name is outside the isolated inventory namespace.")
+if ([string]$db.database -notlike "vamcityc_inventory_*") { $errors.Add("Database name is outside the isolated inventory namespace.") }
+
+$requiredArrays = @("schemas","tables","foreign_keys","check_constraints","views","programmable_objects","sequences","synonyms","user_defined_types","table_types","database_principals")
+foreach ($property in $requiredArrays) {
+  if ($null -eq $db.PSObject.Properties[$property]) {
+    $errors.Add("Required inventory section is missing: $property")
+  } elseif ($null -eq $db.$property) {
+    $errors.Add("Required inventory section is null: $property")
+  }
 }
+
 $tables = @($db.tables)
 if ($tables.Count -eq 0) { $errors.Add("No tables were found in the inventory.") }
-
 $tableKeys = @{}
 foreach ($table in $tables) {
   $key = "$($table.schema).$($table.name)"
   if ($tableKeys.ContainsKey($key)) { $errors.Add("Duplicate table entry: $key") }
   $tableKeys[$key] = $true
-  if ($null -eq $table.row_count -or [long]$table.row_count -lt 0) {
-    $errors.Add("Invalid row count for $key")
-  }
+  if ($null -eq $table.row_count -or [long]$table.row_count -lt 0) { $errors.Add("Invalid row count for $key") }
   if (@($table.columns).Count -eq 0) { $errors.Add("No columns captured for $key") }
 }
 foreach ($fk in @($db.foreign_keys)) {
@@ -43,8 +46,9 @@ foreach ($obj in @($db.programmable_objects)) {
     $warnings.Add("Definition unavailable (possibly encrypted): $($obj.schema).$($obj.name)")
   }
 }
-if ([string]::IsNullOrWhiteSpace([string]$db.sql_server_version)) {
-  $warnings.Add("SQL Server version was not captured.")
+if ([string]::IsNullOrWhiteSpace([string]$db.sql_server_version)) { $warnings.Add("SQL Server version was not captured.") }
+if (@($db.database_principals).Count -gt 0) {
+  $warnings.Add("Database principal names are metadata only; server logins and effective permissions require a separate security review.")
 }
 
 $totalRows = [long]0
@@ -52,19 +56,24 @@ foreach ($table in $tables) { $totalRows += [long]$table.row_count }
 $report = [ordered]@{
   database = $db.database
   sql_server_version = $db.sql_server_version
+  schema_count = @($db.schemas).Count
   table_count = $tables.Count
   total_rows = $totalRows
   foreign_key_count = @($db.foreign_keys).Count
+  check_constraint_count = @($db.check_constraints).Count
   view_count = @($db.views).Count
   programmable_object_count = @($db.programmable_objects).Count
+  sequence_count = @($db.sequences).Count
+  synonym_count = @($db.synonyms).Count
+  user_defined_type_count = @($db.user_defined_types).Count
+  table_type_count = @($db.table_types).Count
+  database_principal_count = @($db.database_principals).Count
   errors = @($errors)
   warnings = @($warnings)
   validation_passed = ($errors.Count -eq 0)
 }
 $parent = Split-Path -Parent $ReportPath
-if ($parent -and -not (Test-Path -LiteralPath $parent)) {
-  New-Item -ItemType Directory -Path $parent -Force | Out-Null
-}
+if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
 [System.IO.File]::WriteAllText(
   [System.IO.Path]::GetFullPath($ReportPath),
   ($report | ConvertTo-Json -Depth 20),
