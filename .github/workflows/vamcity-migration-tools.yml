@@ -1,0 +1,79 @@
+name: VamCity migration tooling checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "database/legacy-vamcity-migration/**"
+      - ".github/workflows/vamcity-migration-tools.yml"
+  push:
+    branches: [feature/vamcity-real-db-import]
+    paths:
+      - "database/legacy-vamcity-migration/**"
+      - ".github/workflows/vamcity-migration-tools.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  powershell-and-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem database/legacy-vamcity-migration -Filter *.ps1
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $file.FullName, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell parse failed: $($file.Name)"
+            }
+            Write-Host "PowerShell syntax OK: $($file.Name)"
+          }
+
+      - name: Verify restore script has no destructive database commands
+        shell: pwsh
+        run: |
+          $restore = Get-Content database/legacy-vamcity-migration/restore-and-inventory.ps1 -Raw
+          if ($restore -match '(?im)\bDROP\s+DATABASE\b|\bWITH\s+REPLACE\b') {
+            throw "Destructive database command found in restore script."
+          }
+          if ($restore -notmatch 'RESTORE VERIFYONLY' -or
+              $restore -notmatch 'vamcityc_inventory_') {
+            throw "Required backup verification or isolated database naming is missing."
+          }
+          Write-Host "Restore safety invariants OK."
+
+      - name: Exercise inventory validator with synthetic metadata
+        shell: pwsh
+        run: |
+          $sample = @{
+            database = "vamcityc_inventory_ci"
+            sql_server_version = "15.0.test"
+            tables = @(
+              @{ schema = "dbo"; name = "Customers"; row_count = 2; columns = @(@{ name = "Id" }) },
+              @{ schema = "dbo"; name = "Loans"; row_count = 1; columns = @(@{ name = "Id" }) }
+            )
+            foreign_keys = @(
+              @{ from_schema = "dbo"; from_table = "Loans"; to_schema = "dbo"; to_table = "Customers" }
+            )
+            views = @()
+            programmable_objects = @()
+          }
+          $inputPath = Join-Path $env:RUNNER_TEMP "inventory.json"
+          $reportPath = Join-Path $env:RUNNER_TEMP "validation.json"
+          $sample | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $inputPath -Encoding utf8
+          ./database/legacy-vamcity-migration/validate-inventory.ps1 -InventoryPath $inputPath -ReportPath $reportPath
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if (-not $report.validation_passed -or $report.table_count -ne 2 -or $report.total_rows -ne 3) {
+            throw "Synthetic inventory validation did not produce the expected result."
+          }
+          Write-Host "Synthetic inventory validator test passed."
