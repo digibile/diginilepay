@@ -102,6 +102,39 @@ jobs:
           if (-not $failedAsExpected) { throw "Validator accepted an inventory with a required section missing." }
           Write-Host "Synthetic inventory validator positive and negative tests passed."
 
+      - name: Exercise conservative source-target comparison
+        shell: pwsh
+        run: |
+          $source = @{
+            database = "vamcityc_inventory_ci"
+            sql_server_version = "15.0.test"
+            tables = @(
+              @{ schema = "dbo"; name = "Customers"; row_count = 2; columns = @(@{ name = "Id"; type = "bigint" }, @{ name = "LegacyCode"; type = "nvarchar" }) },
+              @{ schema = "dbo"; name = "OldLoans"; row_count = 4; columns = @(@{ name = "LoanId"; type = "int" }) }
+            )
+          }
+          $target = @{
+            database = "diginilepay_ci"
+            server_version = "8.0.test"
+            tables = @(@{ name = "Customers" })
+            columns = @(@{ table = "Customers"; name = "Id"; data_type = "bigint" })
+          }
+          $sourcePath = Join-Path $env:RUNNER_TEMP "source-inventory.json"
+          $targetPath = Join-Path $env:RUNNER_TEMP "target-inventory.json"
+          $reportPath = Join-Path $env:RUNNER_TEMP "comparison.json"
+          $source | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $sourcePath -Encoding utf8
+          $target | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $targetPath -Encoding utf8
+          ./database/legacy-vamcity-migration/compare-inventories.ps1 -SourceInventoryPath $sourcePath -TargetInventoryPath $targetPath -ReportPath $reportPath
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.exact_table_name_candidate_count -ne 1 -or
+              $report.exact_column_name_candidate_count -ne 1 -or
+              $report.unmatched_source_table_count -ne 1 -or
+              $report.automatic_mappings_created -ne 0 -or
+              -not $report.approval_required) {
+            throw "Conservative comparison did not preserve the expected no-auto-mapping safety rules."
+          }
+          Write-Host "Conservative source-target comparison test passed."
+
   sqlserver-localdb-inventory:
     runs-on: windows-latest
     steps:
@@ -177,4 +210,8 @@ jobs:
           grep -q "FOREIGN_KEYS" "$RUNNER_TEMP/target-inventory.txt"
           grep -q "TRIGGERS" "$RUNNER_TEMP/target-inventory.txt"
           grep -q "ROUTINES" "$RUNNER_TEMP/target-inventory.txt"
+          mysql --batch --skip-column-names --default-character-set=utf8mb4 -h 127.0.0.1 -uroot inventory_ci \
+            < database/legacy-vamcity-migration/target-inventory.mysql.json.sql \
+            > "$RUNNER_TEMP/target-inventory.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["database"]=="inventory_ci"; assert len(d["tables"]) >= 2; assert len(d["columns"]) >= 4; print("MySQL JSON metadata export passed.")' "$RUNNER_TEMP/target-inventory.json"
           echo "MySQL target metadata inventory executed successfully."
