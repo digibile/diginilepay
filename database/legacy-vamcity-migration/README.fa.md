@@ -17,8 +17,17 @@ Import-Module SqlServer
 ## آزمون خودکار SQL Server
 Workflow ویندوزی، پرس‌وجوی `inventory.sql` را روی یک SQL Server LocalDB موقت با اشیای آزمایشی (جدول، identity، FK، CHECK، view، trigger، routine، sequence، synonym و type سفارشی) اجرا می‌کند و JSON خروجی را اعتبارسنجی می‌کند. این آزمون، صحت ابزار استخراج را روی موتور SQL Server می‌سنجد؛ جایگزین Restore بکاپ واقعی نیست.
 
+## مقایسه ساختار مبدأ و مقصد
+پس از تهیه inventory واقعی هر دو پایگاه، فایل `target-inventory.mysql.json.sql` را روی دیتابیس آزمایشی مقصد اجرا کنید تا یک JSON واحد از metadata مقصد بسازد. سپس مقایسه نام‌محور و محافظه‌کارانه را اجرا کنید:
+
+```powershell
+.\\compare-inventories.ps1 -SourceInventoryPath ".\\inventory-output\\vamcityc_inventory_YYYYMMDD_HHMMSS.inventory.json" -TargetInventoryPath ".\\target-inventory.json" -ReportPath ".\\comparison-report.json"
+```
+
+این ابزار فقط تطبیق دقیق نام جدول و ستون را به‌عنوان «نامزد بررسی» گزارش می‌کند؛ هیچ نگاشت خودکار، تبدیل نوع داده یا انتقال داده انجام نمی‌دهد. هر نامزد نیازمند بررسی معنایی و تأیید انسانی است. نام متفاوت به‌معنی نبود رابطه نیست و نام یکسان نیز به‌معنی یکسان بودن معنا یا قواعد مالی نیست.
+
 ## مرحله تبدیل
-ساختار واقعی VamCity باید از inventory استخراج و با schema واقعی مقصد DigiBilePay تطبیق داده شود. نگاشت از روی حدس مجاز نیست؛ مخصوصاً برای شناسه‌ها، پرونده‌ها، اقساط، پرداخت‌ها و مبالغ مالی. پس از inventory، نگاشت قطعی و importer تراکنشی ساخته می‌شود.
+ساختار واقعی VamCity باید از inventory استخراج و با schema واقعی مقصد DigiBilePay تطبیق داده شود. نگاشت از روی حدس مجاز نیست؛ مخصوصاً برای شناسه‌ها، پرونده‌ها، اقساط، پرداخت‌ها و مبالغ مالی. پس از inventory و تأیید نگاشت‌ها، importer تراکنشی ساخته می‌شود.
 
 **امنیت:** فایل BAK و inventory حساس‌اند؛ آن‌ها را در GitHub عمومی یا artifact عمومی قرار ندهید.
 
