@@ -18,10 +18,12 @@
 
 ## آخرین CI تأییدشده
 
-- [x] [Push migration tooling run 47053300420](https://github.com/digibile/diginilepay/actions/runs/47053300420) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند.
-- [x] آزمون validator مثبت برای inventory معتبر و منفی برای بخش ضروری مفقود.
-- [x] آزمون validator منفی برای Foreign Key با ستون مبدأ ناموجود؛ باید رد شود.
-- [x] آزمون مقایسه محافظه‌کارانه schema بدون ساخت mapping خودکار.
+- [x] [Push migration tooling run 47053454469](https://github.com/digibile/diginilepay/actions/runs/47053454469) — success؛ هر سه job شامل PowerShell/safety، SQL Server LocalDB و MySQL metadata موفق شدند.
+- [x] [Pull request migration tooling run 47053461645](https://github.com/digibile/diginilepay/actions/runs/47053461645) — success؛ هر سه job موفق شدند.
+- [x] [PHP syntax run 47053461786](https://github.com/digibile/diginilepay/actions/runs/47053461786) — success.
+- [x] آزمون validator مثبت/منفی، از جمله رد FK با ستون مبدأ ناموجود.
+- [x] آزمون مقایسه محافظه‌کارانه schema بدون mapping خودکار.
+- [ ] [اجرای بکاپ واقعی 47053454465](https://github.com/digibile/diginilepay/actions/runs/47053454465) — preflight موفق؛ job بازیابی Skip شد، چون Secret/Variable خصوصی تنظیم نشده‌اند. این run هیچ بکاپی دانلود یا Restore نکرد.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
