@@ -63,7 +63,9 @@ GO
 "@
   Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query $fixture -ErrorAction Stop
   $query = Get-Content -LiteralPath (Join-Path $PSScriptRoot "inventory.sql") -Raw
-  $result = Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query $query -QueryTimeout 0 -MaxCharLength 2147483647 -ErrorAction Stop
+  Write-Host "Executing full inventory query on SQL Server LocalDB..."
+  $result = Invoke-Sqlcmd -ServerInstance $server -Database vamcityc_inventory_ci -Query $query -QueryTimeout 60 -ConnectionTimeout 15 -MaxCharLength 2147483647 -ErrorAction Stop
+  Write-Host "Inventory query completed; validating JSON..."
   $json = [string]$result.inventory_json
   if ([string]::IsNullOrWhiteSpace($json)) { throw "Inventory SQL returned empty JSON." }
   $parsed = $json | ConvertFrom-Json
