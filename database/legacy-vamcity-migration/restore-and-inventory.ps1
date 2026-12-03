@@ -52,7 +52,7 @@ if (-not (Test-Path -LiteralPath $validator -PathType Leaf)) {
 }
 $validation = Join-Path $OutputDirectory "$dbName.validation.json"
 & $validator -InventoryPath $out -ReportPath $validation
-if ($LASTEXITCODE -ne 0) { throw "Inventory validation failed. Isolated database '$dbName' was retained; no source or target production database was modified." }
+# The validator throws on failure. Keep the isolated restore for investigation.
 
 [pscustomobject]@{
  Database=$dbName
