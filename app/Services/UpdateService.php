@@ -591,29 +591,46 @@ final class UpdateService
     /** بازگردانی فایل‌های آخرین به‌روزرسانی نصب‌شده (مهاجرت‌ها برنمی‌گردند). */
     public static function rollback(int $id, int $userId): array
     {
-        $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
-        if (!$row || $row['status'] !== 'applied') {
-            return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+        $lockF = @fopen(self::dir() . '/.lock', 'c');
+        if (!$lockF || !flock($lockF, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lockF)) {
+                fclose($lockF);
+            }
+            return ['ok' => false, 'error' => 'یک عملیات به‌روزرسانی دیگر در حال اجراست؛ کمی بعد دوباره تلاش کنید.'];
         }
-        if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
-            return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+        try {
+            $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [$id]);
+            if (!$row || $row['status'] !== 'applied') {
+                return ['ok' => false, 'error' => 'فقط به‌روزرسانی نصب‌شده قابل بازگردانی است.'];
+            }
+            if (DB::scalar("SELECT 1 FROM system_updates WHERE id > ? AND status = 'applied'", [$id])) {
+                return ['ok' => false, 'error' => 'فقط آخرین به‌روزرسانی نصب‌شده قابل بازگردانی است؛ ابتدا جدیدترها را برگردانید.'];
+            }
+            $dir = self::dir('backup') . '/' . $id;
+            $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
+            if (!is_array($idx)) {
+                return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
+            }
+            $mirrorIndex = is_file($dir . '/mirror-index.json') ? json_decode((string) file_get_contents($dir . '/mirror-index.json'), true) : [];
+            $mirrorIndex = is_array($mirrorIndex) ? $mirrorIndex : [];
+            $log = (array) preg_split('/\\n/', (string) $row['log']);
+            $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
+            try {
+                $ok = self::restore($dir, $idx, $mirrorIndex);
+            } catch (\\Throwable $e) {
+                $ok = false;
+                $log[] = '[' . date('H:i:s') . '] خطای بازگردانی: ' . mb_substr($e->getMessage(), 0, 250);
+            }
+            $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+            self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
+            return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
+        } finally {
+            flock($lockF, LOCK_UN);
+            fclose($lockF);
         }
-        $dir = self::dir('backup') . '/' . $id;
-        $idx = is_file($dir . '/index.json') ? json_decode((string) file_get_contents($dir . '/index.json'), true) : null;
-        if (!is_array($idx)) {
-            return ['ok' => false, 'error' => 'پشتیبان این به‌روزرسانی پیدا نشد.'];
-        }
-        $mirrorIndex = is_file($dir . '/mirror-index.json') ? json_decode((string) file_get_contents($dir . '/mirror-index.json'), true) : [];
-        $mirrorIndex = is_array($mirrorIndex) ? $mirrorIndex : [];
-        $log = (array) preg_split('/\n/', (string) $row['log']);
-        $log[] = '[' . date('H:i:s') . '] بازگردانی فایل‌ها توسط کاربر ' . $userId . ' آغاز شد.';
-        $ok = self::restore($dir, $idx, $mirrorIndex);
-        $log[] = '[' . date('H:i:s') . '] ' . ($ok ? 'بازگردانی فایل‌ها کامل شد. مهاجرت‌های دیتابیس برنگشتند.' : 'بازگردانی ناقص ماند؛ دستی بررسی کنید.');
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
-        }
-        self::finish($id, $ok ? 'rolled_back' : 'applied', $log);
-        return ['ok' => $ok, 'error' => $ok ? '' : 'بازگردانی ناقص بود.'];
     }
 
     /** @param array<string,bool> $touched */
@@ -659,7 +676,12 @@ final class UpdateService
             }
         }
         foreach ($mirrorTouched as $p => $existed) {
-            $dest = self::mirrorTarget((string) $p);
+            try {
+                $dest = self::mirrorTarget((string) $p);
+            } catch (\\Throwable $e) {
+                $all = false;
+                continue;
+            }
             if ($dest === null) {
                 $all = false;
                 continue;
