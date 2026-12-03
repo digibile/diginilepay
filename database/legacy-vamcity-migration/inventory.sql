@@ -77,7 +77,7 @@ SELECT @modules = (
   SELECT s.name AS [schema], o.name, o.type_desc,
     OBJECT_DEFINITION(o.object_id) AS [definition],
     OBJECTPROPERTY(o.object_id,'ExecIsEncrypted') AS [is_encrypted],
-    sm.uses_ansi_nulls, sm.uses_quoted_identifier, sm.is_schema_bound
+    sm.uses_ansi_nulls, sm.uses_quoted_identifier
   FROM sys.objects o
   JOIN sys.schemas s ON s.schema_id=o.schema_id
   LEFT JOIN sys.sql_modules sm ON sm.object_id=o.object_id
