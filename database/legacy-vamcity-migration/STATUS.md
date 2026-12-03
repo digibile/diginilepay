@@ -18,19 +18,20 @@
 
 ## آخرین CI تأییدشده
 
-- [ ] آزمون ساختار واقعی مقصد با اجرای تمام Migrationهای مخزن روی MySQL 8 و استخراج inventory واقعی؛ job جدید `diginilepay-target-schema` اضافه شده و منتظر نتیجه CI است.
-- [ ] آزمون Pull Request شامل job جدید استخراج schema مقصد؛ منتظر نتیجه CI.
-- [x] PHP syntax در اجرای قبلی موفق بوده است؛ اجرای جدید پس از افزودن job مقصد در حال بررسی است.
+- [x] [Push migration tooling run 47054419951](https://github.com/digibile/diginilepay/actions/runs/47054419951) — هر چهار job موفق: PowerShell/safety، SQL Server LocalDB، MySQL metadata و ساخت schema واقعی مقصد.
+- [x] [Pull request migration tooling run 47054428074](https://github.com/digibile/diginilepay/actions/runs/47054428074) — هر چهار job موفق.
+- [x] [PHP syntax run 47054427983](https://github.com/digibile/diginilepay/actions/runs/47054427983) — موفق.
+- [x] Migrationهای واقعی مخزن روی MySQL 8 ایزوله اجرا شدند؛ inventory مقصد با جدول‌ها، ستون‌ها، indexها و FKها استخراج و assert شد.
 - [x] آزمون validator مثبت/منفی، از جمله رد FK با ستون مبدأ ناموجود.
 - [x] آزمون مقایسه محافظه‌کارانه schema بدون mapping خودکار.
-- [ ] اجرای بکاپ واقعی هنوز به Secret/Variable خصوصی نیاز دارد؛ اجرای قبلی [47053928610](https://github.com/digibile/diginilepay/actions/runs/47053928610) فقط preflight را گذراند و Restore را Skip کرد.
+- [ ] [اجرای بکاپ واقعی 47054419985](https://github.com/digibile/diginilepay/actions/runs/47054419985) — preflight موفق؛ job بازیابی Skip شد، چون Secret/Variable خصوصی تنظیم نشده‌اند. این run هیچ بکاپی دانلود یا Restore نکرد و Artifact رمزنگاری‌شده‌ای تولید نشد.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
 - [ ] تنظیم Actions Variable با نام `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64` شامل کلید عمومی PEM با Base64
 - [ ] اجرای موفق Restore بکاپ واقعی روی SQL Server LocalDB ایزوله و دریافت artifact رمزنگاری‌شده
 - [ ] رمزگشایی inventory روی دستگاه دارنده private key
-- [ ] استخراج metadata واقعی schema مقصد از دیتابیس آزمایشی ساخته‌شده با Migrationهای مخزن و بررسی کامل خروجی
+- [x] استخراج و اعتبارسنجی schema مقصد از دیتابیس آزمایشی ساخته‌شده با تمام Migrationهای مخزن؛ این نتیجه ساختار مقصد توسعه را پوشش می‌دهد، نه دیتابیس عملیاتی کاربر
 - [ ] بررسی معنایی و تأیید mapping مبدأ به مقصد
 - [ ] ساخت importer تراکنشی فقط پس از تأیید mapping
 - [ ] انتقال آزمایشی، تطبیق شناسه‌ها، روابط، تعداد رکوردها و مجموع مبالغ مالی
