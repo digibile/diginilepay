@@ -42,6 +42,7 @@ GO
 CREATE VIEW dbo.InventoryLoanView AS
   SELECT l.Id, l.Amount, c.Email FROM dbo.InventoryLoans l
   JOIN dbo.InventoryCustomers c ON c.Id=l.CustomerId;
+GO
 CREATE SYNONYM dbo.InventoryCustomerAlias FOR dbo.InventoryCustomers;
 GO
 CREATE PROCEDURE dbo.InventoryPing AS SELECT 1 AS Result;
