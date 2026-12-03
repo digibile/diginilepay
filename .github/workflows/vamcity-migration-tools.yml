@@ -135,6 +135,30 @@ jobs:
           }
           Write-Host "Conservative source-target comparison test passed."
 
+      - name: Test encrypted inventory round-trip
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "crypto-test"
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $inventory = Join-Path $root "inventory.json"
+          $validation = Join-Path $root "validation.json"
+          $encrypted = Join-Path $root "encrypted.json"
+          $private = Join-Path $root "recipient.private.pem"
+          $public = Join-Path $root "recipient.public.pem"
+          $plainMarker = "PRIVATE_SCHEMA_MARKER_7f39a1"
+          @{ database = "vamcityc_inventory_crypto"; marker = $plainMarker } | ConvertTo-Json | Set-Content -LiteralPath $inventory -Encoding utf8
+          @{ validation_passed = $true; errors = @() } | ConvertTo-Json | Set-Content -LiteralPath $validation -Encoding utf8
+          ./database/legacy-vamcity-migration/create-inventory-recipient-key.ps1 -OutputDirectory $root
+          $privateGenerated = Join-Path $root "vamcity-inventory-recipient.private.pem"
+          $publicGenerated = Join-Path $root "vamcity-inventory-recipient.public.pem"
+          ./database/legacy-vamcity-migration/encrypt-inventory.ps1 -InventoryPath $inventory -ValidationPath $validation -RsaPublicKeyPem (Get-Content -LiteralPath $publicGenerated -Raw) -OutputPath $encrypted
+          $envelope = Get-Content -LiteralPath $encrypted -Raw
+          if ($envelope.Contains($plainMarker)) { throw "Encrypted artifact leaked plaintext metadata." }
+          ./database/legacy-vamcity-migration/decrypt-inventory.ps1 -EncryptedBundlePath $encrypted -RsaPrivateKeyPemPath $privateGenerated -OutputDirectory (Join-Path $root "decrypted")
+          $roundTrip = Get-Content -LiteralPath (Join-Path $root "decrypted/vamcity-source-inventory.json") -Raw | ConvertFrom-Json
+          if ($roundTrip.marker -ne $plainMarker) { throw "Encrypted inventory round-trip did not preserve the source inventory." }
+          Write-Host "RSA-OAEP/AES-256-GCM inventory encryption and decryption test passed."
+
   sqlserver-localdb-inventory:
     runs-on: windows-latest
     steps:
