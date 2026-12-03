@@ -186,7 +186,7 @@ SELECT @filegroups = (
   FROM sys.filegroups ORDER BY data_space_id FOR JSON PATH
 );
 SELECT @partitionFunctions = (
-  SELECT function_id, name, fanout, boundary_value_on_right, is_range
+  SELECT function_id, name, fanout, boundary_value_on_right
   FROM sys.partition_functions ORDER BY name FOR JSON PATH
 );
 SELECT @partitionSchemes = (
@@ -198,9 +198,10 @@ SELECT @partitionSchemes = (
 SELECT @partitionRanges = (
   SELECT pf.name AS [partition_function], prv.boundary_id,
     CONVERT(nvarchar(4000),prv.value) AS [boundary_value],
-    TYPE_NAME(prv.system_type_id) AS [system_type]
+    TYPE_NAME(pp.system_type_id) AS [system_type]
   FROM sys.partition_range_values prv
   JOIN sys.partition_functions pf ON pf.function_id=prv.function_id
+  JOIN sys.partition_parameters pp ON pp.function_id=prv.function_id AND pp.parameter_id=prv.parameter_id
   ORDER BY pf.name,prv.boundary_id FOR JSON PATH
 );
 SELECT @assemblies = (
