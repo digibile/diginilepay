@@ -101,7 +101,7 @@ jobs:
           manifest = {
               "name": "DigiBilePay",
               "version": version,
-              "description": "نسخه ۱.۰.۵۰: ابزار ورود امن داده‌های SQL Server به جداول staging مجزا در MySQL، ثبت تعداد رکوردهای مبدأ و مقصد و مستندات ممیزی. داده‌های عملیاتی و بکاپ‌های اصلی در بسته قرار نمی‌گیرند.",
+              "description": "نسخه ۱.۰.۵۱: ابزار فهرست‌برداری فقط‌خواندنی ساختار SQL Server، ورود امن داده‌ها به جداول staging مجزا در MySQL، ثبت تعداد رکوردهای مبدأ و مقصد و مستندات ممیزی. داده‌های عملیاتی و بکاپ‌های اصلی در بسته قرار نمی‌گیرند.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
