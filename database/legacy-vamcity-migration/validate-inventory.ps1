@@ -34,18 +34,49 @@ foreach ($property in $requiredArrays) {
 $tables = @(Get-InventoryArray -Object $db -Name 'tables')
 if ($tables.Count -eq 0) { $errors.Add("No tables were found in the inventory.") }
 $tableKeys = @{}
+$tableColumns = @{}
 foreach ($table in $tables) {
   $key = "$($table.schema).$($table.name)"
   if ($tableKeys.ContainsKey($key)) { $errors.Add("Duplicate table entry: $key") }
   $tableKeys[$key] = $true
   if ($null -eq $table.row_count -or [long]$table.row_count -lt 0) { $errors.Add("Invalid row count for $key") }
-  if (@($table.columns).Count -eq 0) { $errors.Add("No columns captured for $key") }
+
+  $columns = @(Get-InventoryArray -Object $table -Name 'columns')
+  if ($columns.Count -eq 0) { $errors.Add("No columns captured for $key") }
+  $columnNames = @{}
+  foreach ($column in $columns) {
+    $columnName = [string]$column.name
+    if ([string]::IsNullOrWhiteSpace($columnName)) {
+      $errors.Add("Unnamed column captured for $key")
+      continue
+    }
+    if ($columnNames.ContainsKey($columnName)) { $errors.Add("Duplicate column entry: $key.$columnName") }
+    $columnNames[$columnName] = $true
+  }
+  $tableColumns[$key] = $columnNames
+
+  foreach ($index in (Get-InventoryArray -Object $table -Name 'indexes')) {
+    foreach ($indexColumn in (Get-InventoryArray -Object $index -Name 'columns')) {
+      $indexColumnName = [string]$indexColumn.name
+      if (-not [string]::IsNullOrWhiteSpace($indexColumnName) -and -not $columnNames.ContainsKey($indexColumnName)) {
+        $errors.Add("Index column missing from table definition: $key.$indexColumnName")
+      }
+    }
+  }
 }
 foreach ($fk in (Get-InventoryArray -Object $db -Name 'foreign_keys')) {
   $from = "$($fk.from_schema).$($fk.from_table)"
   $to = "$($fk.to_schema).$($fk.to_table)"
-  if (-not $tableKeys.ContainsKey($from)) { $errors.Add("Foreign key source table missing: $from") }
-  if (-not $tableKeys.ContainsKey($to)) { $errors.Add("Foreign key target table missing: $to") }
+  if (-not $tableKeys.ContainsKey($from)) {
+    $errors.Add("Foreign key source table missing: $from")
+  } elseif (-not $tableColumns[$from].ContainsKey([string]$fk.from_column)) {
+    $errors.Add("Foreign key source column missing: $from.$($fk.from_column)")
+  }
+  if (-not $tableKeys.ContainsKey($to)) {
+    $errors.Add("Foreign key target table missing: $to")
+  } elseif (-not $tableColumns[$to].ContainsKey([string]$fk.to_column)) {
+    $errors.Add("Foreign key target column missing: $to.$($fk.to_column)")
+  }
 }
 foreach ($obj in (Get-InventoryArray -Object $db -Name 'programmable_objects')) {
   $encryptedProperty = $obj.PSObject.Properties["is_encrypted"]
