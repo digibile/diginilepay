@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         env:
           VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
-          VAMCITY_INVENTORY_RSA_PUBLIC_KEY: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY }}
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:VAMCITY_BACKUP_URL)) {
             throw "Configure repository Actions secret VAMCITY_BACKUP_URL with a short-lived private HTTPS download URL. Do not paste the URL into workflow inputs or logs."
@@ -93,8 +93,9 @@ jobs:
       - name: Encrypt inventory to the user's public key
         shell: pwsh
         env:
-          VAMCITY_INVENTORY_RSA_PUBLIC_KEY: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY }}
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 }}
         run: |
+          $pem = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64))
           $out = Join-Path $env:RUNNER_TEMP "vamcity-inventory"
           $inventory = Get-ChildItem -LiteralPath $out -Filter "*.inventory.json" | Select-Object -First 1
           $validation = Get-ChildItem -LiteralPath $out -Filter "*.validation.json" | Select-Object -First 1
@@ -102,7 +103,7 @@ jobs:
           ./database/legacy-vamcity-migration/encrypt-inventory.ps1 `
             -InventoryPath $inventory.FullName `
             -ValidationPath $validation.FullName `
-            -RsaPublicKeyPem $env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY `
+            -RsaPublicKeyPem $pem `
             -OutputPath $encrypted
           if (-not (Test-Path -LiteralPath $encrypted)) { throw "Encrypted bundle was not created." }
           "Only the encrypted inventory bundle will be retained as a workflow artifact."
