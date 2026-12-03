@@ -4,6 +4,7 @@
 - [x] ساخت اسکریپت Restore ایزوله با VERIFYONLY و منع overwrite
 - [x] ساخت inventory کامل شامل جداول، ستون‌ها، کلیدها، شاخص‌ها، viewها، ماژول‌ها و شمارش ردیف‌ها
 - [ ] اجرای Restore واقعی روی میزبان SQL Server
+- [x] افزودن اعتبارسنجی محلی inventory و کنترل ارجاع کلیدهای خارجی
 - [ ] استخراج inventory واقعی
 - [ ] نگاشت مستند schema مبدأ به schema موجود DigiBilePay
 - [ ] ساخت importer تراکنشی با حفظ شناسه‌ها و روابط
