@@ -128,8 +128,8 @@ def main() -> int:
                 source_count=int(sc.fetchone()[0])
                 ddl=", ".join(f"{dstid(x['target'])} {x['target_type']} {'NULL' if x['nullable'] else 'NOT NULL'}" for x in cols)
                 with dst.cursor() as c:
-                    c.execute("SHOW TABLES LIKE %s",(name,))
-                    exists=c.fetchone()
+                    c.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=%s AND table_name=%s",(os.environ["MYSQL_DATABASE"],name))
+                    exists=int(c.fetchone()[0]) > 0
                     if exists and not a.replace: raise RuntimeError(f"جدول staging موجود است؛ برای جایگزینی --replace لازم است: {name}")
                     if exists: c.execute(f"DROP TABLE {dstid(name)}")
                     c.execute(f"CREATE TABLE {dstid(name)} ({ddl}) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4")
