@@ -100,7 +100,12 @@ final class UpdateService
     public static function chunkBytes(): int
     {
         $php = self::phpLimit();
-        return $php >= PHP_INT_MAX / 2 ? 2 * 1024 * 1024 : max(128 * 1024, min(2 * 1024 * 1024, (int) ($php * 0.7)));
+        if ($php >= PHP_INT_MAX / 2) {
+            return 2 * 1024 * 1024;
+        }
+        // Keep multipart overhead well below post_max_size; never return a chunk
+        // larger than the actual PHP request limit.
+        return max(8 * 1024, min(2 * 1024 * 1024, (int) floor($php * 0.60)));
     }
 
     /** فایل‌های ZIP گذاشته‌شده با FTP/File Manager در storage/updates/incoming @return list<array{name:string,size:int}> */
@@ -185,6 +190,40 @@ final class UpdateService
     }
 
     /**
+     * Resolve an update path without following symlinks outside the application root.
+     * The final target may not itself be a symlink.
+     */
+    private static function safeTarget(string $relative): ?string
+    {
+        $base = realpath(BASE_PATH);
+        if ($base === false || !self::pathAllowed($relative)) {
+            return null;
+        }
+        $parts = explode('/', $relative);
+        $walk = $base;
+        $last = array_pop($parts);
+        foreach ($parts as $part) {
+            $next = $walk . '/' . $part;
+            if (is_link($next)) {
+                return null;
+            }
+            if (is_dir($next)) {
+                $real = realpath($next);
+                if ($real === false || ($real !== $base && !str_starts_with($real, $base . DIRECTORY_SEPARATOR))) {
+                    return null;
+                }
+                $walk = $real;
+            } elseif (file_exists($next)) {
+                return null;
+            } else {
+                $walk = $next;
+            }
+        }
+        $target = $walk . '/' . $last;
+        return is_link($target) ? null : $target;
+    }
+
+    /**
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
      */
@@ -216,13 +255,26 @@ final class UpdateService
             }
             $unpacked = 0;
             $payload = [];
+            $seenEntries = [];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $st = $zip->statIndex($i);
                 $n = (string) ($st['name'] ?? '');
+                if (isset($seenEntries[$n])) {
+                    $res['errors'][] = 'ورودی تکراری در ZIP مجاز نیست: ' . self::safe($n);
+                    continue;
+                }
+                $seenEntries[$n] = true;
                 if (str_ends_with($n, '/')) {
                     continue;
                 }
-                $unpacked += (int) $st['size'];
+                $unpacked += (int) ($st['size'] ?? 0);
+                $opsys = 0;
+                $attributes = 0;
+                if ($zip->getExternalAttributesIndex($i, $opsys, $attributes)
+                    && (((($attributes >> 16) & 0170000) === 0120000))) {
+                    $res['errors'][] = 'فایل پیوندی (symlink) در بسته مجاز نیست: ' . self::safe($n);
+                    continue;
+                }
                 if ($n === 'manifest.json' || $n === 'manifest.sig') {
                     continue;
                 }
@@ -230,7 +282,12 @@ final class UpdateService
                     $res['errors'][] = 'مسیر غیرمجاز در بسته: ' . self::safe($n);
                     continue;
                 }
-                $payload[substr($n, 8)] = $i;
+                $relative = substr($n, 8);
+                if ($relative === '' || isset($payload[$relative])) {
+                    $res['errors'][] = 'مسیر فایل تکراری یا خالی در بسته: ' . self::safe($n);
+                    continue;
+                }
+                $payload[$relative] = $i;
             }
             if ($unpacked > self::MAX_UNPACKED) {
                 return $err('حجم بازشده‌ی بسته بیش از حد مجاز است.');
@@ -260,7 +317,11 @@ final class UpdateService
             }
             // فایل‌ها و هش‌ها
             $files = is_array($m['files'] ?? null) ? $m['files'] : [];
-            if (!$files && empty($m['delete'])) {
+            $deletions = is_array($m['delete'] ?? null) ? $m['delete'] : [];
+            if (count($files) > self::MAX_FILES || count($deletions) > self::MAX_FILES) {
+                $res['errors'][] = 'تعداد فایل‌های تغییر یا حذف در manifest بیش از حد مجاز است.';
+            }
+            if (!$files && !$deletions) {
                 $res['errors'][] = 'بسته فایلی ندارد.';
             }
             foreach ($files as $p => $h) {
@@ -285,7 +346,11 @@ final class UpdateService
                         $res['errors'][] = 'خطای نحو PHP در ' . $p . ' (خط ' . $e->getLine() . '): ' . mb_substr($e->getMessage(), 0, 120);
                     }
                 }
-                $dest = BASE_PATH . '/' . $p;
+                $dest = self::safeTarget($p);
+                if ($dest === null) {
+                    $res['errors'][] = 'مسیر مقصد شامل پیوند نمادین یا مسیر خارج از ریشه‌ی برنامه است: ' . self::safe($p);
+                    continue;
+                }
                 $status = !is_file($dest) ? 'new' : (hash_file('sha256', $dest) === hash('sha256', $data) ? 'same' : 'changed');
                 $res['files'][] = ['path' => $p, 'status' => $status, 'php' => str_ends_with($p, '.php')];
                 if (str_starts_with($p, 'database/migrations/') && $status === 'new') {
@@ -301,8 +366,13 @@ final class UpdateService
                 $d = (string) $d;
                 if (!self::pathAllowed($d, true)) {
                     $res['errors'][] = 'مسیر حذف غیرمجاز: ' . self::safe($d);
-                } elseif (is_file(BASE_PATH . '/' . $d)) {
-                    $res['manifest']['delete'][] = $d;
+                } else {
+                    $target = self::safeTarget($d);
+                    if ($target === null) {
+                        $res['errors'][] = 'مسیر حذف از ریشه‌ی برنامه خارج است یا پیوند نمادین دارد: ' . self::safe($d);
+                    } elseif (is_file($target)) {
+                        $res['manifest']['delete'][] = $d;
+                    }
                 }
             }
             if ($res['errors'] === [] && $mode !== 'preview') {
@@ -426,7 +496,10 @@ final class UpdateService
             $say('پشتیبان فایل‌ها گرفته شد (' . count($touched) . ' مسیر) در storage/updates/backup/' . $id);
             foreach ($changes as $f) {
                 $data = (string) $zip->getFromName('payload/' . $f['path']);
-                $dest = BASE_PATH . '/' . $f['path'];
+                $dest = self::safeTarget($f['path']);
+                if ($dest === null) {
+                    throw new \RuntimeException('مسیر مقصد امن نیست یا شامل پیوند نمادین است: ' . $f['path']);
+                }
                 if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0755, true)) {
                     throw new \RuntimeException('ساخت پوشه ممکن نشد: ' . dirname($f['path']));
                 }
@@ -440,7 +513,10 @@ final class UpdateService
             }
             $zip->close();
             foreach ($m['delete'] as $d) {
-                @unlink(BASE_PATH . '/' . $d);
+                $deleteTarget = self::safeTarget($d);
+                if ($deleteTarget === null || (is_file($deleteTarget) && !@unlink($deleteTarget))) {
+                    throw new \RuntimeException('حذف فایل ناموفق بود: ' . $d);
+                }
                 $say('حذف: ' . $d);
             }
             if (function_exists('opcache_reset')) {
@@ -541,9 +617,16 @@ final class UpdateService
     {
         $all = true;
         foreach ($touched as $p => $existed) {
-            $dest = BASE_PATH . '/' . $p;
+            $dest = self::safeTarget((string) $p);
+            if ($dest === null) {
+                $all = false;
+                continue;
+            }
             if ($existed) {
                 $src = $backup . '/files/' . $p;
+                if (!is_dir(dirname($dest))) {
+                    @mkdir(dirname($dest), 0755, true);
+                }
                 $all = is_file($src) && @copy($src, $dest) && $all;
             } elseif (is_file($dest)) {
                 $all = @unlink($dest) && $all;
