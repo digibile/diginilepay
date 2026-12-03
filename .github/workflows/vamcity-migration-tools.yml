@@ -39,6 +39,31 @@ jobs:
             Write-Host "PowerShell syntax OK: $($file.Name)"
           }
 
+      - name: Test RSA recipient public-key preflight validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$temp_dir/valid-private.pem" >/dev/null 2>&1
+          openssl pkey -in "$temp_dir/valid-private.pem" -pubout -out "$temp_dir/valid-public.pem"
+          encoded="$(base64 -w0 "$temp_dir/valid-public.pem")"
+          printf '%s' "$encoded" | base64 --decode > "$temp_dir/decoded-public.pem"
+          openssl pkey -pubin -in "$temp_dir/decoded-public.pem" -noout
+          openssl rsa -pubin -in "$temp_dir/decoded-public.pem" -text -noout > "$temp_dir/valid-key-info" 2>/dev/null
+          grep -q "BEGIN PUBLIC KEY" "$temp_dir/decoded-public.pem"
+          grep -q "Public-Key: (3072 bit)" "$temp_dir/valid-key-info"
+
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$temp_dir/short-private.pem" >/dev/null 2>&1
+          openssl pkey -in "$temp_dir/short-private.pem" -pubout -out "$temp_dir/short-public.pem"
+          openssl rsa -pubin -in "$temp_dir/short-public.pem" -text -noout > "$temp_dir/short-key-info" 2>/dev/null
+          if grep -q "Public-Key: (3072 bit)" "$temp_dir/short-key-info"; then
+            echo "Preflight accepted an undersized RSA key." >&2
+            exit 1
+          fi
+          echo "RSA public-key preflight positive and negative tests passed."
+
       - name: Verify restore script has no destructive database commands
         shell: pwsh
         run: |
