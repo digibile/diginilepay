@@ -16,12 +16,13 @@
 - [x] PHP syntax validation
 
 ## آخرین CI تأییدشده
-آخرین CI کامل تأییدشده برای ابزارهای قبلی: `b77d51a68b385ae18120c4f7828f58b8f5839a05`\n\nآخرین تغییرات توسعه inventory مقصد: `586b60e82e8b7b52ff71700474e2ce7c299a4677` و مستندات: `d1f2d8754b5a843f869854f8b641968cfe67e0f8`. اجرای CI این تغییرات باید جداگانه تأیید شود.
 
-- [x] [Push migration tooling run 47050004107](https://github.com/digibile/diginilepay/actions/runs/47050004107) — success؛ هر سه job شامل SQL Server LocalDB و MySQL metadata موفق شدند
-- [x] [Pull request migration tooling run 47050011135](https://github.com/digibile/diginilepay/actions/runs/47050011135) — success؛ هر سه job موفق شدند
-- [x] [PHP syntax validation run 47050012089](https://github.com/digibile/diginilepay/actions/runs/47050012089) — success
-- [x] [Real-backup workflow run 47050004111](https://github.com/digibile/diginilepay/actions/runs/47050004111) — preflight success؛ job بازیابی عمداً Skip شد، چون Secret/Variable هنوز تنظیم نشده بودند. این اجرا Restore واقعی محسوب نمی‌شود.
+آخرین تغییرات inventory مقصد در commit `586b60e82e8b7b52ff71700474e2ce7c299a4677` و مستندات/ثبت وضعیت در commitهای بعدی branch اعمال شدند.
+
+- [x] [Push migration tooling run 47050906683](https://github.com/digibile/diginilepay/actions/runs/47050906683) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند. آزمون MySQL اکنون وجود index، FK، view، trigger و routine را نیز assert می‌کند.
+- [x] [Pull request migration tooling run 47050915145](https://github.com/digibile/diginilepay/actions/runs/47050915145) — success؛ هر سه job موفق شدند.
+- [x] [PHP syntax validation run 47050915208](https://github.com/digibile/diginilepay/actions/runs/47050915208) — success.
+- [x] [Real-backup workflow run 47050906560](https://github.com/digibile/diginilepay/actions/runs/47050906560) — preflight success؛ Restore job به‌دلیل تنظیم نبودن ورودی‌های محرمانه Skip شد. این اجرا Restore واقعی نیست.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
