@@ -36,7 +36,7 @@ jobs:
           import subprocess
           import zipfile
 
-          BASE = "c21eac429684362b48c939082c73a03af92f4944"
+          BASE = "591ebec0c56f292699e51c6a7fdffca5731ff268"
           ROOT = pathlib.Path(".")
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
@@ -46,7 +46,7 @@ jobs:
           if not match:
               raise SystemExit("Cannot read semantic application version.")
           version = match.group(1)
-          if version != "1.0.49":
+          if version != "1.0.50":
               raise SystemExit(f"Unexpected package version: {version}")
 
           changed = subprocess.check_output(
@@ -93,7 +93,7 @@ jobs:
           manifest = {
               "name": "DigiBilePay",
               "version": version,
-              "description": "نسخه ۱.۰.۴۹: انتخاب ارتقا، تعمیر نصب ناقص یا نصب مجدد همان نسخه؛ بازگشت کنترل‌شده به نسخه قدیمی؛ تهیه پشتیبان دیتابیس و فایل‌ها پیش از تغییر؛ نمایش اختلاف نسخه و فهرست فایل‌ها پیش از تأیید. داده‌ها و تنظیمات نصب‌شده در بسته قرار نمی‌گیرند.",
+              "description": "نسخه ۱.۰.۵۰: افزودن صفحه محافظت‌شده بررسی و مشاهده ساختار بکاپ‌های VamCity در پنل مدیریت، بدون تغییر داده‌های عملیاتی؛ همراه با مسیر منو و گزارش فقط‌خواندنی.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
@@ -150,9 +150,9 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-1.0.49-update
+          name: diginilepay-1.0.50-update
           path: |
-            dist/diginilepay-1.0.49-update.zip
-            dist/diginilepay-1.0.49-update.zip.sha256
+            dist/diginilepay-1.0.50-update.zip
+            dist/diginilepay-1.0.50-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
