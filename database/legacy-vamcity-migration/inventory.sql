@@ -90,7 +90,7 @@ SELECT @modules = (
   FROM sys.objects o
   JOIN sys.schemas s ON s.schema_id=o.schema_id
   LEFT JOIN sys.sql_modules sm ON sm.object_id=o.object_id
-  WHERE o.type IN ('P','FN','IF','TF','TR','AF')
+  WHERE o.type IN ('P','PC','FN','IF','TF','TR','TA','AF','FS','FT')
   ORDER BY s.name,o.type_desc,o.name FOR JSON PATH
 );
 
@@ -115,7 +115,7 @@ SELECT @userTypes = (
     t.max_length,t.precision,t.scale,t.is_nullable,t.is_user_defined,t.is_assembly_type
   FROM sys.types t
   JOIN sys.schemas s ON s.schema_id=t.schema_id
-  LEFT JOIN sys.types bt ON bt.user_type_id=t.system_type_id AND bt.user_type_id=bt.system_type_id
+  LEFT JOIN sys.types bt ON bt.user_type_id=t.system_type_id AND bt.is_user_defined=0
   WHERE t.is_user_defined=1 AND t.is_table_type=0
   ORDER BY s.name,t.name FOR JSON PATH
 );
@@ -140,7 +140,7 @@ SELECT @databasePrincipals = (
   SELECT name,type_desc,authentication_type_desc,default_schema_name,
     create_date,modify_date
   FROM sys.database_principals
-  WHERE principal_id>4 AND type IN ('S','U','G','E','X')
+  WHERE principal_id>4 AND type IN ('S','U','G','E','X','R')
   ORDER BY name FOR JSON PATH
 );
 
