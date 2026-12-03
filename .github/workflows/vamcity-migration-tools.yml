@@ -102,6 +102,17 @@ jobs:
           if (-not $failedAsExpected) { throw "Validator accepted an inventory with a required section missing." }
           Write-Host "Synthetic inventory validator positive and negative tests passed."
 
+  sqlserver-localdb-inventory:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Execute inventory against isolated SQL Server LocalDB
+        shell: pwsh
+        run: |
+          ./database/legacy-vamcity-migration/test-inventory-sqlserver.ps1
+
   mysql-target-inventory:
     runs-on: ubuntu-latest
     services:
