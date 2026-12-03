@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           php -l app/Core/Version.php
           php -l app/Services/UpdateService.php
-          python3 -m py_compile bin/legacy-sqlserver-stage-import.py
+          python3 -m py_compile bin/legacy-sqlserver-stage-import.py bin/legacy-sqlserver-inventory.py
       - name: Build and validate admin update package
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -54,7 +54,7 @@ jobs:
           if not match:
               raise SystemExit("Cannot read semantic application version.")
           version = match.group(1)
-          if version != "1.0.50":
+          if version != "1.0.51":
               raise SystemExit(f"Unexpected package version: {version}")
 
           changed = subprocess.check_output(
@@ -158,9 +158,9 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-1.0.50-update
+          name: diginilepay-1.0.51-update
           path: |
-            dist/diginilepay-1.0.50-update.zip
-            dist/diginilepay-1.0.50-update.zip.sha256
+            dist/diginilepay-1.0.51-update.zip
+            dist/diginilepay-1.0.51-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
