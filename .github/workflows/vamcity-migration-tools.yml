@@ -123,8 +123,12 @@ jobs:
           CREATE TRIGGER inventory_child_before_insert
             BEFORE INSERT ON inventory_child
             FOR EACH ROW SET NEW.id = COALESCE(NEW.id, 0);
+          DELIMITER $
           CREATE PROCEDURE inventory_ci_ping()
+          BEGIN
             SELECT 1;
+          END$
+          DELIMITER ;
           SQL
 
       - name: Execute metadata-only target inventory
