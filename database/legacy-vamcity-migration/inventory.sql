@@ -215,14 +215,18 @@ SELECT @xmlSchemaCollections = (
   ORDER BY s.name,x.name FOR JSON PATH
 );
 SELECT @fullText = (
-  SELECT 'CATALOG' AS [kind], name, is_default, is_accent_sensitivity_on,
-    NULL AS [table_name], NULL AS [key_index_name]
-  FROM sys.fulltext_catalogs
-  UNION ALL
-  SELECT 'INDEX' AS [kind], OBJECT_NAME(fi.object_id) AS [name], NULL, NULL,
-    OBJECT_NAME(fi.object_id), i.name
-  FROM sys.fulltext_indexes fi
-  LEFT JOIN sys.indexes i ON i.object_id=fi.object_id AND i.index_id=fi.unique_index_id
+  SELECT ft.kind, ft.name, ft.is_default, ft.is_accent_sensitivity_on,
+    ft.table_name, ft.key_index_name
+  FROM (
+    SELECT 'CATALOG' AS [kind], name, is_default, is_accent_sensitivity_on,
+      CAST(NULL AS sysname) AS [table_name], CAST(NULL AS sysname) AS [key_index_name]
+    FROM sys.fulltext_catalogs
+    UNION ALL
+    SELECT 'INDEX' AS [kind], OBJECT_NAME(fi.object_id) AS [name], NULL, NULL,
+      OBJECT_NAME(fi.object_id), i.name
+    FROM sys.fulltext_indexes fi
+    LEFT JOIN sys.indexes i ON i.object_id=fi.object_id AND i.index_id=fi.unique_index_id
+  ) ft
   FOR JSON PATH
 );
 SELECT @dependencies = (
