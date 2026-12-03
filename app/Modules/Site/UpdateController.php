@@ -113,10 +113,12 @@ final class UpdateController extends Controller
         foreach (glob($dir . '/*.part') ?: [] as $p) {
             $sum += (int) filesize($p);
         }
-        if ($sum + (int) $f['size'] > UpdateService::maxZip()) {
+        $partPath = $dir . '/' . $i . '.part';
+        $replacedSize = is_file($partPath) ? (int) filesize($partPath) : 0;
+        if ($sum - $replacedSize + (int) $f['size'] > UpdateService::maxZip()) {
             $out(['ok' => false, 'error' => 'حجم بسته از سقف ' . (UpdateService::maxZip() >> 20) . ' مگابایت بیشتر شد.']);
         }
-        if (!move_uploaded_file((string) $f['tmp_name'], $dir . '/' . $i . '.part')) {
+        if (!move_uploaded_file((string) $f['tmp_name'], $partPath)) {
             $out(['ok' => false, 'error' => 'ذخیره‌ی تکه روی سرور ممکن نشد (دسترسی نوشتن storage/updates یا فضای دیسک).']);
         }
         $out(['ok' => true]);
