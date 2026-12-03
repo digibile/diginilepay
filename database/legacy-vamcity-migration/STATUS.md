@@ -1,35 +1,45 @@
 # وضعیت مهاجرت VamCity → DigiBilePay
 
+## ابزارها و آزمون‌ها
 - [x] شناسایی فایل بکاپ native SQL Server و نام دیتابیس داخلی
-- [x] ساخت اسکریپت Restore ایزوله با VERIFYONLY و منع overwrite
-- [x] ساخت inventory توسعه‌یافته شامل جداول، ستون‌ها، identity، کلیدها، شاخص‌ها، CHECKها، viewها، ماژول‌ها، sequenceها، synonymها و typeهای سفارشی
-- [x] اصلاح JSON تو در تو برای حفظ آرایه ستون‌ها و شاخص‌ها
-- [x] اجرای خودکار اعتبارسنجی پس از استخراج inventory
-- [x] افزودن کنترل CI برای نحو PowerShell، ایمنی Restore و آزمون مثبت/منفی validator مصنوعی
-- [x] افزودن آزمون یکپارچه inventory روی SQL Server LocalDB با schema آزمایشی
-- [ ] اجرای Restore واقعی بکاپ روی SQL Server ایزوله (آزمون LocalDB فقط schema ساختگی را پوشش می‌دهد)
-- [x] افزودن اعتبارسنجی محلی inventory و کنترل ارجاع کلیدهای خارجی
-- [x] افزودن برداشت metadata-only از ساختار واقعی MySQL/MariaDB مقصد
-- [ ] استخراج inventory واقعی از بکاپ VamCity و metadata واقعی مقصد
-- [ ] نگاشت مستند schema مبدأ به schema موجود DigiBilePay
-- [ ] ساخت importer تراکنشی با حفظ شناسه‌ها و روابط
-- [ ] انتقال آزمایشی به MySQL ایزوله و تطبیق تعداد و مجموع‌های مالی
-- [ ] آزمون گردش‌کار برنامه و تولید بسته نصب امضاشده
+- [x] ساخت اسکریپت Restore ایزوله با کنترل SHA256، هویت instance، header و VERIFYONLY
+- [x] ساخت inventory توسعه‌یافته SQL Server شامل schema، جدول‌ها، ستون‌ها، identity، default، computed، index، PK/FK، CHECK، view، routine، trigger، sequence، synonym و typeهای سفارشی
+- [x] اعتبارسنجی ساختاری inventory و کنترل ارجاع جداول در کلیدهای خارجی
+- [x] برداشت metadata-only از ساختار MySQL/MariaDB مقصد
+- [x] خروجی JSON یکپارچه metadata مقصد
+- [x] مقایسه محافظه‌کارانه schema؛ فقط نامزدهای تطبیق، بدون نگاشت یا انتقال خودکار
+- [x] رمزنگاری inventory با AES-256-GCM و بسته‌بندی کلید با RSA-OAEP-SHA256
+- [x] رمزگشایی محلی با private key که نزد کاربر می‌ماند
+- [x] workflow دریافت بکاپ از Actions Secret، کنترل SHA256 و Restore روی LocalDB تازه
+- [x] پاک‌سازی فایل بکاپ، inventory متنی و LocalDB موقت در پایان workflow
+- [x] CI آزمون مثبت/منفی validator، مقایسه schema، SQL Server LocalDB، MySQL 8 metadata و رفت‌وبرگشت رمزنگاری
+- [x] PHP syntax validation
 
-هیچ داده واقعی در مخزن ذخیره نشده و هیچ دیتابیس عملیاتی تغییر نکرده است.
+## آخرین CI تأییدشده
+Commit: `229d79450837802fd5c81afb167a288953db1249`
 
-- [x] خروجی JSON یکپارچه و metadata-only برای ساختار MySQL مقصد
-- [x] ابزار مقایسه محافظه‌کارانه نام جدول/ستون با گزارش نامزدها؛ بدون نگاشت یا انتقال خودکار
-- [x] آزمون CI برای خروجی JSON مقصد و جلوگیری از ساخت نگاشت خودکار
+- [x] Push migration tooling: run [47049189036](https://github.com/digibile/diginilepay/actions/runs/47049189036) — success
+- [x] Pull request migration tooling: run [47049194193](https://github.com/digibile/diginilepay/actions/runs/47049194193) — success
+- [x] PHP syntax validation: run [47049194548](https://github.com/digibile/diginilepay/actions/runs/47049194548) — success
+- [x] Real-backup workflow preflight: run [47049189101](https://github.com/digibile/diginilepay/actions/runs/47049189101) — success با Skip ایمن مرحله Restore، چون ورودی‌های محرمانه تنظیم نشده بودند
 
-- [x] workflow دستی و ایزوله برای دریافت بکاپ از Actions Secret، کنترل SHA256 و Restore روی LocalDB تازه
-- [x] رمزنگاری inventory با AES-256-GCM و بسته‌بندی کلید با RSA-OAEP-SHA256؛ artifact فقط ciphertext است
-- [x] ابزار تولید کلید محلی و ابزار رمزگشایی محلی؛ private key در runner یا مخزن قرار نمی‌گیرد
-- [x] آزمون CI رفت‌وبرگشت رمزنگاری و بررسی عدم نشت متن ساده به artifact
-- [ ] اجرای workflow روی بکاپ واقعی؛ نیازمند تنظیم Secret/Variable و فعال بودن workflow در default branch
-- [ ] استخراج inventory واقعی VamCity و schema واقعی مقصد
-- [ ] تأیید mapping، importer تراکنشی و انتقال آزمایشی داده
+## مراحل واقعی باقی‌مانده
+- [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
+- [ ] تنظیم Actions Variable با نام `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64` شامل کلید عمومی PEM با Base64
+- [ ] اجرای موفق Restore بکاپ واقعی روی SQL Server LocalDB ایزوله و دریافت artifact رمزنگاری‌شده
+- [ ] رمزگشایی inventory روی دستگاه دارنده private key
+- [ ] استخراج metadata واقعی schema مقصد روی دیتابیس آزمایشی
+- [ ] بررسی معنایی و تأیید mapping مبدأ به مقصد
+- [ ] ساخت importer تراکنشی فقط پس از تأیید mapping
+- [ ] انتقال آزمایشی، تطبیق شناسه‌ها، روابط، تعداد رکوردها و مجموع مبالغ مالی
+- [ ] آزمون برنامه و ساخت بسته به‌روزرسانی امضاشده
 
-- [x] اجرای workflow از طریق push به branch توسعه، بدون نیاز به merge PR؛ preflight در نبود Secret/Variable، Restore را skip می‌کند
-- [x] preflight اجباری HTTPS و اعتبارسنجی Base64 PEM پیش از شروع job بازیابی
-- [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` و Actions Variable با نام `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64`؛ آخرین اجرا به دلیل تنظیم نبودن ورودی‌ها، امن skip شد
+## مرزهای ایمنی
+- بکاپ و inventory متنی در مخزن یا artifact قرار نمی‌گیرند.
+- artifact workflow فقط ciphertext است و سه روز نگهداری می‌شود.
+- private key نباید در GitHub، مخزن یا چت بارگذاری شود.
+- هیچ mapping یا importer مالی از روی حدس ساخته نشده است.
+- `main` و دیتابیس عملیاتی دست‌نخورده‌اند.
+- PR شماره ۹ باید Draft بماند تا Restore واقعی، mapping، انتقال آزمایشی و تطبیق مالی تأیید شوند.
+
+**وضعیت واقعی:** ابزارها و آزمون‌های CI آماده و موفق‌اند؛ داده واقعی هنوز Restore یا منتقل نشده است. اجرای مرحله بعد به تنظیم دو ورودی محرمانه در GitHub Actions نیاز دارد.
