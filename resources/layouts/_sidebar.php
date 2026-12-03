@@ -8,7 +8,7 @@ $groups = [
     'fin' => ['حسابداری', 'wallet', ['accounts', 'journal', 'journal-book', 'trial', 'statements', 'doc-templates', 'recurring', 'treasury', 'cheques', 'reconcile', 'vat', 'budget', 'fixed-assets', 'fiscal', 'dimensions', 'reports']],
     'shop' => ['فروشگاه', 'store', ['merchants', 'products', 'orders', 'settlements']],
     'site' => ['سایت و قالب‌ها', 'dashboard', ['site-settings', 'builder-forms', 'builder-pages', 'builder-templates', 'contract-templates']],
-    'sys' => ['سیستم و امنیت', 'shield', ['integrations', 'api-access', 'companies', 'users', 'roles', 'audit', 'updates', 'go-live']],
+    'sys' => ['سیستم و امنیت', 'shield', ['integrations', 'api-access', 'companies', 'users', 'roles', 'audit', 'updates', 'go-live', 'legacy-vamcity']],
 ];
 $byKey = [];
 foreach ($menu as $it) { $byKey[$it['menu_key']] = $it; }
