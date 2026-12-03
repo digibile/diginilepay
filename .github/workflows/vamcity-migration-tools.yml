@@ -277,3 +277,72 @@ jobs:
             > "$RUNNER_TEMP/target-inventory.json"
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["database"]=="inventory_ci"; assert len(d["tables"]) >= 2; assert len(d["columns"]) >= 4; assert len(d["indexes"]) >= 3; assert len(d["foreign_keys"]) == 1; assert len(d["views"]) == 1; assert len(d["triggers"]) == 1; assert len(d["routines"]) == 1; assert d["default_character_set"]; assert d["default_collation"]; print("MySQL JSON metadata export passed: tables, columns, indexes, foreign keys, views, triggers and routines.")' "$RUNNER_TEMP/target-inventory.json"
           echo "MySQL target metadata inventory executed successfully."
+
+  diginilepay-target-schema:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: diginilepay_target_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP with MySQL extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+
+      - name: Apply the repository's real migrations to an isolated MySQL database
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_NAME: diginilepay_target_ci
+          DB_USER: root
+          DB_PASS: ci-root-password
+        run: |
+          php -v
+          php bin/migrate.php
+
+      - name: Export and validate the actual migrated target schema
+        env:
+          MYSQL_PWD: ci-root-password
+        run: |
+          mysql --batch --skip-column-names --default-character-set=utf8mb4 -h 127.0.0.1 -uroot diginilepay_target_ci \
+            < database/legacy-vamcity-migration/target-inventory.mysql.json.sql \
+            > "$RUNNER_TEMP/diginilepay-target-inventory.json"
+          python3 - "$RUNNER_TEMP/diginilepay-target-inventory.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              d = json.load(f)
+          assert d["database"] == "diginilepay_target_ci", d.get("database")
+          names = {t["name"] for t in d["tables"]}
+          required = {
+              "schema_migrations", "customers", "loan_plans", "loans",
+              "installments", "wallet_transactions", "payments",
+              "journal_entries", "journal_lines", "orders", "order_items"
+          }
+          missing = sorted(required - names)
+          assert not missing, f"Missing required migrated target tables: {missing}"
+          assert len(d["tables"]) >= 40, f"Unexpectedly small target schema: {len(d['tables'])} tables"
+          assert len(d["columns"]) >= 200, f"Unexpectedly small target column inventory: {len(d['columns'])}"
+          assert len(d["foreign_keys"]) >= 20, f"Unexpectedly few target foreign keys: {len(d['foreign_keys'])}"
+          print(
+              "Actual DigiBilePay migration schema inventory passed:",
+              len(d["tables"]), "tables,",
+              len(d["columns"]), "columns,",
+              len(d["indexes"]), "indexes,",
+              len(d["foreign_keys"]), "foreign keys."
+          )
+          PY
