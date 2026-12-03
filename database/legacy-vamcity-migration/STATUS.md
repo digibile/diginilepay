@@ -18,12 +18,12 @@
 
 ## آخرین CI تأییدشده
 
-آخرین head شاخه توسعه: `2251f754db3b4717943150e2a826c487bbee317d`
+آخرین head پیش از این به‌روزرسانی وضعیت: `d50143bda6688a8df4645207cbf40aa22b15178f`
 
-- [x] [Pull request migration tooling run 47052730270](https://github.com/digibile/diginilepay/actions/runs/47052730270) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند.
-- [x] [PHP syntax validation run 47052730194](https://github.com/digibile/diginilepay/actions/runs/47052730194) — success.
-- [x] آزمون محلی OpenSSL برای کلید RSA عمومی 3072 بیتی — مثبت؛ بررسی کلید عمومی با دستور مخصوص public key انجام شد.
-- [x] [Real-backup preflight run 47052624174](https://github.com/digibile/diginilepay/actions/runs/47052624174) — preflight success؛ Restore job به‌علت نبود ورودی‌های محرمانه Skip شد. این اجرا Restore واقعی نیست.
+- [x] [Pull request migration tooling run 47052887004](https://github.com/digibile/diginilepay/actions/runs/47052887004) — success؛ SQL Server LocalDB، PowerShell/safety و MySQL JSON metadata همگی موفق شدند.
+- [x] [Push migration tooling run 47052878639](https://github.com/digibile/diginilepay/actions/runs/47052878639) — success؛ هر سه job موفق شدند.
+- [x] [PHP syntax validation run 47052886806](https://github.com/digibile/diginilepay/actions/runs/47052886806) — success.
+- [x] [Real-backup preflight run 47052878732](https://github.com/digibile/diginilepay/actions/runs/47052878732) — preflight success؛ Restore job به‌دلیل نبود ورودی‌های محرمانه Skip شد. این اجرا Restore واقعی نیست.
 
 ## مراحل واقعی باقی‌مانده
 - [ ] تنظیم Actions Secret با نام `VAMCITY_BACKUP_URL` شامل لینک مستقیم HTTPS کوتاه‌عمر و خصوصی به فایل BAK
