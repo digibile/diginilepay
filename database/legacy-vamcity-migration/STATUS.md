@@ -6,7 +6,8 @@
 - [x] ساخت inventory توسعه‌یافته SQL Server شامل schema، جدول‌ها، ستون‌ها، identity، default، computed، index، PK/FK، CHECK، view، routine، trigger، sequence، synonym و typeهای سفارشی
 - [x] اعتبارسنجی ساختاری inventory و کنترل ارجاع جداول در کلیدهای خارجی
 - [x] برداشت metadata-only از ساختار MySQL/MariaDB مقصد
-- [x] خروجی JSON یکپارچه metadata مقصد
+- [x] خروجی JSON یکپارچه metadata مقصد شامل جدول‌ها، ستون‌ها، شاخص‌ها، کلیدهای خارجی، viewها، triggerها، routineها، charset و collation
+- [x] توسعه آزمون MySQL برای assert کردن وجود همه بخش‌های JSON (آزمون commit جدید در حال اجرا/انتظار تأیید CI)
 - [x] مقایسه محافظه‌کارانه schema؛ فقط نامزدهای تطبیق، بدون نگاشت یا انتقال خودکار
 - [x] رمزنگاری inventory با AES-256-GCM و بسته‌بندی کلید با RSA-OAEP-SHA256
 - [x] رمزگشایی محلی با private key که نزد کاربر می‌ماند
@@ -15,7 +16,7 @@
 - [x] PHP syntax validation
 
 ## آخرین CI تأییدشده
-Commit: `b77d51a68b385ae18120c4f7828f58b8f5839a05`
+آخرین CI کامل تأییدشده برای ابزارهای قبلی: `b77d51a68b385ae18120c4f7828f58b8f5839a05`\n\nآخرین تغییرات توسعه inventory مقصد: `586b60e82e8b7b52ff71700474e2ce7c299a4677` و مستندات: `d1f2d8754b5a843f869854f8b641968cfe67e0f8`. اجرای CI این تغییرات باید جداگانه تأیید شود.
 
 - [x] [Push migration tooling run 47050004107](https://github.com/digibile/diginilepay/actions/runs/47050004107) — success؛ هر سه job شامل SQL Server LocalDB و MySQL metadata موفق شدند
 - [x] [Pull request migration tooling run 47050011135](https://github.com/digibile/diginilepay/actions/runs/47050011135) — success؛ هر سه job موفق شدند
