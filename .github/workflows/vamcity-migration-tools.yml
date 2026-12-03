@@ -97,6 +97,20 @@ jobs:
             user_defined_types = @()
             table_types = @()
             database_principals = @()
+            database_role_memberships = @()
+            database_permissions = @()
+            database_triggers = @()
+            database_scoped_configurations = @()
+            database_files = @()
+            filegroups = @()
+            partition_functions = @()
+            partition_schemes = @()
+            partition_ranges = @()
+            assemblies = @()
+            xml_schema_collections = @()
+            full_text_objects = @()
+            sql_dependencies = @()
+            extended_property_names = @()
             tables = @(
               @{ schema = "dbo"; name = "Customers"; row_count = 2; columns = @(@{ name = "Id" }) },
               @{ schema = "dbo"; name = "Loans"; row_count = 1; columns = @(@{ name = "Id" }, @{ name = "CustomerId" }) }
