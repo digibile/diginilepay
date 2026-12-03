@@ -21,3 +21,11 @@
 - [x] خروجی JSON یکپارچه و metadata-only برای ساختار MySQL مقصد
 - [x] ابزار مقایسه محافظه‌کارانه نام جدول/ستون با گزارش نامزدها؛ بدون نگاشت یا انتقال خودکار
 - [x] آزمون CI برای خروجی JSON مقصد و جلوگیری از ساخت نگاشت خودکار
+
+- [x] workflow دستی و ایزوله برای دریافت بکاپ از Actions Secret، کنترل SHA256 و Restore روی LocalDB تازه
+- [x] رمزنگاری inventory با AES-256-GCM و بسته‌بندی کلید با RSA-OAEP-SHA256؛ artifact فقط ciphertext است
+- [x] ابزار تولید کلید محلی و ابزار رمزگشایی محلی؛ private key در runner یا مخزن قرار نمی‌گیرد
+- [x] آزمون CI رفت‌وبرگشت رمزنگاری و بررسی عدم نشت متن ساده به artifact
+- [ ] اجرای workflow روی بکاپ واقعی؛ نیازمند تنظیم Secret/Variable و فعال بودن workflow در default branch
+- [ ] استخراج inventory واقعی VamCity و schema واقعی مقصد
+- [ ] تأیید mapping، importer تراکنشی و انتقال آزمایشی داده
