@@ -237,5 +237,5 @@ jobs:
           mysql --batch --skip-column-names --default-character-set=utf8mb4 -h 127.0.0.1 -uroot inventory_ci \
             < database/legacy-vamcity-migration/target-inventory.mysql.json.sql \
             > "$RUNNER_TEMP/target-inventory.json"
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["database"]=="inventory_ci"; assert len(d["tables"]) >= 2; assert len(d["columns"]) >= 4; print("MySQL JSON metadata export passed.")' "$RUNNER_TEMP/target-inventory.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["database"]=="inventory_ci"; assert len(d["tables"]) >= 2; assert len(d["columns"]) >= 4; assert len(d["indexes"]) >= 3; assert len(d["foreign_keys"]) == 1; assert len(d["views"]) == 1; assert len(d["triggers"]) == 1; assert len(d["routines"]) == 1; assert d["default_character_set"]; assert d["default_collation"]; print("MySQL JSON metadata export passed: tables, columns, indexes, foreign keys, views, triggers and routines.")' "$RUNNER_TEMP/target-inventory.json"
           echo "MySQL target metadata inventory executed successfully."
