@@ -10,7 +10,7 @@ Import-Module SqlServer
 .\restore-and-inventory.ps1 -BackupPath "D:\secure\vamcityc_transferDb.bak" -SqlInstance "localhost\SQL2019_ISOLATED" -ExpectedServerName "HOSTNAME\SQL2019_ISOLATED" -ConfirmIsolatedInstance "I_CONFIRM_THIS_IS_AN_ISOLATED_NON_PRODUCTION_SQL_SERVER" -DataDirectory "D:\SqlData\VamCityInventory" -OutputDirectory ".\inventory-output"
 ```
 
-اسکریپت پیش از هر Restore، SHA256 بکاپ را با مقدار ثبت‌شده تطبیق می‌دهد، هویت دقیق SQL Server را کنترل می‌کند، اجرای SQL Server 2019 یا جدیدتر را الزامی می‌کند و نام دیتابیس داخل header بکاپ را می‌سنجد. پارامتر تأیید صریح نیز باید وارد شود؛ این تأیید جایگزین انتخاب یک میزبان واقعاً ایزوله و غیرعملیاتی نیست. سپس safety gate دیتابیس ایزوله، `RESTORE HEADERONLY`، `RESTORE VERIFYONLY` و `RESTORE FILELISTONLY` اجرا می‌شوند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها و ستون‌ها، نوع داده و identity، default و computed، indexها، کلیدهای PK/FK، محدودیت‌های CHECK، شمارش ردیف‌ها، viewها، procedureها، functionها، triggerها، sequenceها، synonymها، نوع‌های سفارشی و table typeها و metadata کاربران دیتابیس است.
+اسکریپت پیش از هر Restore، SHA256 بکاپ را با مقدار ثبت‌شده تطبیق می‌دهد، هویت دقیق SQL Server را کنترل می‌کند، اجرای SQL Server 2019 یا جدیدتر را الزامی می‌کند و نام دیتابیس داخل header بکاپ را می‌سنجد. پارامتر تأیید صریح نیز باید وارد شود؛ این تأیید جایگزین انتخاب یک میزبان واقعاً ایزوله و غیرعملیاتی نیست. سپس safety gate دیتابیس ایزوله، `RESTORE HEADERONLY`، `RESTORE VERIFYONLY` و `RESTORE FILELISTONLY` اجرا می‌شوند و فقط در صورت خالی بودن نام یکتای `vamcityc_inventory_*` دیتابیس را بازیابی می‌کند. خروجی شامل schema، جدول‌ها و ستون‌ها، نوع داده و identity، default و computed، indexها، کلیدهای PK/FK، محدودیت‌های CHECK، شمارش ردیف‌ها، viewها، procedureها و ماژول‌های CLR، functionها، triggerهای جدول و دیتابیس، sequenceها، synonymها، نوع‌های سفارشی و table typeها، کاربران و نقش‌ها، عضویت نقش‌ها، مجوزهای اعطا/رد/لغو، تنظیمات scoped دیتابیس، فایل‌ها و filegroupها، پارتیشن‌ها، اسمبلی‌ها، XML schema collectionها، Full-Text و وابستگی‌های SQL را نیز ثبت می‌کند. نام extended propertyها ثبت می‌شود اما مقدار متن آن‌ها عمداً استخراج نمی‌شود.
 
 پس از استخراج JSON، اعتبارسنجی ساختاری به‌صورت خودکار اجرا می‌شود. در صورت شکست اعتبارسنجی، دیتابیس ایزوله برای بررسی حفظ می‌شود و هیچ پاک‌سازی خودکاری انجام نمی‌شود.
 
@@ -88,3 +88,14 @@ $pub = Get-Content "$HOME/vamcity-key/vamcity-inventory-recipient.public.pem" -R
 ```
 
 این artifact فقط metadata ساختاری و گزارش اعتبارسنجی دارد، نه ردیف‌های مشتری یا تراکنش‌ها. با این حال نام schemaها و جدول‌ها می‌توانند اطلاعات داخلی باشند؛ artifact را فقط با حساب‌های مجاز به اشتراک بگذارید.
+
+
+## مرز پوشش inventory و موارد خارج از فایل BAK
+
+این گزارش metadata داخل خود دیتابیس را استخراج می‌کند؛ فایل BAK دیتابیس به‌تنهایی جایگزین پشتیبان سطح سرور نیست. موارد زیر باید جداگانه از سرور مبدأ و با دسترسی مجاز بررسی شوند و از روی BAK قابل اثبات کامل نیستند:
+- SQL Server Agent jobs، schedules، operators، alerts و job history (در دیتابیس msdb سرور هستند).
+- Server logins، server roles، server-level permissions، credentials، linked servers، endpoints و تنظیمات instance.
+- فایل‌های کلید خصوصی/رمزها و مقادیر حساس؛ ابزار عمداً محتوای رکوردهای عملیاتی و مقدار extended propertyها را استخراج نمی‌کند.
+- تنظیمات سرویس‌های بیرونی مانند درگاه، پیامک، ایمیل، فضای فایل و سرویس‌های ثالث؛ ممکن است فقط بخشی از ارجاع آن‌ها در metadata یا داده‌های تنظیمات برنامه باشد و نیازمند بررسی جداگانه است.
+
+بنابراین عنوان «کامل» در مرحله اول فقط پس از Restore موفق، اعتبارسنجی همه بخش‌های الزامی، بازبینی هشدارهای تعریف‌های رمزگذاری‌شده و تکمیل چک‌لیست جداگانه سطح سرور قابل استفاده است.
