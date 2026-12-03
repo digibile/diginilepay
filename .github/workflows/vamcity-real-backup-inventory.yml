@@ -33,8 +33,18 @@ jobs:
             echo "Private backup inputs are not configured. Skipping restore safely."
             exit 0
           fi
+          if [[ "$VAMCITY_BACKUP_URL" != https://* ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Backup URL must use HTTPS. Skipping restore."
+            exit 0
+          fi
+          if ! printf '%s' "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" | base64 --decode 2>/dev/null | grep -q "BEGIN PUBLIC KEY"; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Recipient public key variable is not valid Base64 PEM. Skipping restore."
+            exit 0
+          fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "Private backup inputs are present; isolated restore job may proceed."
+          echo "Private backup inputs are present and validated; isolated restore job may proceed."
 
   restore-and-inventory:
     needs: preflight
