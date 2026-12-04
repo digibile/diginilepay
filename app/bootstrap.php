@@ -14,6 +14,16 @@ spl_autoload_register(static function (string $class): void {
 
 require BASE_PATH . '/app/Core/helpers.php';
 
-\App\Core\Env::load(BASE_PATH . '/.env');
+// Load the project-root environment first. In the Codespaces/source layout,
+// keep compatibility with the existing local source/.env when the root file
+// has not been created. Never commit either environment file.
+$rootEnv = BASE_PATH . '/.env';
+$sourceEnv = BASE_PATH . '/source/.env';
+
+if (is_file($rootEnv)) {
+    \App\Core\Env::load($rootEnv);
+} elseif (is_file($sourceEnv)) {
+    \App\Core\Env::load($sourceEnv);
+}
 date_default_timezone_set(\App\Core\Env::get('APP_TIMEZONE', 'Asia/Tehran'));
 mb_internal_encoding('UTF-8');
