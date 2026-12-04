@@ -15,13 +15,35 @@
         status.className = 'hint' + (bad ? ' is-error' : '');
     }
     function hex32() {
-        var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a);
+        var cryptoApi = window.crypto || window.msCrypto;
+        if (!cryptoApi || !cryptoApi.getRandomValues) { throw new Error('مرورگر امکان ساخت شناسه امن برای آپلود را ندارد.'); }
+        var a = new Uint8Array(16); cryptoApi.getRandomValues(a);
         return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
     }
     function post(url, fd, tries) {
-        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-            .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'پاسخ نامعتبر از سرور (کد ' + r.status + ').' }; }); })
-            .catch(function () { return { ok: false, error: 'قطع ارتباط با سرور.', net: true }; })
+        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'follow', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+            .then(function (r) {
+                return r.text().then(function (body) {
+                    var type = (r.headers.get('content-type') || '').toLowerCase();
+                    var target = (r.url || '').toLowerCase();
+                    if (r.redirected && (target.indexOf('/login') !== -1 || target.indexOf('/auth') !== -1)) {
+                        return { ok: false, error: 'نشست ورود منقضی شده یا درخواست به صفحه ورود هدایت شده است. صفحه را تازه‌سازی کنید، دوباره وارد شوید و آپلود را از ابتدا انجام دهید.' };
+                    }
+                    try {
+                        var data = JSON.parse(body);
+                        if (!data || typeof data !== 'object' || typeof data.ok === 'undefined') { throw new Error('invalid JSON shape'); }
+                        if (!r.ok && !data.error) { data.error = 'خطای HTTP ' + r.status + ' در ' + url; }
+                        return data;
+                    } catch (e) {
+                        var snippet = String(body || '').replace(/\\s+/g, ' ').replace(/<[^>]*>/g, ' ').trim().slice(0, 180);
+                        var hint = (type.indexOf('text/html') !== -1 || /<\\s*!doctype|<\\s*html/i.test(body))
+                            ? 'سرور به‌جای JSON صفحه HTML برگرداند؛ معمولاً نشست ورود، خطای PHP یا محافظت هاست است.'
+                            : 'پاسخ سرور JSON معتبر نیست.';
+                        return { ok: false, error: hint + ' HTTP ' + r.status + '، مسیر: ' + url + (snippet ? '، پاسخ: ' + snippet : '') };
+                    }
+                });
+            })
+            .catch(function () { return { ok: false, error: 'ارتباط با سرور قطع شد؛ اتصال اینترنت را بررسی کنید.', net: true }; })
             .then(function (j) {
                 if (!j.ok && j.net && tries > 1) { return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return post(url, fd, tries - 1); }); }
                 return j;
@@ -34,7 +56,10 @@
         if (btn.disabled) { return; }
         if (file.size > maxMb * 1048576) { say('حجم فایل از سقف ' + maxMb + ' مگابایت بیشتر است.', true); return; }
         if (!/\.zip$/i.test(file.name)) { say('فقط فایل ZIP مجاز است.', true); return; }
-        var id = hex32(), n = Math.max(1, Math.ceil(file.size / chunkSize)), i = 0;
+        if (!csrf || !csrf.value) { fail('توکن امنیتی فرم پیدا نشد؛ صفحه را تازه‌سازی کنید و دوباره وارد شوید.'); return; }
+        var id;
+        try { id = hex32(); } catch (e) { fail(e.message || 'ساخت شناسه امن آپلود ناموفق بود.'); return; }
+        var n = Math.max(1, Math.ceil(file.size / chunkSize)), i = 0;
         btn.disabled = true; bar.hidden = false; bar.value = 0;
         function fail(msg) { btn.disabled = false; say(msg, true); }
         function next() {
