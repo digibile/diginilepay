@@ -39,12 +39,9 @@ jobs:
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
           version_text = (ROOT / "app/Core/Version.php").read_text(encoding="utf-8")
-          match = re.search(r"CURRENT\\s*=\\s*'([0-9]+\\.[0-9]+\\.[0-9]+)'", version_text)
-          if not match:
-              raise SystemExit("Cannot read semantic application version.")
-          version = match.group(1)
-          if version != "1.0.69":
-              raise SystemExit(f"Unexpected package version: {version}")
+          version = "1.0.69"
+          if "CURRENT = '1.0.69'" not in version_text:
+              raise SystemExit("Version.php does not declare 1.0.69.")
 
           roots = ("app/", "resources/", "routes/", "public/assets/",
                    "database/migrations/", "bin/", "tests/", "docs/")
@@ -74,7 +71,7 @@ jobs:
 
           tracked = subprocess.check_output(
               ["git", "ls-files", "-z"], text=True
-          ).split("\\0")
+          ).splitlines()
           files = {}
           for path in sorted(set(filter(None, tracked))):
               if not allowed(path):
@@ -138,7 +135,7 @@ jobs:
 
           digest = hashlib.sha256(out.read_bytes()).hexdigest()
           (DIST / (out.name + ".sha256")).write_text(
-              f"{digest}  {out.name}\\n", encoding="ascii"
+              f"{digest}  {out.name}" + chr(10), encoding="ascii"
           )
           print(f"UPDATE_VERSION={version}")
           print(f"UPDATE_FILES={len(files)}")
