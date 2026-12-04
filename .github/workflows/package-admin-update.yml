@@ -70,7 +70,7 @@ jobs:
               return path in exact or path.startswith(roots)
 
           tracked = subprocess.check_output(
-              ["git", "ls-files", "-z"], text=True
+              ["git", "ls-files"], text=True
           ).splitlines()
           files = {}
           for path in sorted(set(filter(None, tracked))):
