@@ -1,11 +1,9 @@
-name: Build admin-panel update ZIP
+name: Build full admin-panel update ZIP
 
 on:
   push:
     branches:
       - main
-      - feature/installer-repair-1.0.49
-      - fix/update-center-1.0.51
   workflow_dispatch:
 
 permissions:
@@ -15,12 +13,12 @@ jobs:
   update-package:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout complete history
+      - name: Checkout complete repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Build and validate admin update package
+      - name: Build and validate full admin update package
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         shell: bash
@@ -37,37 +35,34 @@ jobs:
           import subprocess
           import zipfile
 
-          BASE = "591ebec0c56f292699e51c6a7fdffca5731ff268"
           ROOT = pathlib.Path(".")
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
-
           version_text = (ROOT / "app/Core/Version.php").read_text(encoding="utf-8")
-          match = re.search(r"CURRENT\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'", version_text)
+          match = re.search(r"CURRENT\\s*=\\s*'([0-9]+\\.[0-9]+\\.[0-9]+)'", version_text)
           if not match:
               raise SystemExit("Cannot read semantic application version.")
           version = match.group(1)
-          if version != "1.0.51":
+          if version != "1.0.69":
               raise SystemExit(f"Unexpected package version: {version}")
-
-          changed = subprocess.check_output(
-              ["git", "diff", "--name-only", "--diff-filter=ACMRT", BASE, "HEAD"],
-              text=True
-          ).splitlines()
-          if "app/Core/Version.php" not in changed:
-              changed.append("app/Core/Version.php")
 
           roots = ("app/", "resources/", "routes/", "public/assets/",
                    "database/migrations/", "bin/", "tests/", "docs/")
           exact = {"README.md", "DEPLOY.md", "CHANGELOG.md"}
+          excluded = {
+              "app/Modules/Legacy/VamCitySourcePreviewController.php",
+              "resources/views/legacy-vamcity/index.html",
+              "database/migrations/091_legacy_vamcity_preview_menu.sql",
+          }
           extensions = {"php", "js", "css", "sql", "md", "json", "svg",
                         "png", "jpg", "jpeg", "webp", "woff2", "txt",
                         "sh", "bat", "html"}
 
           def allowed(path):
               p = pathlib.PurePosixPath(path)
-              if (not path or path.startswith("/") or ".." in p.parts
-                      or "//" in path or any(part.startswith(".") for part in p.parts)):
+              if (not path or path in excluded or path.startswith("/")
+                      or ".." in p.parts or "//" in path
+                      or any(part.startswith(".") for part in p.parts)):
                   return False
               if path == "public/index.php" or path.startswith("storage/"):
                   return False
@@ -77,24 +72,29 @@ jobs:
                   return False
               return path in exact or path.startswith(roots)
 
+          tracked = subprocess.check_output(
+              ["git", "ls-files", "-z"], text=True
+          ).split("\\0")
           files = {}
-          for path in sorted(set(changed)):
+          for path in sorted(set(filter(None, tracked))):
               if not allowed(path):
                   continue
               source = ROOT / path
               if not source.is_file():
-                  raise SystemExit(f"Changed file is missing: {path}")
-              data = source.read_bytes()
-              files[path] = data
+                  raise SystemExit(f"Tracked package file is missing: {path}")
+              files[path] = source.read_bytes()
+
           if "app/Core/Version.php" not in files:
               raise SystemExit("Version.php is missing from the payload.")
-          if not files:
-              raise SystemExit("No eligible application files found for update.")
+          if not files or len(files) > 2000:
+              raise SystemExit(f"Invalid payload file count: {len(files)}")
+          if any("vamcity" in p.lower() or "/legacy/" in p.lower() for p in files):
+              raise SystemExit("Legacy/VamCity file detected in DigiBilePay package.")
 
           manifest = {
               "name": "DigiBilePay",
               "version": version,
-              "description": "نسخه ۱.۰.۵۱: مقاوم‌سازی بررسی بسته ZIP، جلوگیری از مسیرهای پیوندی و ورودی‌های تکراری، اعتبارسنجی آپلود تکه‌ای و پشتیبان‌گیری/بازگردانی فایل‌های عمومی همگام‌شده.",
+              "description": "بسته کامل به‌روزرسانی DigiBilePay نسخه ۱.۰.۶۹؛ شامل فایل‌های مجاز برنامه و مهاجرت‌های مربوط به خود DigiBilePay، بدون فایل‌های VamCity، تنظیمات محرمانه و داده‌های اجرایی.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
@@ -114,7 +114,6 @@ jobs:
               for path, data in files.items():
                   archive.writestr("payload/" + path, data)
 
-          # Validate ZIP structure, manifest, every payload hash and updater path policy.
           with zipfile.ZipFile(out, "r") as archive:
               bad = archive.testzip()
               if bad:
@@ -139,7 +138,7 @@ jobs:
 
           digest = hashlib.sha256(out.read_bytes()).hexdigest()
           (DIST / (out.name + ".sha256")).write_text(
-              f"{digest}  {out.name}\n", encoding="ascii"
+              f"{digest}  {out.name}\\n", encoding="ascii"
           )
           print(f"UPDATE_VERSION={version}")
           print(f"UPDATE_FILES={len(files)}")
@@ -151,9 +150,9 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-1.0.51-update
+          name: diginilepay-1.0.69-update
           path: |
-            dist/diginilepay-1.0.51-update.zip
-            dist/diginilepay-1.0.51-update.zip.sha256
+            dist/diginilepay-1.0.69-update.zip
+            dist/diginilepay-1.0.69-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
