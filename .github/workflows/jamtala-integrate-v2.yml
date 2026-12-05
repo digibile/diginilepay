@@ -102,15 +102,15 @@ jobs:
                   s = s.replace(marker, addition + marker if where == 'before' else marker + addition, 1)
                   p.write_text(s)
 
-          add_once("resources/views/checklists/index.php", "<?php", '<script src="<?= e(asset(\\'js/lv.js\\')) ?>" defer></script>\\n', 'after')
-          add_once("resources/views/contracts/index.php", "<?php", '<script src="<?= e(asset(\\'js/lv.js\\')) ?>" defer></script>\\n', 'after')
-          add_once("resources/views/components/checklist-panel.php", "</section>", '\\n<script src="<?= e(asset(\\'js/checklist.js\\')) ?>" defer></script>', 'after')
+          add_once("resources/views/checklists/index.php", "<?php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>\n""", 'after')
+          add_once("resources/views/contracts/index.php", "<?php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>\n""", 'after')
+          add_once("resources/views/components/checklist-panel.php", "</section>", """\n<script src="<?= e(asset('js/checklist.js')) ?>" defer></script>""", 'after')
 
           for name in ("checklists", "contracts"):
               p = Path(f"public/assets/css/pages/{name}.css")
               s = p.read_text()
               imp = "@import url('../components/listview.css');"
-              if imp not in s: p.write_text(imp + "\\n" + s)
+              if imp not in s: p.write_text(imp + "\n" + s)
           PY
 
           # Add a managed public homepage slider below the existing hero; preserve search and calculator.
@@ -159,7 +159,7 @@ jobs:
           from pathlib import Path
           p = Path("resources/views/site/index.php")
           s = p.read_text()
-          marker = '</section>\\n\\n<section class="trust"'
+          marker = '</section>\n\n<section class="trust"'
           markup = r'''</section>
 
           <?php if (!empty($slides)): ?>
