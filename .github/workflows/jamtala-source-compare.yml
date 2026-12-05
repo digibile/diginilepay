@@ -40,6 +40,11 @@ jobs:
             mkdir -p review-bundle/jamtala/public
             cp "$SOURCE_ROOT/public/index.php" review-bundle/jamtala/public/index.php
           fi
+          PUBLIC_ASSETS="$(find "$TMP" -type d -path '*/public_html/assets' -print -quit)"
+          if [ -n "$PUBLIC_ASSETS" ]; then
+            mkdir -p review-bundle/jamtala/public
+            cp -a "$PUBLIC_ASSETS" review-bundle/jamtala/public/assets
+          fi
           git fetch origin main
           git archive origin/main app/Core app/Modules app/Services resources/views routes database/migrations public/index.php public/assets | tar -x -C review-bundle/main
           tar -czf jamtala-main-comparison.tar.gz -C review-bundle .
