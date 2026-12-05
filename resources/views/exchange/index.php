@@ -1,6 +1,6 @@
 <section class="card">
     <div class="card__head"><h2>ورودی و خروجی داده (Excel / CSV)</h2></div>
-    <p class="hint">برای هر بخش: فایل نمونه را دانلود کنید، پر کنید و بارگذاری کنید. خروجی کامل همان ستون‌های نمونه را دارد، پس می‌توانید آن را ویرایش و دوباره بارگذاری کنید. برنامه سقفی برای تعداد سطر یا حجم فایل ندارد؛ فایل با آپلود تکه‌ای ارسال می‌شود و به سقف <span class="ltr">upload_max_filesize</span> هاست وابسته نیست (برای ارسال بزرگ، JavaScript مرورگر باید فعال باشد).</p>
+    <p class="hint">برای هر بخش: فایل نمونه را دانلود کنید، پر کنید و بارگذاری کنید. خروجی کامل همان ستون‌های نمونه را دارد، پس می‌توانید آن را ویرایش و دوباره بارگذاری کنید. حداکثر حجم هر فایل ۱۰۰ مگابایت است؛ فایل با آپلود تکه‌ای ارسال می‌شود و به سقف <span class="ltr">upload_max_filesize</span> هاست وابسته نیست (برای ارسال بزرگ، JavaScript مرورگر باید فعال باشد).</p>
     <div class="ex-grid">
     <?php foreach ($ents as $slug => $en): ?>
         <article class="ex-card">
@@ -24,7 +24,7 @@
 
 <section class="card">
     <div class="card__head"><h2>بارگذاری فایل</h2></div>
-    <form method="post" action="/exchange/run" enctype="multipart/form-data" class="form" data-ex-chunk="<?= (int) $chunk ?>">
+    <form method="post" action="/exchange/run" enctype="multipart/form-data" class="form" data-ex-chunk="<?= (int) $chunk ?>" data-ex-max="<?= (int) $maxBytes ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="upload_id" value="">
         <div class="field"><label for="entity">بخش</label>
