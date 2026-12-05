@@ -176,4 +176,6 @@ jobs:
           git add public/assets/css/components/listview.css public/assets/js/lv.js public/assets/js/home-slider.js
           git add app/Modules/Site/SlideController.php app/Modules/Site/ChecklistController.php app/Services/SlideService.php app/Services/ChecklistService.php resources/views/slides/index.php resources/views/checklists/index.php public/assets/css/pages/slides.css public/assets/css/pages/checklists.css database/migrations/095_slides_checklists.sql routes/parts/jamtala-features.php app/Modules/Site/SiteController.php resources/views/site/index.php public/assets/css/pages/site.css
           git commit -m "feat: integrate Jamtala homepage slides and checklists"
-          git push origin integration/jamtala-additive-compat-20261205
+          git fetch origin integration/jamtala-additive-compat-20261205
+          git rebase origin/integration/jamtala-additive-compat-20261205
+          git push origin HEAD:integration/jamtala-additive-compat-20261205
