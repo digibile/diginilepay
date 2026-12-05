@@ -1,6 +1,9 @@
 name: Jamtala source compatibility audit
 
 on:
+  push:
+    branches:
+      - integration/jamtala-additive-compat-20261205
   pull_request:
     branches:
       - main
