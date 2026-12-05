@@ -549,7 +549,7 @@ final class UpdateService
             if (function_exists('opcache_reset')) {
                 @opcache_reset();
             }
-            $packageIsOlder = version_compare((string) $m['version'], \\App\\Core\\Version::CURRENT) < 0;
+            $packageIsOlder = version_compare((string) $m['version'], \App\Core\Version::CURRENT) < 0;
             if ($mode === 'downgrade' || ($mode === 'reinstall' && $packageIsOlder)) {
                 // A code downgrade must never replay pending migrations left by a newer release.
                 // Database schema and user data remain forward-only; no reverse migration is attempted.
