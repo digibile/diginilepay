@@ -154,12 +154,8 @@ jobs:
           })();
           JS
 
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("resources/views/site/index.php")
-          s = p.read_text()
-          marker = '<section class="trust"'
-          markup = r'''<?php if (!empty($slides)): ?>
+          cat > resources/views/components/home-slides.php <<'PHP'
+          <?php if (!empty($slides)): ?>
           <link rel="stylesheet" href="<?= e(asset('css/components/home-slider.css')) ?>">
           <script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>
           <section class="home-slides" aria-label="معرفی خدمات">
@@ -187,13 +183,14 @@ jobs:
               </div>
           </section>
           <?php endif; ?>
+          PHP
 
-          <section class="trust"'''
-          if "data-slider" not in s:
-              if marker not in s: raise SystemExit("home hero insertion marker not found")
-              s = s.replace(marker, markup, 1)
-          p.write_text(s)
-          PY
+          if ! grep -q "View::partial('home-slides'" resources/views/site/index.php; then
+            cat >> resources/views/site/index.php <<'PHP'
+
+          <?php \\App\\Core\\View::partial('home-slides', ['slides' => $slides ?? []]); ?>
+          PHP
+          fi
 
           # Validate all PHP files and JavaScript before committing.
           find app resources/views routes -type f -name '*.php' -print0 | xargs -0 -n1 php -l >/tmp/jamtala-php-lint.txt
