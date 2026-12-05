@@ -21,7 +21,9 @@ $m = $r['manifest'];
             <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') > 0): ?><option value="upgrade" selected>ارتقا به نسخه‌ی جدیدتر</option>
             <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option><option value="reinstall">نصب مجدد همین نسخه</option>
             <?php else: ?><option value="downgrade" selected>بازگشت آگاهانه به نسخه‌ی قدیمی‌تر</option><?php endif; ?>
+            <option value="reinstall">نصب مجدد صریح بسته‌ی انتخابی (هر شماره نسخه)</option>
         </select></div>
+        <div class="notice notice--warning">گزینه‌ی «نصب مجدد صریح» محدودیت جدیدتر بودن و سابقه‌ی نصب نسخه را نادیده می‌گیرد. فایل‌های برنامه جایگزین می‌شوند؛ مهاجرت‌های دیتابیس معکوس یا حذف نمی‌شوند. پیش از اجرا، پشتیبان دیتابیس و فایل‌ها بررسی شود.</div>
         <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') < 0): ?><div class="notice notice--warning">این عملیات کد برنامه را به نسخه‌ی قدیمی‌تر برمی‌گرداند. مهاجرت‌های دیتابیس معکوس نمی‌شوند؛ پیش از ادامه پشتیبان دیتابیس بررسی شود.</div><?php endif; ?>
         <div class="field"><label for="upd_pw">رمز عبور فعلی شما (برای تأیید)</label><input class="input input--ltr" id="upd_pw" name="current_password" type="password" autocomplete="current-password" required></div>
         <button class="btn btn--primary" type="submit" data-keep-label>اجرای عملیات انتخاب‌شده</button>
