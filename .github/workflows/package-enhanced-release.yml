@@ -39,9 +39,7 @@ jobs:
             echo "Archive is unexpectedly small ($FILE_COUNT entries)." >&2
             exit 1
           fi
-          unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | grep -Eq '(^|/)index.php          if-no-files-found: error
-          retention-days: 14
-
+          unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | grep -Eq '(^|/)index\.php$'
 
           # Publish a detached SHA256 file so the downloaded installer can be verified.
           cd "$GITHUB_WORKSPACE/dist"
