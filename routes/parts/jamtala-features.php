@@ -12,5 +12,5 @@ return static function (\App\Core\Router $r): void {
     $r->post('/checklists', [$c, 'save'], 'integrations.manage');
     $r->post('/checklists/starters', [$c, 'starters'], 'integrations.manage');
     $r->post('/checklists/{id}/delete', [$c, 'delete'], 'integrations.manage');
-    $r->post('/checklists/toggle', [$c, 'toggle'], 'dashboard.view');
+    $r->post('/checklists/toggle', [$c, 'toggle']);
 };
