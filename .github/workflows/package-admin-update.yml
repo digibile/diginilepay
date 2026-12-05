@@ -92,7 +92,7 @@ jobs:
           manifest = {
               "name": "DigiBilePay",
               "version": version,
-              "description": "بسته کامل به‌روزرسانی DigiBilePay نسخه ۱.۰.۶۹؛ شامل فایل‌های مجاز برنامه و مهاجرت‌های مربوط به خود DigiBilePay، بدون فایل‌های VamCity، تنظیمات محرمانه و داده‌های اجرایی.",
+              "description": "بسته کامل به‌روزرسانی DigiBilePay نسخه ۱.۰.۷۰؛ شامل فایل‌های مجاز برنامه و مهاجرت‌های مربوط به خود DigiBilePay، بدون فایل‌های VamCity، تنظیمات محرمانه و داده‌های اجرایی.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
