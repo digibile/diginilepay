@@ -79,3 +79,20 @@ jobs:
               echo "$file"
             fi
           done < <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort)
+
+      - name: Lint integrated application PHP and JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          find app resources/views routes -type f -name '*.php' -print0 | xargs -0 -n1 php -l >/tmp/integrated-php-lint.txt
+          count="$(wc -l </tmp/integrated-php-lint.txt)"
+          echo "Integrated PHP syntax OK: $count files"
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find public/assets/js -type f -name '*.js' -print0)
+          echo "Integrated JavaScript syntax OK."
+          test -f database/migrations/095_slides_checklists.sql
+          test -f database/migrations/096_agent_business.sql
+          test -f database/migrations/097_exchange_menu.sql
+          test -f database/migrations/099_jamtala_additional_menu.sql
+          echo "All approved additive migrations are present; migration 098 is intentionally excluded."
