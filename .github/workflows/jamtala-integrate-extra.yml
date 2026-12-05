@@ -79,6 +79,47 @@ jobs:
             cp "$ASSETS/$f" "public/assets/$f"
           done
 
+          # Cap spreadsheet uploads to prevent unbounded temporary storage growth.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/Modules/Site/ExchangeController.php")
+          s = p.read_text()
+          if "private const MAX_BYTES" not in s:
+              s = s.replace("private const CHUNK = 524288;", "private const CHUNK = 524288;\\n    private const MAX_BYTES = 104857600;\\n    private const MAX_CHUNKS = 200;")
+          s = s.replace("بدون سقف حجم از سوی برنامه", "با سقف ایمن ۱۰۰ مگابایت برای هر فایل")
+          s = s.replace("'chunk' => self::CHUNK, 'sel' => '', 'errToken' => ''", "'chunk' => self::CHUNK, 'maxBytes' => self::MAX_BYTES, 'sel' => '', 'errToken' => ''")
+          s = s.replace("|| $i >= $n) {", "|| $i >= $n || $n > self::MAX_CHUNKS) {")
+          s = s.replace("|| $n < 1) {", "|| $n < 1 || $n > self::MAX_CHUNKS || $size < 1 || $size > self::MAX_BYTES || $n !== max(1, (int) ceil($size / self::CHUNK))) {")
+          s = s.replace("if ($size > 0 && $sum !== $size) {", "if ($sum > self::MAX_BYTES || $sum !== $size) {")
+          needle = "            $uid = bin2hex(random_bytes(16));"
+          if "حداکثر حجم مجاز هر فایل ۱۰۰ مگابایت است." not in s:
+              s = s.replace(needle, "            if ((int) ($f['size'] ?? 0) < 1 || (int) $f['size'] > self::MAX_BYTES) {\\n                $this->fail('/exchange', ['حداکثر حجم مجاز هر فایل ۱۰۰ مگابایت است.']);\\n            }\\n" + needle, 1)
+          s = s.replace("'chunk' => self::CHUNK, 'sel' => $slug", "'chunk' => self::CHUNK, 'maxBytes' => self::MAX_BYTES, 'sel' => $slug")
+          if "private const MAX_BYTES = 104857600;" not in s or "'maxBytes' => self::MAX_BYTES" not in s:
+              raise SystemExit("ExchangeController upload-limit patch did not apply")
+          p.write_text(s)
+
+          p = Path("resources/views/exchange/index.php")
+          s = p.read_text()
+          s = s.replace("برنامه سقفی برای تعداد سطر یا حجم فایل ندارد", "حداکثر حجم هر فایل ۱۰۰ مگابایت است")
+          s = s.replace('data-ex-chunk="<?= (int) $chunk ?>"', 'data-ex-chunk="<?= (int) $chunk ?>" data-ex-max="<?= (int) $maxBytes ?>"')
+          if 'data-ex-max="<?= (int) $maxBytes ?>"' not in s:
+              raise SystemExit("Exchange view upload limit patch did not apply")
+          p.write_text(s)
+
+          p = Path("public/assets/js/pages/exchange.js")
+          s = p.read_text()
+          s = s.replace("var chunkSize = parseInt(form.getAttribute('data-ex-chunk'), 10) || 524288;", "var chunkSize = parseInt(form.getAttribute('data-ex-chunk'), 10) || 524288;\\n    var maxBytes = parseInt(form.getAttribute('data-ex-max'), 10) || 104857600;")
+          s = s.replace("        ev.preventDefault();\\n        if (btn.disabled) { return; }", "        ev.preventDefault();\\n        if (file.size < 1 || file.size > maxBytes) { say('حداکثر حجم مجاز هر فایل ۱۰۰ مگابایت است.', true); return; }\\n        if (btn.disabled) { return; }")
+          if "var maxBytes =" not in s or "file.size > maxBytes" not in s:
+              raise SystemExit("Exchange JavaScript upload limit patch did not apply")
+          p.write_text(s)
+
+          p = Path("database/migrations/097_exchange_menu.sql")
+          s = p.read_text().replace("INSERT INTO menu_items", "INSERT IGNORE INTO menu_items")
+          p.write_text(s)
+          PY
+
           # Keep the Jamtala contract controller and its matching editor view as one compatible pair.
           # The already-installed Site/Slide/Checklist code and main UpdateService/Integrations stay untouched.
           cat > routes/parts/jamtala-extra.php <<'PHP'
