@@ -4,6 +4,7 @@
     var form = document.querySelector('form[data-ex-chunk]');
     if (!form || !window.fetch || !window.FormData || !File.prototype.slice) { return; }
     var chunkSize = parseInt(form.getAttribute('data-ex-chunk'), 10) || 524288;
+    var maxBytes = parseInt(form.getAttribute('data-ex-max'), 10) || 104857600;
     var input = form.querySelector('input[type=file]');
     var bar = form.querySelector('[data-ex-bar]');
     var status = form.querySelector('[data-ex-status]');
@@ -28,6 +29,7 @@
         var file = input.files && input.files[0];
         if (!file) { return; }
         ev.preventDefault();
+        if (file.size < 1 || file.size > maxBytes) { say('حداکثر حجم مجاز هر فایل ۱۰۰ مگابایت است.', true); return; }
         if (btn.disabled) { return; }
         var id = hex32(), n = Math.max(1, Math.ceil(file.size / chunkSize)), i = 0;
         btn.disabled = true; bar.hidden = false; bar.value = 0;
