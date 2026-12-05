@@ -73,23 +73,7 @@ $features = [
         <?php if (count($slides) > 1): ?><div class="jamtala-slider__controls"><button type="button" data-slide-prev aria-label="قبلی">‹</button><span data-slide-count>۱ / <?= fa((string) count($slides)) ?></span><button type="button" data-slide-next aria-label="بعدی">›</button></div><?php endif; ?>
     </div>
 </section>
-<script>
-(() => {
-    const root = document.querySelector('[data-jamtala-slides]');
-    if (!root) return;
-    const items = [...root.querySelectorAll('.jamtala-slider__item')];
-    if (items.length < 2) return;
-    let active = 0;
-    const count = root.querySelector('[data-slide-count]');
-    const show = (n) => {
-        active = (n + items.length) % items.length;
-        items.forEach((item, i) => item.hidden = i !== active);
-        if (count) count.textContent = (active + 1).toLocaleString('fa-IR') + ' / ' + items.length.toLocaleString('fa-IR');
-    };
-    root.querySelector('[data-slide-prev]')?.addEventListener('click', () => show(active - 1));
-    root.querySelector('[data-slide-next]')?.addEventListener('click', () => show(active + 1));
-})();
-</script>
+<script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>
 <?php endif; ?>
 
 <section class="trust" aria-label="آمار پلتفرم"><?= sec_edit('trust') ?>
