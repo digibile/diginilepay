@@ -39,6 +39,29 @@ jobs:
           cp "$SRC/resources/views/checklists/index.php" resources/views/checklists/
           cp "$SRC/public/assets/css/pages/slides.css" public/assets/css/pages/
           cp "$SRC/public/assets/css/pages/checklists.css" public/assets/css/pages/
+          mkdir -p public/assets/css/components public/assets/js
+          cp "$SRC/public/assets/css/components/listview.css" public/assets/css/components/
+          cp "$SRC/public/assets/js/lv.js" public/assets/js/
+          cat > public/assets/js/home-slider.js <<'JS'
+          (function () {
+              'use strict';
+              document.querySelectorAll('[data-jamtala-slides]').forEach(function (root) {
+                  var items = Array.prototype.slice.call(root.querySelectorAll('.jamtala-slider__item'));
+                  var count = root.querySelector('[data-slide-count]');
+                  if (items.length < 2) return;
+                  var active = 0;
+                  function show(n) {
+                      active = (n + items.length) % items.length;
+                      items.forEach(function (item, i) { item.hidden = i !== active; });
+                      if (count) count.textContent = (active + 1).toLocaleString('fa-IR') + ' / ' + items.length.toLocaleString('fa-IR');
+                  }
+                  var prev = root.querySelector('[data-slide-prev]');
+                  var next = root.querySelector('[data-slide-next]');
+                  if (prev) prev.addEventListener('click', function () { show(active - 1); });
+                  if (next) next.addEventListener('click', function () { show(active + 1); });
+              });
+          })();
+          JS
 
           # Migration 095 is made additive and idempotent for menu entries.
           cp "$SRC/database/migrations/095_slides_checklists.sql" database/migrations/095_slides_checklists.sql
@@ -105,23 +128,7 @@ jobs:
                   <?php if (count($slides) > 1): ?><div class="jamtala-slider__controls"><button type="button" data-slide-prev aria-label="قبلی">‹</button><span data-slide-count>۱ / <?= fa((string) count($slides)) ?></span><button type="button" data-slide-next aria-label="بعدی">›</button></div><?php endif; ?>
               </div>
           </section>
-          <script>
-          (() => {
-              const root = document.querySelector('[data-jamtala-slides]');
-              if (!root) return;
-              const items = [...root.querySelectorAll('.jamtala-slider__item')];
-              if (items.length < 2) return;
-              let active = 0;
-              const count = root.querySelector('[data-slide-count]');
-              const show = (n) => {
-                  active = (n + items.length) % items.length;
-                  items.forEach((item, i) => item.hidden = i !== active);
-                  if (count) count.textContent = (active + 1).toLocaleString('fa-IR') + ' / ' + items.length.toLocaleString('fa-IR');
-              };
-              root.querySelector('[data-slide-prev]')?.addEventListener('click', () => show(active - 1));
-              root.querySelector('[data-slide-next]')?.addEventListener('click', () => show(active + 1));
-          })();
-          </script>
+          <script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>
           <?php endif; ?>
 
           <section class="trust\""""
@@ -151,6 +158,7 @@ jobs:
           rm -rf "$TMP"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/css/components/listview.css public/assets/js/lv.js public/assets/js/home-slider.js
           git add app/Modules/Site/SlideController.php app/Modules/Site/ChecklistController.php app/Services/SlideService.php app/Services/ChecklistService.php resources/views/slides/index.php resources/views/checklists/index.php public/assets/css/pages/slides.css public/assets/css/pages/checklists.css database/migrations/095_slides_checklists.sql routes/parts/jamtala-features.php app/Modules/Site/SiteController.php resources/views/site/index.php public/assets/css/pages/site.css
           git commit -m "feat: integrate Jamtala homepage slides and checklists"
           git push origin integration/jamtala-additive-compat-20261205
