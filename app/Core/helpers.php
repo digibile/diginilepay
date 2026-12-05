@@ -50,9 +50,9 @@ function asset(string $path): string
     }
     static $bust = null;
     $bust ??= (is_file(BASE_PATH . '/storage/asset-bust.txt') ? trim((string) @file_get_contents(BASE_PATH . '/storage/asset-bust.txt')) : '0');
-    $tok = filemtime($file) . '-' . str_replace('.', '', \App\\Core\\Version::CURRENT) . '-' . $bust;
+    $tok = filemtime($file) . '-' . str_replace('.', '', \App\Core\Version::CURRENT) . '-' . $bust;
     // Versioned URLs bypass stale public_html copies and CDN/browser caches.
-    if (\App\\Core\\Env::get('ASSET_VERSIONED', '1') !== '0') {
+    if (\App\Core\Env::get('ASSET_VERSIONED', '1') !== '0') {
         return '/assets-v/' . $tok . '/' . $path;
     }
     return '/assets/' . $path . '?v=' . $tok;
