@@ -24,13 +24,13 @@ jobs:
         run: |
           set -euo pipefail
           TMP="$(mktemp -d)"
-          echo "Preparing sanitized source comparison."
+          echo "Preparing sanitized source and asset comparison."
           mkdir -p review-bundle/jamtala review-bundle/main
           unzip -q jamtala.ir.zip -d "$TMP"
           BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
           test -n "$BOOTSTRAP"
           SOURCE_ROOT="$(dirname "$(dirname "$BOOTSTRAP")")"
-          for path in app/Core app/Modules app/Services resources/views routes database/migrations; do
+          for path in app/Core app/Modules app/Services resources/views routes database/migrations public/assets; do
             if [ -d "$SOURCE_ROOT/$path" ]; then
               mkdir -p "review-bundle/jamtala/$(dirname "$path")"
               cp -a "$SOURCE_ROOT/$path" "review-bundle/jamtala/$path"
@@ -41,7 +41,7 @@ jobs:
             cp "$SOURCE_ROOT/public/index.php" review-bundle/jamtala/public/index.php
           fi
           git fetch origin main
-          git archive origin/main app/Core app/Modules app/Services resources/views routes database/migrations public/index.php | tar -x -C review-bundle/main
+          git archive origin/main app/Core app/Modules app/Services resources/views routes database/migrations public/index.php public/assets | tar -x -C review-bundle/main
           tar -czf jamtala-main-comparison.tar.gz -C review-bundle .
           rm -rf "$TMP" review-bundle
       - name: Upload source comparison
