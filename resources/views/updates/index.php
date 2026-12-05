@@ -3,6 +3,11 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
 ?>
 <section class="card">
     <div class="card__head"><h2>نصب بسته‌ی به‌روزرسانی (ZIP)</h2></div>
+    <div class="upd-tools">
+        <form method="post" action="/maintenance/clear-cache"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>پاک‌کردن کش</button></form>
+        <form method="post" action="/maintenance/sync-assets"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>همگام‌سازی فایل‌های ظاهر</button></form>
+        <form method="post" action="/maintenance/verify"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>بررسی سلامت فایل‌های نصب‌شده</button></form>
+    </div>
     <p class="notice">نسخه‌ی نصب‌شده: <strong class="ltr"><?= e($curVersion ?? '') ?></strong> — بسته پس از بررسی برای ارتقا، تعمیر، نصب مجدد یا بازگشت کنترل‌شده قابل اجراست.</p>
     <p>هر قابلیت یا اصلاح تازه‌ای که ساخته شود به‌صورت یک فایل ZIP تحویل می‌شود. آن را اینجا آپلود می‌کنید؛ سامانه ابتدا بسته را بررسی می‌کند (امضا، هش، نحو PHP، مسیرهای مجاز)، فهرست تغییرات را نشان می‌دهد و نوع عملیات را از شما می‌گیرد. پیش از تغییر، از فایل‌ها و دیتابیس پشتیبان گرفته می‌شود؛ مهاجرت‌های جدید اجرا می‌شوند و در صورت خطا فایل‌های برنامه خودکار بازگردانی می‌شوند. لاگ کامل هر نصب پایین همین صفحه می‌ماند.</p>
     <ul class="upd-check">
