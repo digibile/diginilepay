@@ -306,6 +306,8 @@ final class UpdateService
             $formatVersion = (int) ($m['format_version'] ?? 1);
             if ($formatVersion >= 2 && !preg_match('/^[a-f0-9]{40}$/i', (string) ($m['source_commit'] ?? ''))) {
                 $res['errors'][] = 'بسته‌ی جدید فاقد شناسه‌ی معتبر commit منبع است؛ بسته قابل اعتماد نیست.';
+            } elseif ($formatVersion < 2) {
+                $res['warnings'][] = 'این بسته با قالب قدیمی ساخته شده و شناسه‌ی commit منبع ندارد؛ اصالت snapshot تاریخی آن قابل تأیید نیست.';
             }
             // شماره‌ی manifest باید دقیقاً با Version.php داخل همان ZIP برابر باشد.
             if (isset($m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
