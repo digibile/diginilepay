@@ -303,6 +303,17 @@ final class UpdateService
                 $res['errors'][] = 'نام (حداکثر 80 نویسه) یا نسخه (حروف لاتین/عدد، حداکثر 30) نامعتبر است.';
             }
             $res['manifest'] = ['name' => mb_substr($name, 0, 80), 'version' => $ver, 'description' => mb_substr((string) ($m['description'] ?? ''), 0, 500), 'created_at' => (string) ($m['created_at'] ?? ''), 'delete' => []];
+            $formatVersion = (int) ($m['format_version'] ?? 1);
+            if ($formatVersion >= 2 && !preg_match('/^[a-f0-9]{40}$/i', (string) ($m['source_commit'] ?? ''))) {
+                $res['errors'][] = 'بسته‌ی جدید فاقد شناسه‌ی معتبر commit منبع است؛ بسته قابل اعتماد نیست.';
+            }
+            // شماره‌ی manifest باید دقیقاً با Version.php داخل همان ZIP برابر باشد.
+            if (isset($files = $m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
+                $versionSource = (string) $zip->getFromIndex($payload['app/Core/Version.php']);
+                if (!preg_match('/CURRENT\\s*=\\s*[\'"]([^\'"]+)[\'"]/', $versionSource, $vm) || $vm[1] !== $ver) {
+                    $res['errors'][] = 'شماره‌ی نسخه‌ی manifest با app/Core/Version.php داخل ZIP یکسان نیست.';
+                }
+            }
             // امضا
             $sig = $zip->getFromName('manifest.sig');
             if (self::signingRequired()) {
