@@ -4,7 +4,7 @@ declare(strict_types=1);
 return static function (\App\Core\Router $r): void {
     $c = \App\Modules\Site\UpdateController::class;
     $r->get('/updates', [$c, 'index'], 'system.update');
-    $m = \\App\\Modules\\Site\\MaintenanceController::class;
+    $m = \App\\Modules\\Site\\MaintenanceController::class;
     $r->post('/maintenance/clear-cache', [$m, 'clear'], 'system.update');
     $r->post('/maintenance/sync-assets', [$m, 'sync'], 'system.update');
     $r->post('/maintenance/verify', [$m, 'verify'], 'system.update');
