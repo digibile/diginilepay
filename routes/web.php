@@ -40,7 +40,6 @@ use App\Modules\Reports\AlertController;
 use App\Modules\Reports\AuditController;
 use App\Modules\Reports\DashboardController;
 use App\Modules\Reports\ReportController;
-use App\Modules\Legacy\VamCitySourcePreviewController;
 
 return static function (Router $r): void {
     $r->get('/', [SiteController::class, 'index'], null, true);
@@ -173,7 +172,6 @@ return static function (Router $r): void {
     $r->post('/account/mfa/disable', [ProfileController::class, 'mfaDisable']);
 
     $r->get('/dashboard', [DashboardController::class, 'index'], 'dashboard.view');
-    $r->get('/legacy-vamcity', [VamCitySourcePreviewController::class, 'index'], 'reports.view');
 
     $r->get('/companies', [CompanyController::class, 'index'], 'companies.view');
     $r->get('/companies/create', [CompanyController::class, 'create'], 'companies.manage');
