@@ -1,3 +1,5 @@
+<link rel="stylesheet" href="<?= e(asset('css/components/listview.css')) ?>">
+<script src="<?= e(asset('js/lv.js')) ?>" defer></script>
 <?php /** @var list<array> $lists @var ?array $cur @var array $scopes @var array $starters */
 $v = static fn (string $k, string $d = '') => old($k) !== '' ? old($k) : $d; ?>
 <section class="card" data-lv="checklists">

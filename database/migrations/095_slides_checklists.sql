@@ -45,4 +45,3 @@ CREATE UNIQUE INDEX ux_clp ON checklist_progress (checklist_id, ref_id, item_key
 
 INSERT IGNORE INTO menu_items (menu_key, title, icon, url, permission, sort_order, section) VALUES ('home-slides', 'اسلایدر صفحه‌ی اصلی', 'columns', '/home-slides', 'site.manage', 59, 'تنظیمات');
 INSERT IGNORE INTO menu_items (menu_key, title, icon, url, permission, sort_order, section) VALUES ('checklists', 'چک‌لیست‌ها', 'check', '/checklists', 'integrations.manage', 25, 'عملیات');
-INSERT IGNORE INTO menu_items (menu_key, title, icon, url, permission, sort_order, section) VALUES ('ai-hub', 'نصب هوش مصنوعی', 'zap', '/ai-providers', 'integrations.manage', 26, 'تنظیمات');

@@ -1,0 +1,28 @@
+/* نمای فهرستی/کارتی قابل‌جابه‌جایی + جست‌وجو و فیلتر (lv.js) */
+.lv-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-4) 0 var(--sp-3); }
+.lv-tools .input { min-height: 40px; width: auto; flex: 1 1 200px; max-width: 320px; }
+.lv-tools select.input { flex: 0 0 auto; max-width: 180px; }
+.lv-count { color: var(--c-muted); font-size: .82rem; margin-inline-start: auto; }
+.lv-toggle { display: inline-flex; border: 1px solid var(--c-line); border-radius: 12px; overflow: hidden; background: var(--c-card); }
+.lv-toggle button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; background: transparent; color: var(--c-ink-2); cursor: pointer; font: inherit; font-size: .85rem; }
+.lv-toggle button.is-on { background: var(--c-primary-l); color: var(--c-primary-d); font-weight: 700; }
+[data-lv].lv--list .lv-cards, [data-lv].lv--cards .lv-table { display: none; }
+.lv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--sp-3); }
+.lv-card { display: grid; gap: var(--sp-2); align-content: start; padding: 16px; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-card); transition: border-color .15s, transform .15s; }
+.lv-card:hover { border-color: var(--c-primary); transform: translateY(-2px); }
+.lv-card h3 { font-size: 1rem; margin: 0; }
+.lv-card .row-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-2); }
+.lv-empty { color: var(--c-muted); padding: var(--sp-4); text-align: center; }
+[data-lv-item][hidden] { display: none !important; }
+
+/* چک‌لیست */
+.cl { padding: var(--sp-3) 0; border-top: 1px solid var(--c-line); }
+.cl:first-of-type { border-top: 0; }
+.cl__head { display: flex; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; align-items: baseline; }
+.cl__sum { color: var(--c-muted); font-size: .84rem; }
+.cl__req { color: var(--c-warn); font-weight: 700; }
+.cl__bar { width: 100%; height: 8px; margin: var(--sp-2) 0; border-radius: 8px; overflow: hidden; accent-color: var(--c-ok); }
+.cl__items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cl__items li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-3); min-height: 40px; }
+.cl__items .check { min-height: 40px; }
+.cl__star { color: var(--c-bad); }
