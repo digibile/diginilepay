@@ -58,6 +58,40 @@ $features = [
     </div>
 </section>
 
+<?php if (!empty($slides)): ?>
+<section class="jamtala-slider" data-jamtala-slides aria-label="پیشنهادهای ویژه">
+    <div class="container">
+        <div class="jamtala-slider__track">
+            <?php foreach ($slides as $i => $slide): ?>
+            <article class="jamtala-slider__item jamtala-slider__item--<?= e($slide['theme']) ?>"<?= $i ? ' hidden' : '' ?>>
+                <?php if (!empty($slide['image'])): ?><img src="<?= e($slide['image']) ?>" alt="" loading="lazy"><?php endif; ?>
+                <div><h2><?= e($slide['title']) ?></h2><?php if ($slide['subtitle'] !== ''): ?><p><?= e($slide['subtitle']) ?></p><?php endif; ?>
+                <?php if ($slide['text'] !== '' && $slide['url'] !== ''): ?><a class="btn btn--light" href="<?= e($slide['url']) ?>"><?= e($slide['text']) ?></a><?php endif; ?></div>
+            </article>
+            <?php endforeach; ?>
+        </div>
+        <?php if (count($slides) > 1): ?><div class="jamtala-slider__controls"><button type="button" data-slide-prev aria-label="قبلی">‹</button><span data-slide-count>۱ / <?= fa((string) count($slides)) ?></span><button type="button" data-slide-next aria-label="بعدی">›</button></div><?php endif; ?>
+    </div>
+</section>
+<script>
+(() => {
+    const root = document.querySelector('[data-jamtala-slides]');
+    if (!root) return;
+    const items = [...root.querySelectorAll('.jamtala-slider__item')];
+    if (items.length < 2) return;
+    let active = 0;
+    const count = root.querySelector('[data-slide-count]');
+    const show = (n) => {
+        active = (n + items.length) % items.length;
+        items.forEach((item, i) => item.hidden = i !== active);
+        if (count) count.textContent = (active + 1).toLocaleString('fa-IR') + ' / ' + items.length.toLocaleString('fa-IR');
+    };
+    root.querySelector('[data-slide-prev]')?.addEventListener('click', () => show(active - 1));
+    root.querySelector('[data-slide-next]')?.addEventListener('click', () => show(active + 1));
+})();
+</script>
+<?php endif; ?>
+
 <section class="trust" aria-label="آمار پلتفرم"><?= sec_edit('trust') ?>
     <div class="container trust__grid">
         <?php foreach ([['store', fa((string) $stats['merchants']), 'فروشگاه فعال', '/shops'], ['box', fa((string) $stats['products']), 'کالای موجود', '/catalog'], ['scale', fa((string) $stats['plans']), 'طرح اعتباری', '/#plans'], ['tag', fa((string) count($categories)), 'دسته‌بندی کالا', '/catalog']] as [$ic, $v, $l, $h]): ?>
