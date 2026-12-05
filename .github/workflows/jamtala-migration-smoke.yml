@@ -1,0 +1,88 @@
+name: Jamtala migration smoke test
+
+on:
+  push:
+    branches:
+      - integration/jamtala-additive-compat-20261205
+    paths:
+      - '.github/workflows/jamtala-migration-smoke.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'database/migrations/095_slides_checklists.sql'
+      - 'database/migrations/096_agent_business.sql'
+      - 'database/migrations/097_exchange_menu.sql'
+      - 'database/migrations/099_jamtala_additional_menu.sql'
+      - 'bin/migrate.php'
+      - '.github/workflows/jamtala-migration-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: digibilepay_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, zip
+          coverage: none
+      - name: Load current baseline schema
+        env:
+          MYSQL_PWD: root
+        run: |
+          set -euo pipefail
+          mysql --protocol=tcp -h127.0.0.1 -uroot digibilepay_test < database/install/schema.sql
+      - name: Apply pending migrations
+        run: |
+          set -euo pipefail
+          cat > .env <<'ENV'
+          APP_ENV=testing
+          APP_DEBUG=1
+          APP_TIMEZONE=Asia/Tehran
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_NAME=digibilepay_test
+          DB_USER=root
+          DB_PASS=root
+          APP_KEY=testing-only-not-a-secret
+          ENV
+          php bin/migrate.php
+      - name: Assert integrated schema and menus
+        env:
+          MYSQL_PWD: root
+        run: |
+          set -euo pipefail
+          mysql --protocol=tcp -h127.0.0.1 -uroot digibilepay_test --batch --skip-column-names <<'SQL'
+          SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='home_slides';
+          SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='checklists';
+          SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='checklist_progress';
+          SELECT COUNT(*) = 2 FROM information_schema.columns WHERE table_schema='digibilepay_test' AND table_name='agents' AND column_name IN ('business_name','phone');
+          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='home-slides';
+          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='checklists';
+          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='exchange';
+          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='contracts';
+          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='ai-hub';
+          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='095_slides_checklists.sql';
+          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='096_agent_business.sql';
+          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='097_exchange_menu.sql';
+          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='099_jamtala_additional_menu.sql';
+          SQL
