@@ -37,6 +37,16 @@ jobs:
           cp "$SRC/app/Services/ChecklistService.php" app/Services/
           cp "$SRC/resources/views/slides/index.php" resources/views/slides/
           cp "$SRC/resources/views/checklists/index.php" resources/views/checklists/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("resources/views/checklists/index.php")
+          s=p.read_text()
+          prefix='''<link rel="stylesheet" href="<?= e(asset('css/components/listview.css')) ?>">
+          <script src="<?= e(asset('js/lv.js')) ?>" defer></script>
+          '''
+          if "css/components/listview.css" not in s:
+              p.write_text(prefix+s)
+          PY
           cp "$SRC/public/assets/css/pages/slides.css" public/assets/css/pages/
           cp "$SRC/public/assets/css/pages/checklists.css" public/assets/css/pages/
           mkdir -p public/assets/css/components public/assets/js
@@ -69,7 +79,7 @@ jobs:
           from pathlib import Path
           p=Path("database/migrations/095_slides_checklists.sql")
           s=p.read_text()
-          s="\n".join(line for line in s.splitlines() if "'contracts'" not in line)
+          s="\n".join(line for line in s.splitlines() if "'contracts'" not in line and "'ai-hub'" not in line)
           s=s.replace("INSERT INTO menu_items", "INSERT IGNORE INTO menu_items")
           p.write_text(s+"\n")
           PY
