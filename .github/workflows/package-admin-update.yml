@@ -40,9 +40,9 @@ jobs:
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
           version_text = (ROOT / "app/Core/Version.php").read_text(encoding="utf-8")
-          version = "1.0.70"
-          if "CURRENT = '1.0.70'" not in version_text:
-              raise SystemExit("Version.php does not declare 1.0.70.")
+          version = "1.0.72"
+          if "CURRENT = '1.0.72'" not in version_text:
+              raise SystemExit("Version.php does not declare 1.0.72.")
 
           roots = ("app/", "resources/", "routes/", "public/assets/",
                    "database/migrations/", "bin/", "tests/", "docs/")
@@ -148,9 +148,9 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-1.0.70-update
+          name: diginilepay-1.0.72-update
           path: |
-            dist/diginilepay-1.0.70-update.zip
-            dist/diginilepay-1.0.70-update.zip.sha256
+            dist/diginilepay-1.0.72-update.zip
+            dist/diginilepay-1.0.72-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
