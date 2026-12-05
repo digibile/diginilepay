@@ -127,5 +127,6 @@
         </table>
     </div>
 </section>
+<?php \App\Core\View::partial('checklist-panel', ['lists' => $checklists, 'canTick' => \App\Core\Auth::can('loans.create')]); ?>
 <?php \App\Core\View::partial('notes-panel', ['entity' => 'loan', 'entityId' => (int) $loan['id'], 'notes' => $internalNotes, 'canAdd' => true]); ?>
 <?php \App\Core\View::partial('history-panel', ['events' => $events]); ?>

@@ -1,0 +1,9 @@
+.pg-ai-hub .ai-status--on { border-inline-start: 4px solid var(--c-ok); }
+.pg-ai-hub .ai-status--off { border-inline-start: 4px solid var(--c-warn); }
+.pg-ai-hub .ai-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--sp-4); }
+.pg-ai-hub .ai-card { display: grid; gap: var(--sp-3); align-content: start; padding: var(--sp-4); border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); }
+.pg-ai-hub .ai-card.is-on { border-color: var(--c-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-ok) 18%, transparent); }
+.pg-ai-hub .ai-card__head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+.pg-ai-hub .ai-card .field { margin: 0; }
+.pg-ai-hub .ai-areas { border: 1px solid var(--c-line); border-radius: 14px; padding: var(--sp-3) var(--sp-4); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 4px var(--sp-4); margin: 0 0 var(--sp-4); }
+.pg-ai-hub .ai-areas legend { padding-inline: 6px; font-weight: 700; font-size: .9rem; }

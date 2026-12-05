@@ -147,6 +147,7 @@ final class CustomerController extends Controller
         );
         $docs = DB::all('SELECT d.id, d.doc_type, d.original, d.status, d.reject_reason, d.created_at FROM customer_documents d WHERE d.company_id = ? AND d.customer_id = ? ORDER BY d.id DESC LIMIT 30', [$this->cid(), $c['id']]);
         $this->view('customers/show', [
+            'checklists' => \App\Services\ChecklistService::forRef($this->cid(), 'customer', (int) $c['id']),
             'docs' => $docs, 'docsMissing' => \App\Services\DocumentService::missing($this->cid(), (int) $c['id']),
             'title' => $c['full_name'], 'c' => $c, 'profile' => Fields::summary(ProfileSpecs::customer(), $c), 'used' => $used,
             'available' => max(0, (int) $c['credit_limit'] - $used), 'loans' => $loans, 'wallet' => $wallet,

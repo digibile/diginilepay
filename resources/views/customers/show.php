@@ -210,6 +210,7 @@ $limit = max(1, (int) $c['credit_limit']);
 <?php \App\Core\View::partial('notes-panel', ['entity' => 'customer', 'entityId' => (int) $c['id'], 'notes' => $internalNotes, 'canAdd' => true]); ?>
 </div>
 <div class="tabs__pane" data-pane="status" hidden>
+<?php \App\Core\View::partial('checklist-panel', ['lists' => $checklists, 'canTick' => Auth::can('customers.manage')]); ?>
 <?php \App\Core\View::partial('status-panel', [
     'action' => '/customers/' . (int) $c['id'] . '/status', 'current' => $c['status'], 'history' => $history,
     'canManage' => Auth::can('customers.manage'), 'options' => ['active' => 'فعال', 'blocked' => 'مسدود'],

@@ -38,6 +38,55 @@ final class AiService
         'test' => ['آزمون اتصال', 'یک جمله‌ی کوتاه فارسی بنویس.', 120],
     ];
 
+    /**
+     * سرویس‌های آماده برای «نصب هوش مصنوعی». همه فقط پیش‌تنظیم‌اند (درایور + آدرس + مدل پیشنهادی)؛ نام مدل‌ها زود کهنه می‌شود و قابل ویرایش است.
+     * هیچ‌کدام با سرویس واقعی آزمایش نشده‌اند؛ دکمه‌ی «نصب و آزمایش» اتصال را واقعاً امتحان می‌کند.
+     */
+    public const PRESETS = [
+        'openai' => ['name' => 'OpenAI (ChatGPT)', 'driver' => 'openai', 'base' => 'https://api.openai.com/v1', 'model' => 'gpt-4o-mini', 'site' => 'platform.openai.com', 'note' => 'API سازگار با OpenAI.'],
+        'anthropic' => ['name' => 'Anthropic (Claude)', 'driver' => 'anthropic', 'base' => '', 'model' => 'claude-haiku-5-5', 'site' => 'console.anthropic.com', 'note' => 'API بومی Messages.'],
+        'gemini' => ['name' => 'Google Gemini', 'driver' => 'gemini', 'base' => '', 'model' => 'gemini-2.0-flash', 'site' => 'aistudio.google.com', 'note' => 'API بومی generateContent.'],
+        'deepseek' => ['name' => 'DeepSeek', 'driver' => 'openai', 'base' => 'https://api.deepseek.com/v1', 'model' => 'deepseek-chat', 'site' => 'platform.deepseek.com', 'note' => 'سازگار با OpenAI.'],
+        'openrouter' => ['name' => 'OpenRouter', 'driver' => 'openai', 'base' => 'https://openrouter.ai/api/v1', 'model' => 'openai/gpt-4o-mini', 'site' => 'openrouter.ai', 'note' => 'دروازه‌ی چندمدلی؛ نام مدل به‌شکل «شرکت/مدل» است.'],
+        'groq' => ['name' => 'Groq', 'driver' => 'openai', 'base' => 'https://api.groq.com/openai/v1', 'model' => 'llama-3.3-70b-versatile', 'site' => 'console.groq.com', 'note' => 'سازگار با OpenAI.'],
+        'avalai' => ['name' => 'آوالای (AvalAI)', 'driver' => 'openai', 'base' => 'https://api.avalai.ir/v1', 'model' => 'gpt-4o-mini', 'site' => 'avalai.ir', 'note' => 'دروازه‌ی ایرانی سازگار با OpenAI؛ آدرس را با مستندات سرویس تطبیق دهید.'],
+        'custom' => ['name' => 'سرویس سازگار با OpenAI (سفارشی)', 'driver' => 'openai', 'base' => '', 'model' => '', 'site' => '', 'note' => 'هر سرویس یا سرور داخلی با مسیر /chat/completions و HTTPS.'],
+    ];
+
+    /** پیش‌تنظیمی که با تنظیمات فعلی می‌خواند (یا null) */
+    public static function activePreset(?int $cid = null): ?string
+    {
+        $d = Integrations::get('ai_driver', $cid);
+        if ($d === 'anthropic' || $d === 'gemini') {
+            return $d;
+        }
+        if ($d !== 'openai') {
+            return null;
+        }
+        $b = rtrim(Integrations::get('ai_base_url', $cid), '/');
+        foreach (self::PRESETS as $k => $p) {
+            if ($p['driver'] === 'openai' && $p['base'] !== '' && $p['base'] === $b) {
+                return $k;
+            }
+        }
+        return 'custom';
+    }
+
+    /** آزمایش واقعی اتصال با یک درخواست کوتاه. @return array{ok:bool,ms:int,msg:string} */
+    public static function test(int $cid): array
+    {
+        $t = microtime(true);
+        if (!self::enabled($cid)) {
+            return ['ok' => false, 'ms' => 0, 'msg' => 'سرویس هنوز نصب/فعال نشده یا کلید خالی است.'];
+        }
+        try {
+            $r = self::call($cid, 'You are a connectivity test. Reply with one short word.', '<data kind="request">Say OK</data>', 20);
+            return ['ok' => true, 'ms' => (int) round((microtime(true) - $t) * 1000), 'msg' => mb_substr(trim($r), 0, 80)];
+        } catch (UserError $e) {
+            return ['ok' => false, 'ms' => (int) round((microtime(true) - $t) * 1000), 'msg' => $e->getMessage()];
+        }
+    }
+
     /** بخش‌هایی که دکمه‌ی هوش مصنوعی در آن‌ها قابل خاموش/روشن‌شدن است (کلید = هدف). */
     public const AREAS = [
         'sms_template' => 'قالب‌های پیامک', 'sms_manual' => 'پیامک دستی', 'ticket_reply' => 'پاسخ تیکت', 'collection_note' => 'یادداشت وصول',
@@ -73,6 +122,12 @@ final class AiService
     }
 
     /** پیش از ارسال به سرویس بیرونی: موبایل و کد ملی ماسک می‌شود. */
+    /** نمایش امن کلید: فقط ۴ نویسه‌ی آخر (و فقط اگر کلید بلند باشد) */
+    public static function maskKey(string $k): string
+    {
+        return $k === '' ? '' : (mb_strlen($k) >= 16 ? '••••' . mb_substr($k, -4) : '••••••••');
+    }
+
     public static function mask(string $s): string
     {
         $s = strtr($s, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);

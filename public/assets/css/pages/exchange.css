@@ -1,0 +1,11 @@
+.pg-exchange .ex-stats { display: flex; flex-wrap: wrap; gap: var(--sp-3, 12px); list-style: none; padding: 0; margin: 0 0 var(--sp-3, 12px); }
+.pg-exchange .ex-stats li { background: var(--c-surface-2, rgba(127, 127, 127, .08)); padding: 8px 12px; border-radius: 10px; }
+.pg-exchange .ex-bar { width: 100%; height: 10px; }
+.pg-exchange .is-bad td { color: var(--c-bad); }
+.pg-exchange .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-3, 12px); }
+.pg-exchange .ex-card { border: 1px solid var(--c-line, rgba(127, 127, 127, .25)); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pg-exchange .ex-card h3 { margin: 0; font-size: 1.05rem; }
+.pg-exchange .ex-card .hint { margin: 0; }
+.pg-exchange .ex-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg-exchange .ex-lbl { min-width: 5.5em; font-size: .9rem; opacity: .8; }
+.pg-exchange .ex-grid { margin-top: var(--sp-3, 12px); }

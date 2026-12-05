@@ -25,3 +25,4 @@ foreach ($checks as $c) {
     </ul>
 </section>
 <?php endforeach; ?>
+<?php \App\Core\View::partial('checklist-panel', ['lists' => $custom ?? [], 'canTick' => true]); ?>
