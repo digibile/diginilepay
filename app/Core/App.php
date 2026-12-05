@@ -8,9 +8,9 @@ final class App
     public static function run(): void
     {
         // Serve versioned assets directly from the application tree before session and page headers.
-        if (\App\\Modules\\Site\\AssetServer::matches($_SERVER['REQUEST_URI'] ?? '')) {
+        if (\App\Modules\Site\AssetServer::matches($_SERVER['REQUEST_URI'] ?? '')) {
             header('X-Frame-Options: DENY');
-            \App\\Modules\\Site\\AssetServer::serve($_SERVER['REQUEST_URI'] ?? '');
+            \App\Modules\Site\AssetServer::serve($_SERVER['REQUEST_URI'] ?? '');
             return;
         }
         header('X-Frame-Options: DENY');
