@@ -99,12 +99,12 @@ jobs:
           anchor = """<link rel="stylesheet" href="<?= e(asset('css/components/pro.css')) ?>">"""
           if css not in s:
               if anchor not in s: raise SystemExit("app layout CSS anchor not found")
-              s = s.replace(anchor, anchor + "\\n    " + css, 1)
-          js = """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>\\n<script src="<?= e(asset('js/checklist.js')) ?>" defer></script>"""
+              s = s.replace(anchor, anchor + "\n    " + css, 1)
+          js = """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>\n<script src="<?= e(asset('js/checklist.js')) ?>" defer></script>"""
           anchor_js = """<script src="<?= e(asset('js/tables.js')) ?>" defer></script>"""
           if "asset('js/lv.js')" not in s:
               if anchor_js not in s: raise SystemExit("app layout JS anchor not found")
-              s = s.replace(anchor_js, anchor_js + "\\n" + js, 1)
+              s = s.replace(anchor_js, anchor_js + "\n" + js, 1)
           p.write_text(s)
           PY
 
@@ -181,15 +181,15 @@ jobs:
           anchor = """<link rel="stylesheet" href="<?= e(asset('css/pages/site.css')) ?>">"""
           if css not in s:
               if anchor not in s: raise SystemExit("site layout CSS anchor not found")
-              s = s.replace(anchor, anchor + "\\n    " + css, 1)
+              s = s.replace(anchor, anchor + "\n    " + css, 1)
           js = """<script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>"""
           if "asset('js/home-slider.js')" not in s:
-              s = s.replace("</body>", js + "\\n</body>", 1)
+              s = s.replace("</body>", js + "\n</body>", 1)
           p.write_text(s)
 
           p = Path("resources/views/site/index.php")
           s = p.read_text()
-          marker = '</section>\\n\\n<section class="trust"'
+          marker = '</section>\n\n<section class="trust"'
           markup = r'''</section>
 
           <?php if (!empty($slides)): ?>
