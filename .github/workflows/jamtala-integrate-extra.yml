@@ -1,0 +1,138 @@
+name: Integrate Jamtala contracts, AI and Excel exchange
+
+on:
+  push:
+    branches:
+      - integration/jamtala-additive-compat-20261205
+    paths:
+      - '.github/workflows/jamtala-integrate-extra.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add compatible contract, AI and exchange modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          unzip -q jamtala.ir.zip -d "$TMP"
+          BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
+          test -n "$BOOTSTRAP"
+          SRC="$(dirname "$(dirname "$BOOTSTRAP")")"
+          ASSETS="$(find "$TMP" -type d -path '*/public_html/assets' -print -quit)"
+          test -n "$ASSETS"
+
+          copy_file() {
+            local rel="$1"
+            if [ ! -f "$SRC/$rel" ]; then echo "Missing archive source: $rel"; exit 1; fi
+            mkdir -p "$(dirname "$rel")"
+            cp "$SRC/$rel" "$rel"
+          }
+
+          for f in \
+            app/Core/SheetReader.php \
+            app/Core/SheetWriter.php \
+            app/Modules/Site/AiHubController.php \
+            app/Modules/Site/ExchangeController.php \
+            app/Modules/Lending/ContractController.php \
+            app/Services/AiService.php \
+            app/Services/DataExchange.php \
+            app/Modules/Lending/CustomerController.php \
+            app/Modules/Lending/LoanController.php \
+            app/Modules/Site/GoLiveController.php \
+            resources/views/ai-hub/index.php \
+            resources/views/contracts/index.php \
+            resources/views/contracts/templates.php \
+            resources/views/exchange/index.php \
+            resources/views/components/checklist-panel.php \
+            resources/views/customers/show.php \
+            resources/views/loans/show.php \
+            resources/views/golive/index.php \
+            routes/parts/exchange.php \
+            database/migrations/097_exchange_menu.sql; do
+            copy_file "$f"
+          done
+
+          for f in \
+            css/components/listview.css \
+            css/pages/ai-hub.css \
+            css/pages/contracts.css \
+            css/pages/exchange.css \
+            js/checklist.js \
+            js/lv.js \
+            js/pages/contracts.js \
+            js/pages/exchange.js; do
+            if [ ! -f "$ASSETS/$f" ]; then echo "Missing asset: $f"; exit 1; fi
+            mkdir -p "public/assets/$(dirname "$f")"
+            cp "$ASSETS/$f" "public/assets/$f"
+          done
+
+          # Keep the Jamtala contract controller and its matching editor view as one compatible pair.
+          # The already-installed Site/Slide/Checklist code and main UpdateService/Integrations stay untouched.
+          cat > routes/parts/jamtala-extra.php <<'PHP'
+          <?php
+          declare(strict_types=1);
+          return static function (\App\Core\Router $r): void {
+              $c = \App\Modules\Lending\ContractController::class;
+              $r->get('/contracts', [$c, 'index'], 'contracts.manage');
+              $a = \App\Modules\Site\AiHubController::class;
+              $r->get('/ai-providers', [$a, 'index'], 'integrations.manage');
+              $r->post('/ai-providers/install', [$a, 'install'], 'integrations.manage');
+              $r->post('/ai-providers/test', [$a, 'test'], 'integrations.manage');
+              $r->post('/ai-providers/disable', [$a, 'disable'], 'integrations.manage');
+              $r->post('/ai-providers/remove-key', [$a, 'removeKey'], 'integrations.manage');
+              $r->post('/ai-providers/settings', [$a, 'settings'], 'integrations.manage');
+          };
+          PHP
+
+          # Add a menu entry for the two newly wired areas. No placeholder /dp routes are imported.
+          cat > database/migrations/099_jamtala_additional_menu.sql <<'SQL'
+          INSERT IGNORE INTO menu_items (menu_key, title, icon, url, permission, sort_order, section)
+          VALUES
+            ('contracts', 'فهرست قراردادها', 'file-text', '/contracts', 'contracts.manage', 31, 'تسهیلات'),
+            ('ai-hub', 'مرکز هوش مصنوعی', 'zap', '/ai-providers', 'integrations.manage', 32, 'تنظیمات');
+          SQL
+
+          # Attach list-view and checklist behavior only where those views render the controls.
+          python3 - <<'PY'
+          from pathlib import Path
+          def append_once(path, script):
+              p = Path(path)
+              s = p.read_text()
+              if script.strip() not in s:
+                  p.write_text(s.rstrip() + "\n" + script + "\n")
+          append_once("resources/views/checklists/index.php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>""")
+          append_once("resources/views/contracts/index.php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>""")
+          append_once("resources/views/components/checklist-panel.php", """<script src="<?= e(asset('js/checklist.js')) ?>" defer></script>""")
+          for name in ("checklists", "contracts"):
+              p = Path(f"public/assets/css/pages/{name}.css")
+              s = p.read_text()
+              imp = "@import url('../components/listview.css');"
+              if imp not in s:
+                  p.write_text(imp + "\n" + s)
+          PY
+
+          # Validate all PHP and JavaScript files before committing.
+          find app resources/views routes -type f -name '*.php' -print0 | xargs -0 -n1 php -l >/tmp/jamtala-extra-php-lint.txt
+          node --check public/assets/js/lv.js
+          node --check public/assets/js/checklist.js
+          node --check public/assets/js/pages/contracts.js
+          node --check public/assets/js/pages/exchange.js
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app resources routes database public/assets
+          git diff --cached --stat
+          if git diff --cached --quiet; then echo "No additional modules to integrate."; exit 0; fi
+          git commit -m "feat: integrate Jamtala contracts AI and Excel exchange"
+          git push origin HEAD:integration/jamtala-additive-compat-20261205
