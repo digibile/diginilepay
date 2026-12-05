@@ -139,8 +139,13 @@ jobs:
 
           """
               s=s[:pos]+block+s[pos:]
-          import re
-          s=re.sub(r'<script>\\s*\\(\\(\\) => \\{.*?</script>', '<script src="<?= e(asset(\'js/home-slider.js\')) ?>" defer></script>', s, flags=re.S)
+          script_start=s.find("<script>\\n(() => {")
+          if script_start >= 0:
+              script_end=s.find("</script>", script_start)
+              if script_end < 0:
+                  raise SystemExit("Unclosed homepage slider script.")
+              script_end += len("</script>")
+              s=s[:script_start] + """<script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>""" + s[script_end:]
           p.write_text(s)
           PY
 
