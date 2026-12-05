@@ -139,7 +139,7 @@ jobs:
 
           """
               s=s[:pos]+block+s[pos:]
-          script_start=s.find("<script>\\n(() => {")
+          script_start=s.find("<script>", s.find("data-jamtala-slides"))
           if script_start >= 0:
               script_end=s.find("</script>", script_start)
               if script_end < 0:
