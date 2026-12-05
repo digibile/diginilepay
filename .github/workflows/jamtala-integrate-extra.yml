@@ -23,6 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "Starting the additional Jamtala module integration."
           TMP="$(mktemp -d)"
           trap 'rm -rf "$TMP"' EXIT
           unzip -q jamtala.ir.zip -d "$TMP"
