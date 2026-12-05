@@ -1,0 +1,247 @@
+name: Integrate compatible Jamtala modules
+
+on:
+  push:
+    branches:
+      - integration/jamtala-additive-compat-20261205
+    paths:
+      - '.github/workflows/jamtala-integrate-safe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract and merge additive modules only
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          unzip -q jamtala.ir.zip -d "$TMP"
+          BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
+          test -n "$BOOTSTRAP"
+          SRC="$(dirname "$(dirname "$BOOTSTRAP")")"
+          ASSETS="$(find "$TMP" -type d -path '*/public_html/assets' -print -quit)"
+          test -n "$ASSETS"
+
+          copy_file() {
+            local rel="$1"
+            test -f "$SRC/$rel"
+            mkdir -p "$(dirname "$rel")"
+            cp "$SRC/$rel" "$rel"
+          }
+
+          # New backend modules and their direct dependencies only.
+          for f in \
+            app/Core/SheetReader.php \
+            app/Core/SheetWriter.php \
+            app/Modules/Site/AiHubController.php \
+            app/Modules/Site/ChecklistController.php \
+            app/Modules/Site/ExchangeController.php \
+            app/Modules/Site/SlideController.php \
+            app/Modules/Lending/ContractController.php \
+            app/Services/AiService.php \
+            app/Services/ChecklistService.php \
+            app/Services/DataExchange.php \
+            app/Services/SlideService.php \
+            app/Modules/Site/SiteController.php \
+            app/Modules/Lending/CustomerController.php \
+            app/Modules/Lending/LoanController.php \
+            app/Modules/Site/GoLiveController.php \
+            resources/views/ai-hub/index.php \
+            resources/views/checklists/index.php \
+            resources/views/components/checklist-panel.php \
+            resources/views/contracts/index.php \
+            resources/views/contracts/templates.php \
+            resources/views/exchange/index.php \
+            resources/views/slides/index.php \
+            resources/views/customers/show.php \
+            resources/views/loans/show.php \
+            resources/views/golive/index.php \
+            routes/parts/v1048.php \
+            routes/parts/exchange.php \
+            database/migrations/095_slides_checklists.sql \
+            database/migrations/097_exchange_menu.sql; do
+            copy_file "$f"
+          done
+
+          # Keep the existing contract preview data contract while adding the new issued-contract list action.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/Modules/Lending/ContractController.php")
+          s = p.read_text()
+          s = s.replace("'sample' => ContractService::sample(),", "'preview' => ContractService::render((string) $e['active']['body'], ContractService::sample()),")
+          p.write_text(s)
+          PY
+
+          # Add page assets from the archive without replacing the current shared styles/scripts.
+          for f in \
+            css/components/listview.css \
+            css/pages/ai-hub.css \
+            css/pages/checklists.css \
+            css/pages/contracts.css \
+            css/pages/exchange.css \
+            css/pages/slides.css \
+            js/checklist.js \
+            js/lv.js \
+            js/pages/contracts.js \
+            js/pages/exchange.js; do
+            test -f "$ASSETS/$f"
+            mkdir -p "public/assets/$(dirname "$f")"
+            cp "$ASSETS/$f" "public/assets/$f"
+          done
+
+          # Shared list/checklist behavior is loaded by the existing app layout.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("resources/layouts/app.php")
+          s = p.read_text()
+          css = '<link rel="stylesheet" href="<?= e(asset(\\'css/components/listview.css\\')) ?>">'
+          anchor = '<link rel="stylesheet" href="<?= e(asset(\\'css/components/pro.css\\')) ?>">'
+          if css not in s:
+              if anchor not in s: raise SystemExit("app layout CSS anchor not found")
+              s = s.replace(anchor, anchor + "\\n    " + css, 1)
+          js = '<script src="<?= e(asset(\\'js/lv.js\\')) ?>" defer></script>\\n<script src="<?= e(asset(\\'js/checklist.js\\')) ?>" defer></script>'
+          anchor_js = '<script src="<?= e(asset(\\'js/tables.js\\')) ?>" defer></script>'
+          if "asset('js/lv.js')" not in s:
+              if anchor_js not in s: raise SystemExit("app layout JS anchor not found")
+              s = s.replace(anchor_js, anchor_js + "\\n" + js, 1)
+          p.write_text(s)
+          PY
+
+          # Public home slider is additive: preserve the existing search, hero and calculator.
+          mkdir -p public/assets/css/components public/assets/js
+          cat > public/assets/css/components/home-slider.css <<'CSS'
+          .home-slides{padding:24px 0 36px}
+          .home-slides .slider{position:relative;overflow:hidden;border-radius:26px;box-shadow:0 24px 50px -30px rgba(15,20,36,.5)}
+          .home-slides .slider__track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+          .home-slides .slider__track::-webkit-scrollbar{display:none}
+          .home-slides .slide{position:relative;flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:24px;min-height:320px;padding:clamp(24px,5vw,56px);color:#fff;background:linear-gradient(125deg,#4f46e5,#7c3aed);overflow:hidden}
+          .home-slides .slide--emerald{background:linear-gradient(125deg,#047857,#14b8a6)}
+          .home-slides .slide--amber{background:linear-gradient(125deg,#b45309,#f59e0b)}
+          .home-slides .slide--rose{background:linear-gradient(125deg,#be123c,#f472b6)}
+          .home-slides .slide--slate{background:linear-gradient(125deg,#0f172a,#334155)}
+          .home-slides .slide__bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+          .home-slides .slide--img:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,14,30,.8),rgba(10,14,30,.2));z-index:1}
+          .home-slides .slide__copy,.home-slides .slide__art{position:relative;z-index:2}
+          .home-slides .slide__copy{display:grid;gap:16px;justify-items:start}
+          .home-slides .slide h2{font-size:clamp(1.5rem,3.8vw,2.7rem);line-height:1.5;font-weight:900;color:#fff;margin:0}
+          .home-slides .slide__lead{font-size:1rem;line-height:1.9;max-width:52ch;margin:0}
+          .home-slides .slide__art{display:grid;place-items:center;min-height:180px}
+          .home-slides .slide__orb{position:absolute;width:min(100%,280px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.38),rgba(255,255,255,.06) 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+          .home-slides .slide__ico{display:grid;place-items:center;width:140px;height:140px;border-radius:32px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);box-shadow:0 20px 40px -20px rgba(0,0,0,.5);transform:rotate(-6deg)}
+          .home-slides .slide--img .slide__art{display:none}
+          .home-slides .slider__nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:#1e1b4b;cursor:pointer}
+          .home-slides .slider__nav--next{inset-inline-end:12px}.home-slides .slider__nav--prev{inset-inline-start:12px}
+          .home-slides .slider__dots{position:absolute;inset-inline:0;bottom:10px;z-index:5;display:flex;justify-content:center;gap:5px}
+          .home-slides .slider__dots button{width:26px;height:26px;border:0;background:transparent;cursor:pointer;position:relative}
+          .home-slides .slider__dots button:after{content:"";position:absolute;inset:10px 4px;border-radius:8px;background:rgba(255,255,255,.55)}
+          .home-slides .slider__dots button.is-on:after{background:#fff;inset:10px 0}
+          @media(max-width:800px){.home-slides .slide{grid-template-columns:1fr;min-height:240px;padding:24px 22px 54px}.home-slides .slide__art,.home-slides .slider__nav{display:none}.home-slides .slide h2{font-size:1.35rem}.home-slides .slide__lead{font-size:.9rem}}
+          @media(prefers-reduced-motion:reduce){.home-slides .slider__track{scroll-behavior:auto}}
+          CSS
+
+          cat > public/assets/js/home-slider.js <<'JS'
+          (function () {
+            'use strict';
+            document.querySelectorAll('[data-slider]').forEach(function (root) {
+              var track = root.querySelector('.slider__track');
+              var slides = Array.prototype.slice.call(root.querySelectorAll('.slide'));
+              var dots = Array.prototype.slice.call(root.querySelectorAll('[data-slider-dot]'));
+              if (!track || slides.length < 2) return;
+              var cur = 0, timer = null, paused = false;
+              var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              function mark(i) { cur = i; dots.forEach(function (d,k) { d.classList.toggle('is-on',k===i); d.setAttribute('aria-current',k===i?'true':'false'); }); }
+              function go(i) { i=(i+slides.length)%slides.length; slides[i].scrollIntoView({behavior:reduce?'auto':'smooth',inline:'start',block:'nearest'}); mark(i); }
+              if ('IntersectionObserver' in window) {
+                var io = new IntersectionObserver(function (entries) { entries.forEach(function (e) { if (e.isIntersecting && e.intersectionRatio>.6) mark(slides.indexOf(e.target)); }); }, {root:track,threshold:[.6]});
+                slides.forEach(function (s) { io.observe(s); });
+              }
+              var n=root.querySelector('[data-slider-next]'), p=root.querySelector('[data-slider-prev]');
+              if(n)n.addEventListener('click',function(){go(cur+1);restart();});
+              if(p)p.addEventListener('click',function(){go(cur-1);restart();});
+              dots.forEach(function(d,k){d.addEventListener('click',function(){go(k);restart();});});
+              track.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'){go(cur+1);e.preventDefault();}else if(e.key==='ArrowRight'){go(cur-1);e.preventDefault();}});
+              function stop(){if(timer){clearInterval(timer);timer=null;}}
+              function start(){if(reduce||paused||timer)return;timer=setInterval(function(){if(!document.hidden)go(cur+1);},6000);}
+              function restart(){stop();start();}
+              ['mouseenter','focusin','touchstart'].forEach(function(ev){root.addEventListener(ev,function(){paused=true;stop();},{passive:true});});
+              ['mouseleave','focusout'].forEach(function(ev){root.addEventListener(ev,function(){paused=false;start();});});
+              root.addEventListener('touchend',function(){setTimeout(function(){paused=false;start();},4000);},{passive:true});
+              mark(0);start();
+            });
+          })();
+          JS
+
+          python3 - <<'PY'
+          from pathlib import Path
+          # Load the new home slider assets only in the public site layout.
+          p = Path("resources/layouts/site.php")
+          s = p.read_text()
+          css = '<link rel="stylesheet" href="<?= e(asset(\\'css/components/home-slider.css\\')) ?>">'
+          anchor = '<link rel="stylesheet" href="<?= e(asset(\\'css/pages/site.css\\')) ?>">'
+          if css not in s:
+              if anchor not in s: raise SystemExit("site layout CSS anchor not found")
+              s = s.replace(anchor, anchor + "\\n    " + css, 1)
+          js = '<script src="<?= e(asset(\\'js/home-slider.js\\')) ?>" defer></script>'
+          if "asset('js/home-slider.js')" not in s:
+              s = s.replace("</body>", js + "\\n</body>", 1)
+          p.write_text(s)
+
+          p = Path("resources/views/site/index.php")
+          s = p.read_text()
+          marker = "</section>\\n\\n<section class=\\"trust\\""
+          markup = r'''</section>
+
+          <?php if (!empty($slides)): ?>
+          <section class="home-slides" aria-label="معرفی خدمات">
+              <div class="container">
+                  <div class="slider" data-slider role="region" aria-roledescription="carousel" aria-label="اسلایدهای صفحه اصلی">
+                      <div class="slider__track" tabindex="0">
+                          <?php $__icons = ['zap', 'scale', 'store', 'wallet', 'lock', 'cart', 'banknote', 'refresh']; foreach ($slides as $__i => $__slide): ?>
+                          <article class="slide slide--<?= e($__slide['theme']) ?><?= $__slide['image'] ? ' slide--img' : '' ?>" role="group" aria-roledescription="اسلاید" aria-label="<?= fa((string) ($__i + 1)) ?> از <?= fa((string) count($slides)) ?>">
+                              <?php if ($__slide['image']): ?><img class="slide__bg" src="<?= e($__slide['image']) ?>" alt="" loading="<?= $__i === 0 ? 'eager' : 'lazy' ?>"><?php endif; ?>
+                              <div class="slide__copy">
+                                  <h2><?= nl2br(e($__slide['title'])) ?></h2>
+                                  <?php if ($__slide['subtitle'] !== ''): ?><p class="slide__lead"><?= e($__slide['subtitle']) ?></p><?php endif; ?>
+                                  <?php if ($__slide['text'] !== '' && $__slide['url'] !== ''): ?><a class="btn btn--light btn--lg" href="<?= e($__slide['url']) ?>"><?= e($__slide['text']) ?><?= icon('arrow-left', 18) ?></a><?php endif; ?>
+                              </div>
+                              <div class="slide__art" aria-hidden="true"><span class="slide__orb"></span><span class="slide__ico"><?= icon($__icons[$__i % count($__icons)], 88) ?></span></div>
+                          </article>
+                          <?php endforeach; ?>
+                      </div>
+                      <?php if (count($slides) > 1): ?>
+                      <button class="slider__nav slider__nav--next" type="button" data-slider-next aria-label="اسلاید بعدی"><?= icon('arrow-left', 20) ?></button>
+                      <button class="slider__nav slider__nav--prev" type="button" data-slider-prev aria-label="اسلاید قبلی"><?= icon('arrow-left', 20) ?></button>
+                      <div class="slider__dots"><?php foreach ($slides as $__i => $__slide): ?><button type="button" data-slider-dot="<?= (int) $__i ?>" aria-label="اسلاید <?= fa((string) ($__i + 1)) ?>"></button><?php endforeach; ?></div>
+                      <?php endif; ?>
+                  </div>
+              </div>
+          </section>
+          <?php endif; ?>
+
+          <section class="trust"'''
+          if "data-slider" not in s:
+              if marker not in s: raise SystemExit("home hero insertion marker not found")
+              s = s.replace(marker, markup, 1)
+          p.write_text(s)
+          PY
+
+          # Commit only the integration branch; no production DB or main branch is touched.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app resources routes database public/assets
+          if git diff --cached --quiet; then
+            echo "No compatible Jamtala files were added."
+            exit 0
+          fi
+          git commit -m "feat: integrate compatible Jamtala modules"
+          git push origin HEAD:integration/jamtala-additive-compat-20261205
