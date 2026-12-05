@@ -24,6 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           TMP="$(mktemp -d)"
+          echo "Preparing sanitized source comparison."
           mkdir -p review-bundle/jamtala review-bundle/main
           unzip -q jamtala.ir.zip -d "$TMP"
           BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
