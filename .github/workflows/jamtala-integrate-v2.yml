@@ -158,10 +158,8 @@ jobs:
           from pathlib import Path
           p = Path("resources/views/site/index.php")
           s = p.read_text()
-          marker = '</section>\n\n<section class="trust"'
-          markup = r'''</section>
-
-          <?php if (!empty($slides)): ?>
+          marker = '<section class="trust"'
+          markup = r'''<?php if (!empty($slides)): ?>
           <link rel="stylesheet" href="<?= e(asset('css/components/home-slider.css')) ?>">
           <script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>
           <section class="home-slides" aria-label="معرفی خدمات">
