@@ -94,23 +94,22 @@ jobs:
           # List-view and checklist scripts are loaded only by the views that use them.
           python3 - <<'PY'
           from pathlib import Path
-          def add_once(path, marker, addition, where='before'):
+          def append_once(path, script):
               p = Path(path)
               s = p.read_text()
-              if addition.strip() not in s:
-                  if marker not in s: raise SystemExit(f"Anchor not found in {path}: {marker}")
-                  s = s.replace(marker, addition + marker if where == 'before' else marker + addition, 1)
-                  p.write_text(s)
+              if script.strip() not in s:
+                  p.write_text(s.rstrip() + "\\n" + script + "\\n")
 
-          add_once("resources/views/checklists/index.php", "<?php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>\n""", 'after')
-          add_once("resources/views/contracts/index.php", "<?php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>\n""", 'after')
-          add_once("resources/views/components/checklist-panel.php", "</section>", """\n<script src="<?= e(asset('js/checklist.js')) ?>" defer></script>""", 'after')
+          append_once("resources/views/checklists/index.php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>""")
+          append_once("resources/views/contracts/index.php", """<script src="<?= e(asset('js/lv.js')) ?>" defer></script>""")
+          append_once("resources/views/components/checklist-panel.php", """<script src="<?= e(asset('js/checklist.js')) ?>" defer></script>""")
 
           for name in ("checklists", "contracts"):
               p = Path(f"public/assets/css/pages/{name}.css")
               s = p.read_text()
               imp = "@import url('../components/listview.css');"
-              if imp not in s: p.write_text(imp + "\n" + s)
+              if imp not in s:
+                  p.write_text(imp + "\\n" + s)
           PY
 
           # Add a managed public homepage slider below the existing hero; preserve search and calculator.
