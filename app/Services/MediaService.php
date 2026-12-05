@@ -17,7 +17,7 @@ final class MediaService
     public const MAX_BYTES = 2 * 1024 * 1024;
     public const MAX_DIM = 6000;
     /** kind => [حداکثر ضلع بزرگ، کیفیت] */
-    private const KINDS = ['logo' => 480, 'product' => 960, 'gwlogo' => 240, 'page' => 1600];
+    private const KINDS = ['logo' => 480, 'product' => 960, 'gwlogo' => 240, 'page' => 1600, 'slide' => 1600];
     private const TYPES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
 
     public static function dir(int $companyId): string

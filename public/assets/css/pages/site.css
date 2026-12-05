@@ -422,3 +422,19 @@
 .admin-strip { background: var(--c-primary-d, #3b3bb3); color: #fff; padding: 8px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: .86rem; }
 .admin-strip a { color: #fff; font-weight: 700; text-decoration: underline; }
 [hidden] { display: none !important; }
+
+/* Jamtala-managed homepage slides, additive to the existing hero */
+.jamtala-slider{padding:18px 0 28px}
+.jamtala-slider__item{position:relative;min-height:210px;padding:clamp(24px,4vw,48px);border-radius:24px;overflow:hidden;color:#fff;background:linear-gradient(120deg,#3730a3,#7c3aed);display:flex;align-items:center}
+.jamtala-slider__item[hidden]{display:none}
+.jamtala-slider__item--emerald{background:linear-gradient(120deg,#047857,#14b8a6)}
+.jamtala-slider__item--amber{background:linear-gradient(120deg,#b45309,#f59e0b)}
+.jamtala-slider__item--rose{background:linear-gradient(120deg,#be123c,#f472b6)}
+.jamtala-slider__item--slate{background:linear-gradient(120deg,#0f172a,#334155)}
+.jamtala-slider__item img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28}
+.jamtala-slider__item>div{position:relative;max-width:680px}
+.jamtala-slider__item h2{font-size:clamp(22px,3vw,34px);margin:0 0 10px}
+.jamtala-slider__item p{line-height:1.9;margin:0 0 18px}
+.jamtala-slider__controls{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:12px}
+.jamtala-slider__controls button{border:1px solid var(--c-border);border-radius:50%;width:36px;height:36px;background:var(--c-surface);cursor:pointer}
+@media(max-width:640px){.jamtala-slider__item{min-height:190px}}

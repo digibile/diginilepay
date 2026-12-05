@@ -19,8 +19,21 @@ final class ContractController extends Controller
         $issued = (int) DB::scalar('SELECT COUNT(*) FROM loan_contracts WHERE company_id = ?', [$this->cid()]);
         $this->view('contracts/templates', [
             'title' => 'قالب قرارداد', 'active' => $e['active'], 'versions' => $versions, 'issued' => $issued,
-            'preview' => ContractService::render((string) $e['active']['body'], ContractService::sample()),
+            'sample' => ContractService::sample(),
         ], 'contracts');
+    }
+
+    /** فهرست قراردادهای صادرشده + تسهیلات بدون قرارداد (برای صدور سریع) */
+    public function index(): void
+    {
+        $cid = $this->cid();
+        $rows = DB::all('SELECT lc.id, lc.loan_id, lc.issued_at, v.version, c.full_name, l.principal, l.status FROM loan_contracts lc
+            JOIN contract_versions v ON v.id = lc.version_id JOIN loans l ON l.id = lc.loan_id JOIN customers c ON c.id = l.customer_id
+            WHERE lc.company_id = ? ORDER BY lc.id DESC LIMIT 500', [$cid]);
+        $missing = DB::all("SELECT l.id, l.principal, l.status, c.full_name FROM loans l JOIN customers c ON c.id = l.customer_id
+            WHERE l.company_id = ? AND l.status IN ('active','closed') AND NOT EXISTS (SELECT 1 FROM loan_contracts x WHERE x.loan_id = l.id) ORDER BY l.id DESC LIMIT 100", [$cid]);
+        $this->view('contracts/index', ['title' => 'فهرست قراردادها', 'rows' => $rows, 'missing' => $missing,
+            'active' => ContractService::ensure($cid, Auth::id())['active']], 'contracts');
     }
 
     public function save(): void

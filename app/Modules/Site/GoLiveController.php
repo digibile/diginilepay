@@ -52,6 +52,6 @@ final class GoLiveController extends Controller
         foreach ($checks as $c) {
             $n[$c['state']]++;
         }
-        $this->view('golive/index', ['title' => 'چک‌لیست راه‌اندازی', 'checks' => $checks, 'n' => $n], 'golive');
+        $this->view('golive/index', ['custom' => \App\Services\ChecklistService::forRef($this->cid(), 'general', 0), 'title' => 'چک‌لیست راه‌اندازی', 'checks' => $checks, 'n' => $n], 'golive');
     }
 }

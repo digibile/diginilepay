@@ -43,6 +43,7 @@ final class SiteController extends Controller
             ] : ['merchants' => 0, 'products' => 0, 'plans' => 0],
             'quote' => $quote, 'planId' => $planId, 'amount' => $amount,
             'contact' => $c = ($company ? SiteContent::get($company['id']) : SiteContent::get(0)),
+            'slides' => \App\Services\SlideService::visible($company['id'] ?? 0, $c),
             'copy' => $c, 'faq' => $company ? SiteContent::faq($company['id']) : SiteContent::DEFAULT_FAQ,
             'loggedIn' => \App\Core\Auth::check(),
             'logo' => $company ? \App\Services\MediaService::url($company['id'], 'logo') : null,

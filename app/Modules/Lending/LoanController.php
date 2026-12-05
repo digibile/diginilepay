@@ -195,6 +195,7 @@ final class LoanController extends Controller
             'guarantors' => DB::all('SELECT * FROM loan_guarantors WHERE loan_id = ? AND company_id = ? ORDER BY id', [$loan['id'], $this->cid()]),
             'needGuarantor' => CreditService::guarantorMissing($this->cid(), (int) $loan['id'], (int) $loan['principal']),
             'contract' => \App\Services\ContractService::get($this->cid(), (int) $loan['id']),
+            'checklists' => \App\Services\ChecklistService::forRef($this->cid(), 'loan', (int) $loan['id']),
             'hasOrder' => (bool) DB::scalar('SELECT 1 FROM orders WHERE loan_id = ? AND company_id = ?', [$loan['id'], $this->cid()]),
             'canDecide' => $loan['status'] === 'pending' && Auth::can('loans.decide') && (int) $loan['requested_by'] !== Auth::id(),
         ], 'loans');
