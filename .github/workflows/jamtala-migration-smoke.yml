@@ -71,18 +71,28 @@ jobs:
           MYSQL_PWD: root
         run: |
           set -euo pipefail
-          mysql --protocol=tcp -h127.0.0.1 -uroot digibilepay_test --batch --skip-column-names <<'SQL'
-          SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='home_slides';
-          SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='checklists';
-          SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='checklist_progress';
-          SELECT COUNT(*) = 2 FROM information_schema.columns WHERE table_schema='digibilepay_test' AND table_name='agents' AND column_name IN ('business_name','phone');
-          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='home-slides';
-          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='checklists';
-          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='exchange';
-          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='contracts';
-          SELECT COUNT(*) = 1 FROM menu_items WHERE menu_key='ai-hub';
-          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='095_slides_checklists.sql';
-          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='096_agent_business.sql';
-          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='097_exchange_menu.sql';
-          SELECT COUNT(*) = 1 FROM schema_migrations WHERE version='099_jamtala_additional_menu.sql';
-          SQL
+          check() {
+            local label="$1"
+            local query="$2"
+            local expected="$3"
+            local actual
+            actual="$(mysql --protocol=tcp -h127.0.0.1 -uroot digibilepay_test --batch --skip-column-names -e "$query")"
+            if [ "$actual" != "$expected" ]; then
+              echo "FAIL: $label (expected $expected, got $actual)"
+              exit 1
+            fi
+            echo "PASS: $label"
+          }
+          check "home_slides table" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='home_slides'" 1
+          check "checklists table" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='checklists'" 1
+          check "checklist_progress table" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='digibilepay_test' AND table_name='checklist_progress'" 1
+          check "agent business columns" "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='digibilepay_test' AND table_name='agents' AND column_name IN ('business_name','phone')" 2
+          check "home slides menu" "SELECT COUNT(*) FROM menu_items WHERE menu_key='home-slides'" 1
+          check "checklists menu" "SELECT COUNT(*) FROM menu_items WHERE menu_key='checklists'" 1
+          check "exchange menu" "SELECT COUNT(*) FROM menu_items WHERE menu_key='exchange'" 1
+          check "contracts menu" "SELECT COUNT(*) FROM menu_items WHERE menu_key='contracts'" 1
+          check "AI hub menu" "SELECT COUNT(*) FROM menu_items WHERE menu_key='ai-hub'" 1
+          check "migration 095 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='095_slides_checklists.sql'" 1
+          check "migration 096 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='096_agent_business.sql'" 1
+          check "migration 097 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='097_exchange_menu.sql'" 1
+          check "migration 099 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='099_jamtala_additional_menu.sql'" 1
