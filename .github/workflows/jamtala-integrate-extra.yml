@@ -30,8 +30,9 @@ jobs:
           BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
           test -n "$BOOTSTRAP"
           SRC="$(dirname "$(dirname "$BOOTSTRAP")")"
-          ASSETS="$(find "$TMP" -type d -path '*/public_html/assets' -print -quit)"
-          test -n "$ASSETS"
+          ASSET_FILE="$(find "$TMP" -type f -path '*/assets/css/pages/exchange.css' -print -quit)"
+          test -n "$ASSET_FILE"
+          ASSETS="$(dirname "$(dirname "$(dirname "$ASSET_FILE")")")"
 
           copy_file() {
             local rel="$1"
