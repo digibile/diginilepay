@@ -22,6 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           TMP="$(mktemp -d)"
+          echo "Preparing sanitized review-only source bundle."
           mkdir -p review-bundle
           unzip -q jamtala.ir.zip -d "$TMP"
           BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
