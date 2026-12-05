@@ -549,8 +549,15 @@ final class UpdateService
             if (function_exists('opcache_reset')) {
                 @opcache_reset();
             }
-            $applied = Migrator::run(BASE_PATH . '/database/migrations');
-            $say($applied ? 'مهاجرت‌های اجراشده: ' . implode(', ', $applied) : 'مهاجرت تازه‌ای لازم نبود.');
+            $packageIsOlder = version_compare((string) $m['version'], \\App\\Core\\Version::CURRENT) < 0;
+            if ($mode === 'downgrade' || ($mode === 'reinstall' && $packageIsOlder)) {
+                // A code downgrade must never replay pending migrations left by a newer release.
+                // Database schema and user data remain forward-only; no reverse migration is attempted.
+                $say('به‌دلیل انتخاب نسخه‌ی قدیمی‌تر، مهاجرت دیتابیس اجرا نشد و هیچ جدول یا داده‌ای حذف/معکوس نشد.');
+            } else {
+                $applied = Migrator::run(BASE_PATH . '/database/migrations');
+                $say($applied ? 'مهاجرت‌های اجراشده: ' . implode(', ', $applied) : 'مهاجرت تازه‌ای لازم نبود.');
+            }
             // بازبینی نهایی: همه‌ی PHPهای نصب‌شده همچنان قابل‌تجزیه‌اند
             foreach ($changes as $f) {
                 if ($f['php']) {
