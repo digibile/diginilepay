@@ -8,10 +8,12 @@ use App\Core\Controller;
 use App\Core\UserError;
 use App\Services\DataExchange;
 
-/** مرکز ورودی/خروجی داده (Excel/CSV): فایل نمونه، خروجی کامل، درون‌ریزی با آپلود تکه‌ای بدون سقف حجم از سوی برنامه. */
+/** مرکز ورودی/خروجی داده (Excel/CSV): فایل نمونه، خروجی کامل، درون‌ریزی با آپلود تکه‌ای با سقف ایمن ۱۰۰ مگابایت برای هر فایل. */
 final class ExchangeController extends Controller
 {
     private const CHUNK = 524288;
+    private const MAX_BYTES = 104857600;
+    private const MAX_CHUNKS = 200;
 
     private static function dir(string $sub = ''): string
     {
@@ -47,7 +49,7 @@ final class ExchangeController extends Controller
         if (!$ents) {
             throw new \App\Core\HttpException(403);
         }
-        $this->view('exchange/index', ['title' => 'ورودی و خروجی داده (Excel)', 'ents' => $ents, 'result' => null, 'chunk' => self::CHUNK, 'sel' => '', 'errToken' => ''], 'exchange');
+        $this->view('exchange/index', ['title' => 'ورودی و خروجی داده (Excel)', 'ents' => $ents, 'result' => null, 'chunk' => self::CHUNK, 'maxBytes' => self::MAX_BYTES, 'sel' => '', 'errToken' => ''], 'exchange');
     }
 
     public function template(array $p): never
@@ -124,7 +126,7 @@ final class ExchangeController extends Controller
         $i = (int) ($_POST['i'] ?? -1);
         $n = (int) ($_POST['n'] ?? 0);
         $f = $_FILES['part'] ?? null;
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n) {
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n || $n > self::MAX_CHUNKS) {
             $this->json(['ok' => false, 'error' => 'پارامتر آپلود نامعتبر است.']);
         }
         if (!is_array($f) || (int) ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
@@ -155,7 +157,7 @@ final class ExchangeController extends Controller
         $id = (string) ($_POST['id'] ?? '');
         $n = (int) ($_POST['n'] ?? 0);
         $size = (int) ($_POST['size'] ?? 0);
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1 || $n > self::MAX_CHUNKS || $size < 1 || $size > self::MAX_BYTES || $n !== max(1, (int) ceil($size / self::CHUNK))) {
             $this->json(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
         }
         $dir = self::dir('up-' . Auth::companyId() . '-' . $id);
@@ -174,7 +176,7 @@ final class ExchangeController extends Controller
             @unlink($part);
         }
         fclose($out);
-        if ($size > 0 && $sum !== $size) {
+        if ($sum > self::MAX_BYTES || $sum !== $size) {
             @unlink($dst);
             $this->json(['ok' => false, 'error' => 'اندازه‌ی فایل دریافتی با فایل اصلی نمی‌خواند؛ دوباره آپلود کنید.']);
         }
@@ -196,6 +198,9 @@ final class ExchangeController extends Controller
             $f = $_FILES['file'] ?? null;
             if (!is_array($f) || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
                 $this->fail('/exchange', ['فایل را انتخاب کنید (یا آپلود تکه‌ای کامل نشده است).']);
+            }
+            if ((int) ($f['size'] ?? 0) < 1 || (int) $f['size'] > self::MAX_BYTES) {
+                $this->fail('/exchange', ['حداکثر حجم مجاز هر فایل ۱۰۰ مگابایت است.']);
             }
             $uid = bin2hex(random_bytes(16));
             $dir = self::dir('up-' . Auth::companyId() . '-' . $uid);
@@ -220,7 +225,7 @@ final class ExchangeController extends Controller
             @unlink($errFile);
             $errToken = '';
         }
-        $this->view('exchange/index', ['title' => 'ورودی و خروجی داده (Excel)', 'ents' => $this->allowed(), 'result' => $result + ['apply' => $apply, 'entity' => $slug, 'label' => $ent['label'], 'upload_id' => $uid], 'chunk' => self::CHUNK, 'sel' => $slug, 'errToken' => $errToken], 'exchange');
+        $this->view('exchange/index', ['title' => 'ورودی و خروجی داده (Excel)', 'ents' => $this->allowed(), 'result' => $result + ['apply' => $apply, 'entity' => $slug, 'label' => $ent['label'], 'upload_id' => $uid], 'chunk' => self::CHUNK, 'maxBytes' => self::MAX_BYTES, 'sel' => $slug, 'errToken' => $errToken], 'exchange');
     }
 
     /** دانلود گزارش خطای آخرین درون‌ریزی (CSV) */
