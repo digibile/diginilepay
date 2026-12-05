@@ -15,6 +15,7 @@ on:
       - 'database/migrations/097_exchange_menu.sql'
       - 'database/migrations/099_jamtala_additional_menu.sql'
       - 'database/migrations/100_checklist_item_key_length.sql'
+      - 'database/tests/checklist_progress_behavior.php'
       - 'bin/migrate.php'
       - '.github/workflows/jamtala-migration-smoke.yml'
   workflow_dispatch:
@@ -99,6 +100,11 @@ jobs:
           check "migration 099 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='099_jamtala_additional_menu.sql'" 1
           check "migration 100 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='100_checklist_item_key_length.sql'" 1
           check "checklist item key length" "SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.columns WHERE table_schema='digibilepay_test' AND table_name='checklist_progress' AND column_name='item_key'" 32
+
+      - name: Verify checklist progress behavior
+        run: |
+          set -euo pipefail
+          php database/tests/checklist_progress_behavior.php
 
       - name: Smoke-test login and integrated routes
         shell: bash
