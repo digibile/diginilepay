@@ -88,6 +88,8 @@ jobs:
           required = {
               "app/Core/Version.php", "app/bootstrap.php", "routes/web.php",
               "app/Services/UpdateService.php", "app/Modules/Site/UpdateController.php",
+              "app/Core/App.php", "app/Core/helpers.php", "routes/parts/updates.php", "routes/web.php",
+              "resources/views/updates/index.php", "public/assets/css/pages/updates.css",
               "app/Modules/Site/AssetServer.php", "app/Modules/Site/DpToolsController.php",
               "app/Modules/Site/LegacyModuleController.php", "app/Modules/Site/MaintenanceController.php",
               "app/Modules/Site/ModuleController.php", "app/Services/LegacyModules.php",
