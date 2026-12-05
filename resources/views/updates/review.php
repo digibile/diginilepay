@@ -19,7 +19,7 @@ $m = $r['manifest'];
     <form class="form" method="post" action="/updates/install" data-confirm="عملیات انتخاب‌شده اجرا شود؟"><?= csrf_field() ?><input type="hidden" name="t" value="<?= e($t) ?>">
         <div class="field"><label for="upd_mode">نوع عملیات</label><select class="input" id="upd_mode" name="mode" required>
             <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') > 0): ?><option value="upgrade" selected>ارتقا به نسخه‌ی جدیدتر</option>
-            <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option><option value="reinstall">نصب مجدد همین نسخه</option>
+            <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option>
             <?php else: ?><option value="downgrade" selected>بازگشت آگاهانه به نسخه‌ی قدیمی‌تر</option><?php endif; ?>
             <option value="reinstall">نصب مجدد صریح بسته‌ی انتخابی (هر شماره نسخه)</option>
         </select></div>
