@@ -1,0 +1,78 @@
+name: Jamtala source compatibility audit
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'jamtala.ir.zip'
+      - 'jamtala_jamtalair_1796483918.sql.gz'
+      - 'app/**'
+      - 'database/migrations/**'
+      - 'routes/**'
+      - 'resources/**'
+      - '.github/workflows/jamtala-source-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, gd, mbstring, pdo_mysql, zip
+          coverage: none
+      - name: Validate source archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s jamtala.ir.zip
+          test -s jamtala_jamtalair_1796483918.sql.gz
+          unzip -tq jamtala.ir.zip
+          gzip -t jamtala_jamtalair_1796483918.sql.gz
+          echo "Jamtala ZIP and compressed database dump are structurally valid."
+      - name: Lint extracted Jamtala PHP source and compare migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          unzip -q jamtala.ir.zip -d "$TMP"
+          BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
+          if [ -z "$BOOTSTRAP" ]; then
+            echo "Could not locate app/bootstrap.php in Jamtala archive."
+            exit 1
+          fi
+          SOURCE_ROOT="$(dirname "$(dirname "$BOOTSTRAP")")"
+          echo "Detected source root: ${SOURCE_ROOT#"$TMP"/}"
+          count=0
+          while IFS= read -r -d '' file; do
+            php -l "$file" >/dev/null
+            count=$((count + 1))
+          done < <(find "$SOURCE_ROOT" -type f -name '*.php' -not -path '*/vendor/*' -not -path '*/storage/*' -print0)
+          echo "Jamtala PHP syntax OK: $count files"
+
+          SRC_MIGRATIONS="$SOURCE_ROOT/database/migrations"
+          DST_MIGRATIONS="$GITHUB_WORKSPACE/database/migrations"
+          if [ ! -d "$SRC_MIGRATIONS" ]; then
+            echo "Archive migrations directory not found at expected source root."
+            exit 1
+          fi
+          echo "=== Migrations present only in Jamtala archive ==="
+          comm -23 <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) <(find "$DST_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) || true
+          echo "=== Migrations present only in current integration tree ==="
+          comm -13 <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) <(find "$DST_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) || true
+
+          echo "=== Same-name migration content differences ==="
+          while IFS= read -r file; do
+            if [ -f "$DST_MIGRATIONS/$file" ] && ! cmp -s "$SRC_MIGRATIONS/$file" "$DST_MIGRATIONS/$file"; then
+              echo "$file"
+            fi
+          done < <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort)
