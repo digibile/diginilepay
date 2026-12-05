@@ -39,13 +39,23 @@ jobs:
             echo "Archive is unexpectedly small ($FILE_COUNT entries)." >&2
             exit 1
           fi
-          unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | grep -Eq '(^|/)index.php$'
+          unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | grep -Eq '(^|/)index.php          if-no-files-found: error
+          retention-days: 14
+
+
+          # Publish a detached SHA256 file so the downloaded installer can be verified.
+          cd "$GITHUB_WORKSPACE/dist"
+          sha256sum diginilepay-enhanced-cpanel.zip > diginilepay-enhanced-cpanel.zip.sha256
+          sha256sum --check diginilepay-enhanced-cpanel.zip.sha256
+
           echo "Packaged $FILE_COUNT entries:"
-          ls -lh "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip"
-      - name: Upload deployment ZIP
+          ls -lh "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip.sha256"
+      - name: Upload deployment ZIP and SHA256
         uses: actions/upload-artifact@v4
         with:
           name: diginilepay-enhanced-cpanel
-          path: dist/diginilepay-enhanced-cpanel.zip
+          path: |
+            dist/diginilepay-enhanced-cpanel.zip
+            dist/diginilepay-enhanced-cpanel.zip.sha256
           if-no-files-found: error
           retention-days: 14
