@@ -127,6 +127,8 @@ jobs:
               "version": version,
               "package_type": "admin-update",
               "format_version": 2,
+              "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "source_ref": os.environ.get("GITHUB_REF_NAME", ""),
               "description": f"بسته کامل به‌روزرسانی DigiBilePay نسخه {version}؛ بدون تنظیمات محرمانه و داده‌های اجرایی.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
