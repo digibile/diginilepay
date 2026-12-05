@@ -44,7 +44,7 @@ use App\Modules\Reports\ReportController;
 return static function (Router $r): void {
     $r->get('/', [SiteController::class, 'index'], null, true);
     $r->get('/calc', [SiteController::class, 'calc'], null, true);
-    $r->get('/_version', [\\App\\Modules\\Site\\MaintenanceController::class, 'version'], null, true);
+    $r->get('/_version', [\App\\Modules\\Site\\MaintenanceController::class, 'version'], null, true);
     $r->post('/apply', [SiteController::class, 'apply'], null, true);
     $r->get('/shops', [PublicController::class, 'shops'], null, true);
     $r->get('/shop/{id}', [PublicController::class, 'shop'], null, true);
