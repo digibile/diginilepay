@@ -96,3 +96,32 @@ jobs:
           check "migration 096 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='096_agent_business.sql'" 1
           check "migration 097 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='097_exchange_menu.sql'" 1
           check "migration 099 marker" "SELECT COUNT(*) FROM schema_migrations WHERE version='099_jamtala_additional_menu.sql'" 1
+
+      - name: Smoke-test login and integrated routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8080 -t public public/index.php >/tmp/diginilepay-smoke.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          login_code=""
+          for _ in {1..30}; do
+            login_code="$(curl -sS -o /tmp/diginilepay-login.html -w "%{http_code}" http://127.0.0.1:8080/login || true)"
+            if [ "$login_code" = "200" ]; then break; fi
+            sleep 1
+          done
+          if [ "$login_code" != "200" ]; then
+            cat /tmp/diginilepay-smoke.log
+            echo "Login route failed with HTTP $login_code"
+            exit 1
+          fi
+          echo "PASS: /login"
+
+          for path in /home-slides /checklists /contracts /ai-providers /exchange; do
+            code="$(curl -sS -o /tmp/diginilepay-route.html -w "%{http_code}" "http://127.0.0.1:8080$path" || true)"
+            case "$code" in
+              200|302|303|401|403) echo "PASS: $path (HTTP $code)" ;;
+              *) cat /tmp/diginilepay-smoke.log; echo "FAIL: $path (HTTP $code)"; exit 1 ;;
+            esac
+          done
