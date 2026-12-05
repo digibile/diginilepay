@@ -117,35 +117,34 @@ jobs:
 
           p=Path("resources/views/site/index.php")
           s=p.read_text()
-          marker="</section>\n\n<section class=\"trust\""
-          if marker not in s:
-              raise SystemExit("Homepage hero/trust anchor not found; refusing to overwrite.")
           if "data-jamtala-slides" not in s:
-              block = """</section>
-
-          <?php if (!empty($slides)): ?>
+              pos=s.find('<section class="trust"')
+              if pos < 0:
+                  raise SystemExit("Homepage trust section not found; refusing to overwrite.")
+              block = """<?php if (!empty($slides)): ?>
           <section class="jamtala-slider" data-jamtala-slides aria-label="پیشنهادهای ویژه">
               <div class="container">
-                  <div class="jamtala-slider__track">
-                      <?php foreach ($slides as $i => $slide): ?>
-                      <article class="jamtala-slider__item jamtala-slider__item--<?= e($slide['theme']) ?>"<?= $i ? ' hidden' : '' ?>>
-                          <?php if (!empty($slide['image'])): ?><img src="<?= e($slide['image']) ?>" alt="" loading="lazy"><?php endif; ?>
-                          <div><h2><?= e($slide['title']) ?></h2><?php if ($slide['subtitle'] !== ''): ?><p><?= e($slide['subtitle']) ?></p><?php endif; ?>
-                          <?php if ($slide['text'] !== '' && $slide['url'] !== ''): ?><a class="btn btn--light" href="<?= e($slide['url']) ?>"><?= e($slide['text']) ?></a><?php endif; ?></div>
-                      </article>
-                      <?php endforeach; ?>
-                  </div>
-                  <?php if (count($slides) > 1): ?><div class="jamtala-slider__controls"><button type="button" data-slide-prev aria-label="قبلی">‹</button><span data-slide-count>۱ / <?= fa((string) count($slides)) ?></span><button type="button" data-slide-next aria-label="بعدی">›</button></div><?php endif; ?>
+                  <?php foreach ($slides as $i => $slide): ?>
+                  <article class="jamtala-slider__item jamtala-slider__item--<?= e($slide['theme']) ?>"<?= $i ? ' hidden' : '' ?>>
+                      <?php if (!empty($slide['image'])): ?><img src="<?= e($slide['image']) ?>" alt="" loading="lazy"><?php endif; ?>
+                      <div><h2><?= e($slide['title']) ?></h2><?php if ($slide['subtitle'] !== ''): ?><p><?= e($slide['subtitle']) ?></p><?php endif; ?>
+                      <?php if ($slide['text'] !== '' && $slide['url'] !== ''): ?><a class="btn btn--light" href="<?= e($slide['url']) ?>"><?= e($slide['text']) ?></a><?php endif; ?></div>
+                  </article>
+                  <?php endforeach; ?>
+                  <?php if (count($slides) > 1): ?><div class="jamtala-slider__controls"><button type="button" data-slide-prev aria-label="قبلی">‹</button><span data-slide-count></span><button type="button" data-slide-next aria-label="بعدی">›</button></div><?php endif; ?>
               </div>
           </section>
           <script src="<?= e(asset('js/home-slider.js')) ?>" defer></script>
           <?php endif; ?>
 
-          <section class="trust\""""
-              s=s.replace(marker, block, 1)
+          """
+              s=s[:pos]+block+s[pos:]
+          import re
+          s=re.sub(r'<script>\\s*\\(\\(\\) => \\{.*?</script>', '<script src="<?= e(asset(\'js/home-slider.js\')) ?>" defer></script>', s, flags=re.S)
           p.write_text(s)
           PY
 
+          if ! grep -q 'Jamtala-managed homepage slides' public/assets/css/pages/site.css; then
           cat >> public/assets/css/pages/site.css <<'CSS'
 
           /* Jamtala-managed homepage slides, additive to the existing hero */
@@ -164,6 +163,7 @@ jobs:
           .jamtala-slider__controls button{border:1px solid var(--c-border);border-radius:50%;width:36px;height:36px;background:var(--c-surface);cursor:pointer}
           @media(max-width:640px){.jamtala-slider__item{min-height:190px}}
           CSS
+          fi
 
           rm -rf "$TMP"
           git config user.name "github-actions[bot]"
