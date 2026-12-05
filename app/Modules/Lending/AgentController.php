@@ -21,13 +21,21 @@ final class AgentController extends Controller
     {
         $name = trim($this->input('name'));
         $mobile = $this->input('mobile');
+        $businessName = trim($this->input('business_name'));
+        $phone = trim($this->input('phone'));
+
         if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
             $this->flash('error', 'نام نماینده را وارد کنید.');
         } elseif ($mobile !== '' && !Validator::mobile($mobile)) {
             $this->flash('error', 'شماره موبایل معتبر نیست.');
+        } elseif (mb_strlen($businessName) > 190 || mb_strlen($phone) > 20) {
+            $this->flash('error', 'نام تجاری یا تلفن ثابت بیش از حد مجاز است.');
         } else {
-            $id = DB::insert('INSERT INTO agents (company_id, name, mobile, is_active, created_at) VALUES (?, ?, ?, 1, ?)', [$this->cid(), $name, $mobile ?: null, date('Y-m-d H:i:s')]);
-            Audit::log('agent.create', 'agent', $id, ['name' => $name]);
+            $id = DB::insert(
+                'INSERT INTO agents (company_id, name, mobile, business_name, phone, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+                [$this->cid(), $name, $mobile ?: null, $businessName ?: null, $phone ?: null, date('Y-m-d H:i:s')]
+            );
+            Audit::log('agent.create', 'agent', $id, ['name' => $name, 'business_name' => $businessName]);
             $this->flash('success', 'نماینده ثبت شد.');
         }
         $this->redirect('/agents');
