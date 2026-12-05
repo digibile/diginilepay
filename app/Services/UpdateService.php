@@ -308,7 +308,7 @@ final class UpdateService
                 $res['errors'][] = 'بسته‌ی جدید فاقد شناسه‌ی معتبر commit منبع است؛ بسته قابل اعتماد نیست.';
             }
             // شماره‌ی manifest باید دقیقاً با Version.php داخل همان ZIP برابر باشد.
-            if (isset($files = $m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
+            if (isset($m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
                 $versionSource = (string) $zip->getFromIndex($payload['app/Core/Version.php']);
                 if (!preg_match('/CURRENT\\s*=\\s*[\'"]([^\'"]+)[\'"]/', $versionSource, $vm) || $vm[1] !== $ver) {
                     $res['errors'][] = 'شماره‌ی نسخه‌ی manifest با app/Core/Version.php داخل ZIP یکسان نیست.';
