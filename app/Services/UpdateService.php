@@ -379,14 +379,17 @@ final class UpdateService
                 $cmp = version_compare($ver, \App\Core\Version::CURRENT);
                 $valid = match ($mode) {
                     'upgrade' => $cmp > 0,
-                    'repair', 'reinstall' => $cmp === 0,
+                    'repair' => $cmp === 0,
+                    // Explicit reinstall may reapply any package version, even if already installed.
+                    'reinstall' => true,
                     'downgrade' => $cmp < 0,
                     default => false,
                 };
                 if (!$valid) {
                     $res['errors'][] = match ($mode) {
                         'upgrade' => 'برای ارتقا، نسخه‌ی بسته باید از نسخه‌ی نصب‌شده جدیدتر باشد.',
-                        'repair', 'reinstall' => 'تعمیر یا نصب مجدد فقط برای همان نسخه‌ی نصب‌شده مجاز است.',
+                        'repair' => 'تعمیر فقط برای همان نسخه‌ی نصب‌شده مجاز است.',
+                        'reinstall' => 'نصب مجدد بسته‌ی انتخابی مجاز نیست.',
                         'downgrade' => 'برای بازگشت نسخه، باید نسخه‌ی بسته قدیمی‌تر از نسخه‌ی نصب‌شده باشد.',
                         default => 'حالت نصب نامعتبر است.',
                     };
@@ -397,8 +400,8 @@ final class UpdateService
             }
             if ($mode === 'preview' && preg_match('/^\\d+\\.\\d+\\.\\d+$/', $ver) && preg_match('/^\\d+\\.\\d+\\.\\d+$/', \App\Core\Version::CURRENT)) {
                 $cmp = version_compare($ver, \App\Core\Version::CURRENT);
-                if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ می‌توانید تعمیر یا نصب مجدد را انتخاب کنید.';
-                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ نصب آن فقط با انتخاب آگاهانه‌ی «بازگشت به نسخه قدیمی‌تر» انجام می‌شود.';
+                if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ تعمیر یا نصب مجدد آن مجاز است.';
+                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ می‌توانید بازگشت نسخه یا نصب مجدد صریح را انتخاب کنید. مهاجرت‌های دیتابیس به عقب برنمی‌گردند.';
             }
             if ($res['errors'] === [] && !array_filter($res['files'], static fn ($f) => $f['status'] !== 'same') && !$res['manifest']['delete']) {
                 $res['warnings'][] = 'همه‌ی فایل‌ها با نسخه‌ی فعلی یکی است؛ تغییری اعمال نمی‌شود.';
