@@ -192,3 +192,73 @@ jobs:
             sleep 2
           done
           exit 1
+
+  migration-test:
+    needs: integrate
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: jamtala_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout latest integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: integration/jamtala-additive-compat-20261205
+          fetch-depth: 0
+      - name: Install MariaDB client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
+      - name: Apply and verify additive migrations on clean MariaDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest jamtala_ci <<'SQL'
+          CREATE TABLE companies (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY
+          ) ENGINE=InnoDB;
+          CREATE TABLE agents (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY
+          ) ENGINE=InnoDB;
+          CREATE TABLE menu_items (
+            menu_key VARCHAR(64) NOT NULL PRIMARY KEY,
+            title VARCHAR(190) NOT NULL,
+            icon VARCHAR(64) NOT NULL,
+            url VARCHAR(190) NOT NULL,
+            permission VARCHAR(128) NULL,
+            sort_order INT NOT NULL,
+            section VARCHAR(64) NOT NULL
+          ) ENGINE=InnoDB;
+          SQL
+
+          for migration in \
+            database/migrations/095_slides_checklists.sql \
+            database/migrations/096_agent_business.sql \
+            database/migrations/097_exchange_menu.sql \
+            database/migrations/099_jamtala_additional_menu.sql; do
+            echo "Applying $migration"
+            mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest jamtala_ci < "$migration"
+          done
+
+          # Repeat-safe migrations must remain safe if schema was partially provisioned.
+          mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest jamtala_ci < database/migrations/096_agent_business.sql
+          mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest jamtala_ci < database/migrations/097_exchange_menu.sql
+          mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest jamtala_ci < database/migrations/099_jamtala_additional_menu.sql
+
+          tables="$(mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='jamtala_ci' AND table_name IN ('home_slides','checklists','checklist_progress')")"
+          columns="$(mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest -Nse "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='jamtala_ci' AND table_name='agents' AND column_name IN ('business_name','phone')")"
+          menus="$(mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -ptest -Nse "SELECT COUNT(*) FROM menu_items WHERE menu_key IN ('home-slides','checklists','exchange','contracts','ai-hub')")"
+          test "$tables" = "3"
+          test "$columns" = "2"
+          test "$menus" = "5"
+          echo "MariaDB migration test passed: 3 tables, 2 agent columns, 5 menu entries."
