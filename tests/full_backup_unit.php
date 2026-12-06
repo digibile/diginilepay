@@ -44,6 +44,7 @@ namespace {
     file_put_contents($root . '/storage/logs/private.log', "secret log\n");
     file_put_contents($root . '/storage/updates/pending/unreviewed.zip', "pending package\n");
     file_put_contents($root . '/app/private-key.pem', "PRIVATE KEY MUST NOT BE INCLUDED\n");
+    file_put_contents($root . '/storage/app.key', "APP KEY MUST NOT BE INCLUDED\n");
     file_put_contents($root . '/.ssh/id_ed25519', "OPENSSH PRIVATE KEY MUST NOT BE INCLUDED\n");
     file_put_contents($root . '/storage/uploads/1/.env.example', "nested env template must not be included\n");
     @symlink($root . '/app/index.php', $root . '/storage/uploads/1/symlinked.php');
@@ -75,7 +76,7 @@ namespace {
                     throw new RuntimeException('Full backup is missing ' . $required);
                 }
             }
-            foreach (['.env', 'app/private-key.pem', '.ssh/id_ed25519', 'storage/uploads/1/.env.example', 'storage/logs/private.log', 'storage/updates/pending/unreviewed.zip', 'storage/uploads/1/symlinked.php'] as $forbidden) {
+            foreach (['.env', 'app/private-key.pem', 'storage/app.key', '.ssh/id_ed25519', 'storage/uploads/1/.env.example', 'storage/logs/private.log', 'storage/updates/pending/unreviewed.zip', 'storage/uploads/1/symlinked.php'] as $forbidden) {
                 if (in_array($forbidden, $names, true)) {
                     throw new RuntimeException('Sensitive or temporary path was included: ' . $forbidden);
                 }
