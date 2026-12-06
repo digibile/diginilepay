@@ -5,13 +5,12 @@ namespace App\\Modules\\Site;
 
 use App\\Core\\Controller;
 use App\\Core\\Database as DB;
-use App\\Core\\Env;
 use App\\Services\\UpdateService;
 
 /** گزارش فقط‌خواندنی سلامت برنامه و میزبان؛ بدون اجرای فرمان سیستم یا نمایش اسرار محیطی. */
 final class SystemHealthController extends Controller
 {
-    private function readableBytes(int|false $bytes): string
+    private function readableBytes(int|float|false $bytes): string
     {
         if ($bytes === false || $bytes < 0) return 'نامشخص';
         $units = ['B', 'KB', 'MB', 'GB', 'TB'];
