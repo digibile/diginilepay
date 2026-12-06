@@ -61,7 +61,7 @@ final class DpToolsController extends Controller
             $dbOk = (int) DB::scalar('SELECT 1') === 1;
             $add('اتصال پایگاه داده', $dbOk ? 'ok' : 'bad', $dbOk ? (DB::isSqlite() ? 'SQLite پاسخ‌گو است.' : 'MySQL/MariaDB پاسخ‌گو است.') : 'پاسخ آزمایشی پایگاه داده معتبر نیست.');
         } catch (\Throwable $e) {
-            $add('اتصال پایگاه داده', 'bad', 'اتصال ناموفق: ' . mb_substr($e->getMessage(), 0, 180));
+            $add('اتصال پایگاه داده', 'bad', 'اتصال ناموفق: ' . substr($e->getMessage(), 0, 180));
         }
 
         $extensions = ['curl' => 'cURL', 'mbstring' => 'mbstring', 'openssl' => 'OpenSSL', 'fileinfo' => 'Fileinfo', 'zip' => 'ZIP', 'gd' => 'GD'];
@@ -267,16 +267,32 @@ final class DpToolsController extends Controller
         if (!Auth::can('dp.backup.manage')) {
             throw new HttpException(403);
         }
-        $f = (string) ($_GET['f'] ?? '');
-        if (!preg_match('/^backup-\d{8}-\d{6}(?:-[a-f0-9]{6})?\.sql\.gz$/', $f) || !is_file(BackupService::dir() . '/' . $f)) {
+        $name = (string) ($_GET['f'] ?? '');
+        $file = BackupService::dir() . '/' . $name;
+        $sidecar = $file . '.sha256';
+        if (!preg_match('/^backup-\\d{8}-\\d{6}(?:-[a-f0-9]{6})?\\.sql\\.gz$/', $name)
+            || is_link($file) || !is_file($file) || !is_readable($file)) {
             throw new HttpException(404);
         }
-        Audit::log('backup.download', 'backup', null, ['file' => $f]);
+        // Backups created before checksum support remain downloadable, but new sidecars are always verified.
+        if (is_file($sidecar)) {
+            if (is_link($sidecar) || !is_readable($sidecar)) {
+                throw new HttpException(404);
+            }
+            $parts = preg_split('/\\s+/', trim((string) file_get_contents($sidecar)), 2);
+            $expected = (string) ($parts[0] ?? '');
+            $actual = (string) @hash_file('sha256', $file);
+            if (!preg_match('/^[a-f0-9]{64}$/i', $expected) || $actual === '' || !hash_equals(strtolower($expected), strtolower($actual))) {
+                throw new HttpException(404);
+            }
+        }
+        Audit::log('backup.download', 'backup', null, ['file' => $name]);
         header('Content-Type: application/gzip');
-        header('Content-Disposition: attachment; filename="' . $f . '"');
-        header('Content-Length: ' . filesize(BackupService::dir() . '/' . $f));
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        header('Content-Length: ' . filesize($file));
         header('X-Content-Type-Options: nosniff');
-        readfile(BackupService::dir() . '/' . $f);
+        header('Cache-Control: private, no-store');
+        readfile($file);
         exit;
     }
 
