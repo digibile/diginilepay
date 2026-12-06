@@ -157,7 +157,7 @@ final class FullBackupService
             return false;
         }
         $base = basename($path);
-        if ($base === '.env.example') {
+        if ($path === '.env.example') {
             return true;
         }
         if ($base === '.env' || str_starts_with($base, '.env.')) {
@@ -165,7 +165,7 @@ final class FullBackupService
         }
         $parts = explode('/', $path);
         foreach ($parts as $part) {
-            if ($part === '.git' || $part === 'node_modules') {
+            if (in_array($part, ['.git', 'node_modules', '.ssh', '.gnupg', '.aws'], true)) {
                 return false;
             }
         }
