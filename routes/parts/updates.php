@@ -21,7 +21,11 @@ return static function (\App\Core\Router $r): void {
     $r->post('/updates/local', [$c, 'local'], 'system.update');
     $r->get('/updates/review', [$c, 'review'], 'system.update');
     $r->post('/updates/install', [$c, 'install'], 'system.update');
-    $r->get('/updates/{id}/package', [$c, 'downloadPackage'], 'system.update');
+    if (method_exists($c, 'downloadPackage')) {
+        // نسخه‌های قدیمی‌تر این متد را ندارند؛ در درخواست نصب، کلاس کنترلر از قبل بارگذاری شده است.
+        // مسیر پس از شروع درخواست بعدی و بارگذاری نسخه‌ی جدید کنترلر فعال می‌شود.
+        $r->get('/updates/{id}/package', [$c, 'downloadPackage'], 'system.update');
+    }
     $r->get('/updates/{id}', [$c, 'show'], 'system.update');
     $r->post('/updates/{id}/rollback', [$c, 'rollback'], 'system.update');
 };
