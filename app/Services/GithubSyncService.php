@@ -215,8 +215,9 @@ final class GithubSyncService
         $scan = self::scan();
         $diff = [];
         foreach ($scan['items'] as $item) $diff[$item['path']] = $item;
-        $selected = array_values(array_unique(array_filter($selected, 'is_string')));
-        if (count($selected) !== count(array_unique($selected))) throw new \RuntimeException('فهرست فایل‌های انتخابی تکراری است.');
+        $rawSelected = $selected;
+        $selected = array_values(array_filter($selected, 'is_string'));
+        if (count($selected) !== count($rawSelected) || count($selected) !== count(array_unique($selected))) throw new \RuntimeException('فهرست فایل‌های انتخابی نامعتبر یا تکراری است.');
         $tree = [];
         foreach ($selected as $path) {
             if (!isset($diff[$path], $local[$path]) || !self::allowed($path)) throw new \RuntimeException('فایل انتخاب‌شده دیگر در اختلاف‌های مجاز نیست: ' . basename($path));
