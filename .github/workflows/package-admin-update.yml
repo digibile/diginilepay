@@ -131,6 +131,8 @@ jobs:
               if result.returncode:
                   raise SystemExit(f"PHP syntax check failed for {path}: {result.stderr or result.stdout}")
           print(f"PHP_LINT_OK={len(php_files)}")
+          subprocess.run(["php", "tests/update-mode-unit.php"], check=True)
+          print("INCREMENTAL_UPDATE_POLICY_TESTS=OK")
           if not files or len(files) > 2000:
               raise SystemExit(f"Invalid payload file count: {len(files)}")
           if any("vamcity" in p.lower() or "/legacy/" in p.lower() for p in files):

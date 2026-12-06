@@ -430,7 +430,7 @@ final class UpdateService
                     continue;
                 }
                 $status = !is_file($dest) ? 'new' : (hash_file('sha256', $dest) === hash('sha256', $data) ? 'same' : 'changed');
-                $action = self::fileAction($mode, $ver, \\App\\Core\\Version::CURRENT, $status);
+                $action = self::fileAction($mode, $ver, \App\Core\Version::CURRENT, $status);
                 $displayStatus = $action === 'protect' ? 'protected' : $status;
                 $res['files'][] = ['path' => $p, 'status' => $displayStatus, 'source_status' => $status, 'action' => $action, 'php' => str_ends_with($p, '.php')];
                 if (str_starts_with($p, 'database/migrations/') && $action !== 'protect') {
@@ -442,7 +442,7 @@ final class UpdateService
                     $res['errors'][] = 'فایل اضافه‌ی بدون ثبت در manifest: ' . self::safe($p);
                 }
             }
-            $allowDeletes = self::shouldDeleteFiles($mode, $ver, \\App\\Core\\Version::CURRENT);
+            $allowDeletes = self::shouldDeleteFiles($mode, $ver, \App\Core\Version::CURRENT);
             if (!$allowDeletes && !empty($m['delete'])) {
                 $res['warnings'][] = 'فرمان‌های حذف بسته قدیمی نادیده گرفته شدند؛ فایل‌های فعلی سامانه حفظ می‌شوند.';
             }
@@ -461,7 +461,7 @@ final class UpdateService
                     }
                 }
             }
-            $res['migrations'] = \\App\\Core\\Migrator::pendingNames($res['migrations']);
+            $res['migrations'] = \App\Core\Migrator::pendingNames($res['migrations']);
             if ($res['errors'] === [] && $mode !== 'preview') {
                 $valid = self::modeAllowed($mode, $ver, \App\Core\Version::CURRENT);
                 if (!$valid) {
@@ -631,7 +631,7 @@ final class UpdateService
             if (function_exists('opcache_reset')) {
                 @opcache_reset();
             }
-            if (self::shouldRunMigrations($mode, (string) $m['version'], \\App\\Core\\Version::CURRENT)) {
+            if (self::shouldRunMigrations($mode, (string) $m['version'], \App\Core\Version::CURRENT)) {
                 $applied = Migrator::run(BASE_PATH . '/database/migrations', $ins['migrations']);
                 $say($applied ? 'مهاجرت‌های همین بسته اجرا شد: ' . implode(', ', $applied) : 'مهاجرت نصب‌نشده‌ای در این بسته باقی نمانده بود.');
             }
