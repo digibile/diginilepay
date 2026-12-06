@@ -39,13 +39,13 @@ final class BackupService
             $pdo = DB::pdo();
             $sqlite = DB::isSqlite();
             if ($pdo->inTransaction()) {
-                throw new \\RuntimeException('برای جلوگیری از پشتیبان ناسازگار، ساخت پشتیبان داخل تراکنش باز برنامه مجاز نیست.');
+                throw new \RuntimeException('برای جلوگیری از پشتیبان ناسازگار، ساخت پشتیبان داخل تراکنش باز برنامه مجاز نیست.');
             }
             if (!$sqlite) {
                 $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             }
             if (!$pdo->beginTransaction()) {
-                throw new \\RuntimeException('شروع تراکنش snapshot برای پشتیبان دیتابیس ناموفق بود.');
+                throw new \RuntimeException('شروع تراکنش snapshot برای پشتیبان دیتابیس ناموفق بود.');
             }
             $transaction = true;
             self::write($gz, "-- دیجی بایل پی؛ پشتیبان " . date('c') . "\n");
@@ -96,7 +96,7 @@ final class BackupService
             }
             self::write($gz, "-- پایان پشتیبان\n");
             if (!$pdo->commit()) {
-                throw new \\RuntimeException('پایان تراکنش snapshot پشتیبان ناموفق بود.');
+                throw new \RuntimeException('پایان تراکنش snapshot پشتیبان ناموفق بود.');
             }
             $transaction = false;
 
@@ -160,8 +160,8 @@ final class BackupService
             }
             return ['file' => $file, 'tables' => count($tables), 'rows' => $rows, 'bytes' => (int) filesize($file), 'sha256' => $sha256];
         } finally {
-            if ($transaction && $pdo instanceof \\PDO && $pdo->inTransaction()) {
-                try { $pdo->rollBack(); } catch (\\Throwable) {}
+            if ($transaction && $pdo instanceof \PDO && $pdo->inTransaction()) {
+                try { $pdo->rollBack(); } catch (\Throwable) {}
             }
             if (is_resource($gz)) {
                 @gzclose($gz);
