@@ -512,7 +512,7 @@ final class UpdateService
             if ($mode === 'preview' && preg_match('/^\\d+\\.\\d+\\.\\d+$/', $ver) && preg_match('/^\\d+\\.\\d+\\.\\d+$/', \App\Core\Version::CURRENT)) {
                 $cmp = version_compare($ver, \App\Core\Version::CURRENT);
                 if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ تعمیر یا نصب مجدد آن مجاز است.';
-                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ می‌توانید بازگشت نسخه یا نصب مجدد صریح را انتخاب کنید. مهاجرت‌های دیتابیس به عقب برنمی‌گردند.';
+                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است و بازگشت نسخه با آن مجاز نیست؛ فقط حالت «تکمیل موارد نصب‌نشده» (reconcile) می‌تواند فایل‌های نصب‌نشده را بدون بازنویسی فایل‌های جدیدتر تکمیل کند. مهاجرت‌های دیتابیس به عقب برنمی‌گردند.';
             }
             if ($res['errors'] === [] && !array_filter($res['files'], static fn ($f) => ($f['action'] ?? '') === 'apply') && !$res['manifest']['delete'] && !$res['migrations']) {
                 $res['warnings'][] = 'هیچ فایل یا مهاجرت نصب‌نشده‌ای برای اعمال وجود ندارد؛ وضعیت فعلی حفظ می‌شود.';
