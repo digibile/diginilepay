@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+// Regression guard: Router dispatch always supplies route parameters as an array.
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 $checks = [
