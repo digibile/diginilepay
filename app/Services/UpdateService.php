@@ -11,9 +11,9 @@ use App\Core\UserError;
 /**
  * نصب بسته‌ی به‌روزرسانی (ZIP) از پنل مدیریت، با کنترل کامل و لاگ.
  *
- * قالب بسته:  manifest.json  +  manifest.sig (اختیاری ولی توصیه‌شده)  +  payload/<مسیر نسبی فایل‌ها>
+ * قالب بسته:  manifest.json  +  manifest.sig (الزامی)  +  payload/<مسیر نسبی فایل‌ها>
  *   manifest: {"name","version","description","created_at","files":{"مسیر":"sha256"},"delete":["مسیر"]}
- *   manifest.sig = HMAC-SHA256(بایت‌های manifest.json, UPDATE_SIGNING_KEY)  (اگر کلید در .env باشد، الزامی است)
+ *   manifest.sig = HMAC-SHA256(بایت‌های manifest.json, UPDATE_SIGNING_KEY)  (کلید معتبر در .env برای همه‌ی بسته‌ها الزامی است)
  * مراحل: بررسی ساختار و امضا ← مقایسه‌ی هش ← بررسی نحو PHP (بدون اجرای کد) ← پشتیبان ← کپی ← اجرای مهاجرت‌ها ← بازگردانی خودکار فایل‌ها در صورت خطا.
  * محدودیت: مهاجرت‌های دیتابیس برگشت‌پذیر نیستند (DDL در MySQL تراکنشی نیست)؛ پیش از نصب از دیتابیس پشتیبان بگیرید.
  * این مسیر اجرای کد روی سرور است؛ فقط با UPDATE_ENABLED=1 در .env، مجوز system.update و تأیید رمز کاربر فعال می‌شود.
@@ -402,15 +402,17 @@ final class UpdateService
             }
             // امضا
             $sig = $zip->getFromName('manifest.sig');
-            if (self::signingRequired()) {
+            if (!self::signingRequired()) {
+                // Fail closed: never install an unsigned package when the server
+                // cannot verify its publisher. A warning is not an integrity control.
+                $res['errors'][] = 'کلید امضای سرور (UPDATE_SIGNING_KEY) تنظیم نشده یا کمتر از ۳۲ نویسه است؛ نصب بسته متوقف شد.';
+            } else {
                 $calc = hash_hmac('sha256', (string) $raw, self::key());
                 if (!is_string($sig) || !hash_equals($calc, trim($sig))) {
                     $res['errors'][] = 'امضای بسته با کلید سرور (UPDATE_SIGNING_KEY) نمی‌خواند؛ بسته معتبر نیست.';
                 } else {
                     $res['signed'] = true;
                 }
-            } else {
-                $res['warnings'][] = 'امضا الزامی نیست (UPDATE_SIGNING_KEY در .env تنظیم نشده)؛ فقط بسته‌ی مطمئن نصب کنید.';
             }
             // فایل‌ها و هش‌ها
             $files = is_array($m['files'] ?? null) ? $m['files'] : [];
