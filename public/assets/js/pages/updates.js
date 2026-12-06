@@ -79,7 +79,7 @@
                 return;
             }
             var fd2 = new FormData();
-            fd2.append('_csrf', csrf.value); fd2.append('id', id); fd2.append('i', String(i)); fd2.append('n', String(n));
+            fd2.append('_csrf', csrf.value); fd2.append('id', id); fd2.append('i', String(i)); fd2.append('n', String(n)); fd2.append('size', String(file.size));
             fd2.append('part', file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize)), 'part.bin');
             post('/updates/chunk', fd2, 3).then(function (j) {
                 if (!j.ok) { fail(j.error || 'آپلود ناموفق بود.'); return; }
