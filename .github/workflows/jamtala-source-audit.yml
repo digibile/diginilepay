@@ -9,7 +9,6 @@ on:
       - main
     paths:
       - 'jamtala.ir.zip'
-      - 'jamtala_jamtalair_1796483918.sql.gz'
       - 'app/**'
       - 'database/migrations/**'
       - 'routes/**'
@@ -32,15 +31,15 @@ jobs:
           php-version: '8.3'
           extensions: curl, gd, mbstring, pdo_mysql, zip
           coverage: none
-      - name: Validate source archives
+      - name: Validate source archive
         shell: bash
         run: |
           set -euo pipefail
           test -s jamtala.ir.zip
-          test -s jamtala_jamtalair_1796483918.sql.gz
           unzip -tq jamtala.ir.zip
-          gzip -t jamtala_jamtalair_1796483918.sql.gz
-          echo "Jamtala ZIP and compressed database dump are structurally valid."
+          test ! -e jamtala_jamtalair_1796483918.sql.gz
+          git check-ignore -q jamtala_jamtalair_1796483918.sql.gz
+          echo "Jamtala source ZIP is valid; database backups are excluded and ignored."
       - name: Lint extracted Jamtala PHP source and compare migrations
         shell: bash
         run: |
