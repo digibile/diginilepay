@@ -33,7 +33,7 @@ final class SystemHealthController extends Controller
         $checks[] = $this->check('افزونه ZIP', class_exists(\\ZipArchive::class), class_exists(\\ZipArchive::class) ? 'فعال' : 'غیرفعال');
         $checks[] = $this->check('افزونه cURL', function_exists('curl_init'), function_exists('curl_init') ? 'فعال' : 'غیرفعال');
         $checks[] = $this->check('OpenSSL', extension_loaded('openssl'), extension_loaded('openssl') ? OPENSSL_VERSION_TEXT : 'غیرفعال');
-        $checks[] = $this->check('OPcache', function_exists('opcache_get_status'), function_exists('opcache_get_status') ? 'قابل بررسی' : 'در دسترس نیست');
+        $opcache = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;\n        $checks[] = $this->check('OPcache', is_array($opcache), is_array($opcache) ? 'فعال' : 'غیرفعال یا در دسترس نیست');
 
         $dbOk = false;
         $dbDetail = 'اتصال برقرار نشد';
@@ -44,7 +44,7 @@ final class SystemHealthController extends Controller
         $paths = [
             'پوشه برنامه' => BASE_PATH . '/app',
             'پوشه ذخیره‌سازی' => BASE_PATH . '/storage',
-            'پوشه بسته‌های به‌روزرسانی' => UpdateService::dir(),
+            'پوشه بسته‌های به‌روزرسانی' => BASE_PATH . '/storage/updates',
         ];
         foreach ($paths as $label => $path) {
             $exists = is_dir($path);
