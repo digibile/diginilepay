@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Modules\\Site;
+namespace App\Modules\Site;
 
-use App\\Core\\Controller;
-use App\\Core\\Database as DB;
-use App\\Services\\UpdateService;
+use App\Core\Controller;
+use App\Core\Database as DB;
+use App\Services\UpdateService;
 
 /** گزارش فقط‌خواندنی سلامت برنامه و میزبان؛ بدون اجرای فرمان سیستم یا نمایش اسرار محیطی. */
 final class SystemHealthController extends Controller
@@ -28,9 +28,9 @@ final class SystemHealthController extends Controller
     public function index(): void
     {
         $checks = [];
-        $checks[] = $this->check('نسخه برنامه', true, \\App\\Core\\Version::CURRENT);
+        $checks[] = $this->check('نسخه برنامه', true, \App\Core\Version::CURRENT);
         $checks[] = $this->check('نسخه PHP', version_compare(PHP_VERSION, '8.1.0', '>='), PHP_VERSION);
-        $checks[] = $this->check('افزونه ZIP', class_exists(\\ZipArchive::class), class_exists(\\ZipArchive::class) ? 'فعال' : 'غیرفعال');
+        $checks[] = $this->check('افزونه ZIP', class_exists(\ZipArchive::class), class_exists(\ZipArchive::class) ? 'فعال' : 'غیرفعال');
         $checks[] = $this->check('افزونه cURL', function_exists('curl_init'), function_exists('curl_init') ? 'فعال' : 'غیرفعال');
         $checks[] = $this->check('OpenSSL', extension_loaded('openssl'), extension_loaded('openssl') ? OPENSSL_VERSION_TEXT : 'غیرفعال');
         $opcache = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
@@ -39,7 +39,7 @@ final class SystemHealthController extends Controller
         $dbOk = false;
         $dbDetail = 'اتصال برقرار نشد';
         try { DB::scalar('SELECT 1'); $dbOk = true; $dbDetail = 'اتصال و اجرای پرس‌وجوی آزمایشی موفق'; }
-        catch (\\Throwable $e) { $dbDetail = 'خطا در اتصال؛ جزئیات فنی در لاگ سرور ثبت می‌شود.'; }
+        catch (\Throwable $e) { $dbDetail = 'خطا در اتصال؛ جزئیات فنی در لاگ سرور ثبت می‌شود.'; }
         $checks[] = $this->check('پایگاه داده', $dbOk, $dbDetail);
 
         $paths = [
