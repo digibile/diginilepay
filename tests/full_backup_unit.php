@@ -43,6 +43,8 @@ namespace {
     file_put_contents($root . '/storage/uploads/1/receipt.txt', "customer upload / فارسی\n");
     file_put_contents($root . '/storage/logs/private.log', "secret log\n");
     file_put_contents($root . '/storage/updates/pending/unreviewed.zip', "pending package\n");
+    file_put_contents($root . '/app/private-key.pem', "PRIVATE KEY MUST NOT BE INCLUDED\n");
+    @symlink($root . '/app/index.php', $root . '/storage/uploads/1/symlinked.php');
     require dirname(__DIR__) . '/app/Services/BackupService.php';
     require dirname(__DIR__) . '/app/Services/FullBackupService.php';
 
@@ -71,7 +73,7 @@ namespace {
                     throw new RuntimeException('Full backup is missing ' . $required);
                 }
             }
-            foreach (['.env', 'storage/logs/private.log', 'storage/updates/pending/unreviewed.zip'] as $forbidden) {
+            foreach (['.env', 'app/private-key.pem', 'storage/logs/private.log', 'storage/updates/pending/unreviewed.zip', 'storage/uploads/1/symlinked.php'] as $forbidden) {
                 if (in_array($forbidden, $names, true)) {
                     throw new RuntimeException('Sensitive or temporary path was included: ' . $forbidden);
                 }
