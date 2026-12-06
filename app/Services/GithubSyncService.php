@@ -31,15 +31,21 @@ final class GithubSyncService
 
     public static function save(string $repo, string $branch, ?string $token, bool $enabled, int $userId): void
     {
-        $old = DB::one('SELECT token_enc FROM system_github_sync WHERE id = 1');
-        $enc = $token !== null && $token !== '' ? Crypto::encrypt($token) : ($old['token_enc'] ?? null);
-        DB::exec(
-            'INSERT INTO system_github_sync (id, repository, branch_name, token_enc, enabled, updated_by, updated_at)
-             VALUES (1, ?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE repository = VALUES(repository), branch_name = VALUES(branch_name),
-             token_enc = VALUES(token_enc), enabled = VALUES(enabled), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
-            [$repo, $branch, $enc, $enabled ? 1 : 0, $userId, date('Y-m-d H:i:s')]
-        );
+        DB::tx(static function () use ($repo, $branch, $token, $enabled, $userId): void {
+            $old = DB::one('SELECT token_enc FROM system_github_sync WHERE id = 1');
+            $enc = $token !== null && $token !== '' ? Crypto::encrypt($token) : ($old['token_enc'] ?? null);
+            if ($old) {
+                DB::exec(
+                    'UPDATE system_github_sync SET repository = ?, branch_name = ?, token_enc = ?, enabled = ?, updated_by = ?, updated_at = ? WHERE id = 1',
+                    [$repo, $branch, $enc, $enabled ? 1 : 0, $userId, date('Y-m-d H:i:s')]
+                );
+            } else {
+                DB::exec(
+                    'INSERT INTO system_github_sync (id, repository, branch_name, token_enc, enabled, updated_by, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)',
+                    [$repo, $branch, $enc, $enabled ? 1 : 0, $userId, date('Y-m-d H:i:s')]
+                );
+            }
+        });
     }
 
     private static function request(string $method, string $path, array $payload = []): array
