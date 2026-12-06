@@ -1,6 +1,7 @@
 <?php /** @var array $cfg @var array|null $scan @var array $runs @var array $errors */
 ?>
 <section class="card gsync-hero">
+  <div class="upd-tools"><a class="btn btn--secondary btn--sm" href="/system-health">مشاهده سلامت سرور</a><a class="btn btn--ghost btn--sm" href="/updates">مدیریت به‌روزرسانی</a></div>
   <div class="card__head"><div><h2>مرکز همگام‌سازی سرور و GitHub</h2><p class="hint">مقایسه فایل‌های واقعی سرور با مخزن و ارسال انتخابی تغییرات، بدون جایگزینی کورکورانه شاخه.</p></div><?= badge(!empty($cfg['enabled']) ? 'فعال' : 'غیرفعال', !empty($cfg['enabled']) ? 'ok' : 'muted') ?></div>
   <div class="gsync-flow"><div><span class="gsync-icon">⌘</span><strong>سرور عملیاتی</strong><small>فایل‌های مجاز پروژه</small></div><span class="gsync-arrow">⇄</span><div><span class="gsync-icon">GitHub</span><strong>مخزن مقصد</strong><small><?= e($cfg['repository'] ?: 'تنظیم نشده') ?> / <?= e($cfg['branch']) ?></small></div></div>
   <div class="gsync-safety"><strong>حفاظت از اطلاعات حساس</strong><span>فایل‌های محیطی، کلیدها، نسخه‌های پشتیبان، گزارش‌ها، فایل‌های ذخیره‌سازی، وابستگی‌ها و پوشه‌های مخفی ارسال نمی‌شوند. حذف فایل از GitHub نیز انجام نمی‌شود.</span></div>

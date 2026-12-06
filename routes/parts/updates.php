@@ -4,6 +4,8 @@ declare(strict_types=1);
 return static function (\App\Core\Router $r): void {
     $c = \App\Modules\Site\UpdateController::class;
     $r->get('/updates', [$c, 'index'], 'system.update');
+    $h = \App\Modules\Site\SystemHealthController::class;
+    $r->get('/system-health', [$h, 'index'], 'system.update');
     $g = \App\Modules\Site\GithubSyncController::class;
     $r->get('/github-sync', [$g, 'index'], 'system.update');
     $r->post('/github-sync/settings', [$g, 'save'], 'system.update');
