@@ -29,7 +29,7 @@ final class UpdateController extends Controller
     public function index(): void
     {
         $this->view('updates/index', [
-            'title' => 'به‌روزرسانی سامانه', 'curVersion' => \App\Core\Version::CURRENT, 'rows' => DB::all('SELECT id, name, version, status, files_count, signed, created_at, finished_at FROM system_updates ORDER BY id DESC LIMIT 50'),
+            'title' => 'به‌روزرسانی سامانه', 'curVersion' => \App\Core\Version::CURRENT, 'rows' => DB::all('SELECT id, name, version, description, release_notes_json, status, files_count, signed, created_at, finished_at FROM system_updates ORDER BY id DESC LIMIT 50'),
             'enabled' => UpdateService::enabled(), 'signed' => UpdateService::signingRequired(), 'status' => self::STATUS,
             'zipOk' => class_exists(\ZipArchive::class), 'writable' => is_writable(BASE_PATH . '/app') && is_writable(UpdateService::dir()),
             'maxMb' => max(1, UpdateService::effectiveLimit() >> 20), 'lim' => UpdateService::limitsEffective(), 'phpMem' => (string) ini_get('memory_limit'), 'phpExec' => (string) ini_get('max_execution_time'), 'chunk' => UpdateService::chunkBytes(), 'incoming' => UpdateService::incoming(), 'phpMb' => max(1, UpdateService::phpLimit() >> 20), 'appMb' => UpdateService::maxZip() >> 20,
@@ -239,6 +239,31 @@ final class UpdateController extends Controller
         $row = DB::one('SELECT * FROM system_updates WHERE id = ?', [(int) $p['id']]) ?? $this->notFound();
         $last = (int) DB::scalar("SELECT MAX(id) FROM system_updates WHERE status = 'applied'");
         $this->view('updates/show', ['title' => 'به‌روزرسانی ' . (int) $row['id'], 'u' => $row, 'status' => self::STATUS, 'canRollback' => $row['status'] === 'applied' && (int) $row['id'] === $last && UpdateService::enabled()], 'updates');
+    }
+
+    /** دانلود امن بسته‌ی اصلی همان انتشار؛ فایل آرشیو پس از نصب هرگز خودکار پاک نمی‌شود. */
+    public function downloadPackage(array $p): void
+    {
+        $id = (int) ($p['id'] ?? 0);
+        if ($id < 1) {
+            $this->notFound();
+        }
+        $row = DB::one('SELECT id, name, version, package_sha256 FROM system_updates WHERE id = ?', [$id]);
+        if (!$row) {
+            $this->notFound();
+        }
+        $file = UpdateService::releasePackagePath($id);
+        if (!is_file($file) || !is_readable($file)) {
+            $this->fail('/updates/' . $id, ['آرشیو این انتشار در زمان نصب ذخیره نشده است؛ برای سابقه‌های قدیمی لینک دانلود قابل بازیابی نیست.']);
+        }
+        $filename = 'diginilepay-' . preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $row['version']) . '-release-' . $id . '.zip';
+        header('Content-Type: application/zip');
+        header('Content-Length: ' . (string) filesize($file));
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($file);
+        exit;
     }
 
     public function rollback(array $p): void

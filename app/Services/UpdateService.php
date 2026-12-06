@@ -524,6 +524,12 @@ final class UpdateService
         return is_file($p) ? $p : null;
     }
 
+    /** مسیر قطعی آرشیو هر انتشار؛ این پوشه‌ها در پاکسازی موقت‌ها دخیل نیستند. */
+    public static function releasePackagePath(int $id): string
+    {
+        return self::dir('releases/' . max(0, $id)) . '/package.zip';
+    }
+
     /** @return array{ok:bool,id:int,log:list<string>,error:string} */
     public static function install(string $token, int $userId, string $mode = 'upgrade'): array
     {
@@ -557,8 +563,34 @@ final class UpdateService
                 throw new UserError('بررسی نهایی ناموفق: ' . implode(' | ', $ins['errors']));
             }
             $m = $ins['manifest'];
+            $releaseMeta = [
+                'notes' => $m['release_notes'],
+                'source_commit' => (string) ($m['source_commit'] ?? ''),
+                'source_ref' => (string) ($m['source_ref'] ?? ''),
+                'package_created_at' => (string) ($m['created_at'] ?? ''),
+                'files' => array_merge(
+                    array_values(array_map(static fn ($f) => [
+                        'path' => $f['path'],
+                        'status' => $f['status'],
+                        'action' => $f['action'] ?? '',
+                    ], $ins['files'])),
+                    array_values(array_map(static fn ($path) => ['path' => (string) $path, 'status' => 'deleted', 'action' => 'delete'], $m['delete']))
+                ),
+            ];
             $id = DB::insert('INSERT INTO system_updates (name, version, description, release_notes_json, status, files_count, migrations, package_sha256, signed, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$m['name'], $m['version'], $m['description'], json_encode(['notes' => $m['release_notes'], 'files' => array_values(array_map(static fn ($f) => ['path' => $f['path'], 'status' => $f['status']], $ins['files']))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'running', count($ins['files']), implode(',', $ins['migrations']), $ins['sha256'], $ins['signed'] ? 1 : 0, $userId, date('Y-m-d H:i:s')]);
+                [$m['name'], $m['version'], $m['description'], json_encode($releaseMeta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'running', count($ins['files']), implode(',', $ins['migrations']), $ins['sha256'], $ins['signed'] ? 1 : 0, $userId, date('Y-m-d H:i:s')]);
+            // آرشیو اصلی پیش از هر تغییر عملیاتی ذخیره می‌شود؛ هرگز در پایان نصب حذف نمی‌شود.
+            $releaseDir = self::dir('releases/' . $id);
+            if (!is_dir($releaseDir) && !@mkdir($releaseDir, 0750, true) && !is_dir($releaseDir)) {
+                throw new \RuntimeException('ساخت پوشه‌ی آرشیو انتشار ممکن نشد؛ نصب برای جلوگیری از انتشار بدون آرشیو متوقف شد.');
+            }
+            $archivePath = $releaseDir . '/package.zip';
+            if (!@copy($zipPath, $archivePath)) {
+                throw new \RuntimeException('ذخیره‌ی دائمی بسته‌ی انتشار ناموفق بود؛ نصب تا رفع مشکل آرشیو آغاز نشد.');
+            }
+            @chmod($archivePath, 0640);
+            file_put_contents($releaseDir . '/manifest.json', json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), LOCK_EX);
+            file_put_contents($releaseDir . '/package.sha256', $ins['sha256'] . "  package.zip\n", LOCK_EX);
             $say("شروع عملیات «{$m['name']}» نسخه‌ی {$m['version']} با حالت {$mode} (بسته {$ins['sha256']})");
             $say($ins['signed'] ? 'امضای بسته تأیید شد.' : 'هشدار: بسته بدون امضا نصب می‌شود.');
             $say('بررسی هش و نحو PHP: همه‌ی ' . count($ins['files']) . ' فایل سالم است.');
@@ -653,7 +685,7 @@ final class UpdateService
             $say('بازبینی کنترلرها و مسیرها: سالم.');
             $say('نصب با موفقیت پایان یافت.');
             self::finish($id, 'applied', $log);
-            @unlink($zipPath);
+            @unlink($zipPath); // فقط نسخه‌ی موقت pending حذف می‌شود؛ آرشیو releases/{id}/package.zip باقی می‌ماند.
             $out = ['ok' => true, 'id' => $id, 'log' => $log, 'error' => ''];
         } catch (\Throwable $e) {
             $msg = $e instanceof UserError || $e instanceof \RuntimeException || $e instanceof \ParseError ? $e->getMessage() : get_class($e) . ': ' . $e->getMessage();
