@@ -24,6 +24,12 @@
   <div class="gsync-secondary">
     <form method="post" action="/github-sync/test"><?= csrf_field() ?><button class="btn btn--secondary btn--sm" type="submit" data-keep-label>آزمایش اتصال و مجوز نوشتن</button></form>
     <form method="post" action="/github-sync/scan"><?= csrf_field() ?><button class="btn btn--secondary btn--sm" type="submit" <?= empty($cfg['enabled']) || empty($cfg['token_set']) ? 'disabled' : '' ?> data-keep-label>اسکن و مقایسه فایل‌های سرور</button></form>
+    <form method="post" action="/github-sync/fetch-package" class="gsync-fetch-form">
+      <?= csrf_field() ?>
+      <label for="gs_fetch_pw">دریافت آخرین بسته انتشار از GitHub (بدون نصب خودکار)</label>
+      <input class="input" id="gs_fetch_pw" name="current_password" type="password" autocomplete="current-password" placeholder="رمز فعلی مدیر ارشد" required>
+      <button class="btn btn--primary btn--sm" type="submit" <?= empty($cfg['enabled']) || empty($cfg['token_set']) ? 'disabled' : '' ?> data-keep-label>دریافت بسته و بررسی قبل از نصب</button>
+    </form>
   </div>
 </section>
 

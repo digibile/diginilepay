@@ -33,6 +33,13 @@ check('path: .env/hidden/storage/index rejected', !U::pathAllowed('.env') && !U:
 check('path: outside roots / bad ext rejected', !U::pathAllowed('vendor/x.php') && !U::pathAllowed('app/x.exe') && !U::pathAllowed('public/shell.php'));
 check('path: no executable files in web root', !U::pathAllowed('public/assets/x.php') && !U::pathAllowed('public/assets/x.html') && U::pathAllowed('public/assets/js/x.js'));
 check('path: migrations never deletable', U::pathAllowed('database/migrations/900_x.sql') && !U::pathAllowed('database/migrations/900_x.sql', true));
+// سیاست reconcile: فقط فایل‌های غایب، هرگز migration بسته‌ی قدیمی را اجرا نکن.
+$installedForPolicy = \App\Core\Version::CURRENT;
+$olderForPolicy = '1.0.0';
+check('version policy: older package reconcile remains allowed for missing files', U::modeAllowed('reconcile', $olderForPolicy, $installedForPolicy));
+check('version policy: reconcile never runs migrations from an older package', !U::shouldRunMigrations('reconcile', $olderForPolicy, $installedForPolicy));
+check('version policy: newer upgrade still runs migrations', U::shouldRunMigrations('upgrade', '999.0.0', $installedForPolicy));
+check('version policy: downgrade mode never runs migrations', !U::shouldRunMigrations('downgrade', $olderForPolicy, $installedForPolicy));
 
 function mkzip(array $files, array $opt = []): string
 {
@@ -58,6 +65,10 @@ $r = U::inspect($z);
 check('inspect: valid signed package ok', $r['ok'] && $r['signed'] && count($r['files']) === 2 && $r['migrations'] === ['990_probe.sql']);
 check('inspect: pending copy stored', $r['token'] !== '' && U::pendingPath($r['token']) !== null);
 check('inspect: unsigned rejected when key set', !U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]))['ok']);
+putenv('UPDATE_SIGNING_KEY=');
+$unsignedWithoutKey = U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]));
+check('inspect: missing signing key fails closed', !$unsignedWithoutKey['ok'] && !$unsignedWithoutKey['signed']);
+putenv('UPDATE_SIGNING_KEY=' . str_repeat('k', 40));
 check('inspect: wrong key rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['key' => str_repeat('z', 40)]))['ok']);
 check('inspect: tampered hash rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['badhash' => str_repeat('0', 64)]))['ok']);
 check('inspect: php syntax error rejected', !U::inspect(mkzip([$rel => "<?php\nfunction ( {\n"]))['ok']);

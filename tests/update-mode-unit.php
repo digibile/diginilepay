@@ -64,8 +64,11 @@ if (UpdateService::shouldDeleteFiles('reconcile', '1.0.70', '1.0.75')) {
 if (!UpdateService::shouldDeleteFiles('upgrade', '1.0.76', '1.0.75')) {
     throw new RuntimeException('A validated newer release may apply explicit deletions.');
 }
-if (!UpdateService::shouldRunMigrations('reconcile', '1.0.70', '1.0.75')) {
-    throw new RuntimeException('Pending migrations in an old package must be eligible for selected execution.');
+if (UpdateService::shouldRunMigrations('reconcile', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('Migrations from an older package must never run during reconcile.');
+}
+if (!UpdateService::shouldRunMigrations('upgrade', '1.0.76', '1.0.75')) {
+    throw new RuntimeException('Migrations in a validated newer package must remain eligible for execution.');
 }
 
 $orderCases = [
