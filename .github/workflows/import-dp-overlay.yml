@@ -94,6 +94,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Align the legacy updater fixture with semver and the explicit reinstall policy.
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("tests/update_unit.php")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("$opt['version'] ?? 't1'", "$opt['version'] ?? '1.0.73'")
+          s = s.replace("['version' => 't2']", "['version' => '1.0.74']")
+          old = """check('install: same version cannot repeat', !U::inspect(mkzip([$rel => "<?php\\nreturn 'v1';\\n"]))['ok']);"""
+          new = """check('install: duplicate upgrade blocked but explicit reinstall allowed', !U::inspect(mkzip([$rel => "<?php\\nreturn 'v1';\\n"]), null, 'upgrade')['ok'] && U::inspect(mkzip([$rel => "<?php\\nreturn 'v1';\\n"]), null, 'reinstall')['ok']);"""
+          if old not in s:
+              raise SystemExit("Expected legacy same-version assertion was not found.")
+          s = s.replace(old, new)
+          p.write_text(s, encoding="utf-8")
+          PY
           for test in \
             tests/builder_unit.php \
             tests/dp_modules_unit.php \
