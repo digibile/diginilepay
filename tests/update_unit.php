@@ -104,7 +104,7 @@ if ($lbak === null) { @unlink($lf); } else { file_put_contents($lf, $lbak); }
 // بازبینی مسیر پس از جایگزینی فایل در همان درخواست: کلاس قدیمی در حافظه است اما فایل متد جدید دارد.
 $probeClass = 'App\\Modules\\Site\\RouteAuditProbe';
 $probeFile = BASE_PATH . '/app/Modules/Site/RouteAuditProbe.php';
-$probeSource = "<?php\nnamespace App\\\\Modules\\\\Site;\nfinal class RouteAuditProbe { public function addedAfterLoad(): void {} }\n";
+$probeSource = "<?php\nnamespace App\\Modules\\Site;\nfinal class RouteAuditProbe { public function addedAfterLoad(): void {} }\n";
 $probeOriginal = is_file($probeFile) ? (string) file_get_contents($probeFile) : null;
 if (!class_exists($probeClass, false)) {
     eval('namespace App\\Modules\\Site; final class RouteAuditProbe { public function oldMethod(): void {} }');
