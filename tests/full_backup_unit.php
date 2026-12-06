@@ -76,6 +76,9 @@ namespace {
                     throw new RuntimeException('Sensitive or temporary path was included: ' . $forbidden);
                 }
             }
+            if (!is_dir($restoreRoot) && !mkdir($restoreRoot, 0700, true) && !is_dir($restoreRoot)) {
+                throw new RuntimeException('Could not create isolated restore directory.');
+            }
             if (!$zip->extractTo($restoreRoot)) {
                 throw new RuntimeException('Full backup archive could not be extracted to the isolated restore directory.');
             }
