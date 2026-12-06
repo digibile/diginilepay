@@ -115,6 +115,84 @@ final class GithubSyncService
         return ['full_name' => (string) ($r['full_name'] ?? ''), 'default_branch' => (string) ($r['default_branch'] ?? ''), 'private' => (bool) ($r['private'] ?? false), 'permissions' => $r['permissions'] ?? []];
     }
 
+    /**
+     * دریافت ZIP رسمی آخرین انتشار مخزن؛ فایل بدون اجرا به مسیر موقت منتقل می‌شود
+     * و کنترل امضا/manifest فقط در UpdateService انجام خواهد شد.
+     * @return array{file:string,version:string,tag:string,asset:string,sha256:string}
+     */
+    public static function downloadLatestUpdatePackage(): array
+    {
+        $cfg = self::config();
+        if (!$cfg['enabled']) {
+            throw new \\RuntimeException('همگام‌سازی GitHub غیرفعال است.');
+        }
+        $release = self::request('GET', self::repoPath() . '/releases/latest');
+        $assets = is_array($release['assets'] ?? null) ? $release['assets'] : [];
+        $asset = null;
+        foreach ($assets as $candidate) {
+            $name = (string) ($candidate['name'] ?? '');
+            if (preg_match('/^diginilepay-[0-9A-Za-z._-]+-update\\.zip$/', $name)
+                && (int) ($candidate['id'] ?? 0) > 0) {
+                $asset = $candidate;
+                break;
+            }
+        }
+        if (!$asset) {
+            throw new \\RuntimeException('در آخرین انتشار GitHub فایل نصب مستقیم diginilepay-*-update.zip پیدا نشد.');
+        }
+        if (!function_exists('curl_init')) {
+            throw new \\RuntimeException('افزونه cURL در PHP فعال نیست.');
+        }
+        $dir = BASE_PATH . '/storage/updates/github';
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            throw new \\RuntimeException('پوشه موقت دریافت بسته از GitHub ساخته نشد.');
+        }
+        $file = $dir . '/release-' . bin2hex(random_bytes(12)) . '.zip';
+        $handle = @fopen($file, 'xb');
+        if (!$handle) {
+            throw new \\RuntimeException('فایل موقت دریافت بسته ساخته نشد.');
+        }
+        $url = self::API . self::repoPath() . '/releases/assets/' . (int) $asset['id'];
+        $ch = curl_init($url);
+        $headers = [
+            'Accept: application/octet-stream',
+            'Authorization: Bearer ' . $cfg['token'],
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: DigiNilePay-Release-Downloader',
+        ];
+        curl_setopt_array($ch, [
+            CURLOPT_FILE => $handle,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 600,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_NOPROGRESS => false,
+            CURLOPT_XFERINFOFUNCTION => static function ($curl, $downloadTotal, $downloaded, $uploadTotal, $uploaded): int {
+                return $downloaded > 3 * 1024 * 1024 * 1024 ? 1 : 0;
+            },
+        ]);
+        $ok = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        fclose($handle);
+        if ($ok === false || $status < 200 || $status >= 300 || !is_file($file) || filesize($file) < 100) {
+            @unlink($file);
+            throw new \\RuntimeException('دریافت بسته از GitHub ناموفق بود' . ($status ? ' (HTTP ' . $status . ')' : '') . ($error !== '' ? ': ' . $error : '.') );
+        }
+        $version = preg_replace('/^diginilepay-(.+)-update\\.zip$/', '$1', (string) $asset['name']);
+        return [
+            'file' => $file,
+            'version' => (string) $version,
+            'tag' => (string) ($release['tag_name'] ?? ''),
+            'asset' => (string) $asset['name'],
+            'sha256' => (string) hash_file('sha256', $file),
+        ];
+    }
+
     private static function branchHead(): array
     {
         $cfg = self::config();
