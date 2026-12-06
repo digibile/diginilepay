@@ -309,10 +309,14 @@ final class UpdateService
             } elseif ($formatVersion < 2) {
                 $res['warnings'][] = 'این بسته با قالب قدیمی ساخته شده و شناسه‌ی commit منبع ندارد؛ اصالت snapshot تاریخی آن قابل تأیید نیست.';
             }
-            // شماره‌ی manifest باید دقیقاً با Version.php داخل همان ZIP برابر باشد.
+            // بسته‌ی جدید باید Version.php را در payload و manifest داشته باشد؛
+            // در غیر این صورت شماره نسخه قابل جعل است و نصب متوقف می‌شود.
+            if ($formatVersion >= 2 && (!isset($m['files']['app/Core/Version.php']) || !isset($payload['app/Core/Version.php']))) {
+                $res['errors'][] = 'بسته‌ی جدید باید app/Core/Version.php را هم در manifest و هم در payload داشته باشد.';
+            }
             if (isset($m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
                 $versionSource = (string) $zip->getFromIndex($payload['app/Core/Version.php']);
-                if (!preg_match('/CURRENT\\s*=\\s*[\'"]([^\'"]+)[\'"]/', $versionSource, $vm) || $vm[1] !== $ver) {
+                if (!preg_match('/CURRENT\\s*=\\s*[\\'"]([^\\'"]+)[\\'"]/', $versionSource, $vm) || $vm[1] !== $ver) {
                     $res['errors'][] = 'شماره‌ی نسخه‌ی manifest با app/Core/Version.php داخل ZIP یکسان نیست.';
                 }
             }
@@ -348,6 +352,13 @@ final class UpdateService
                     continue;
                 }
                 $data = (string) $zip->getFromIndex($payload[$p]);
+                // جلوگیری از حذف/خالی‌کردن داده‌های موجود توسط migrationهای همراه بسته.
+                // این بررسی قبل از هر نوشتن روی سرور انجام می‌شود.
+                if (str_starts_with($p, 'database/migrations/')
+                    && preg_match('/\\b(?:DROP\\s+TABLE|TRUNCATE(?:\\s+TABLE)?|DELETE\\s+FROM|DROP\\s+COLUMN|DROP\\s+DATABASE)\\b/i', $data)) {
+                    $res['errors'][] = 'مهاجرت دارای دستور مخرب حذف ساختار یا داده است و نصب آن مسدود شد: ' . self::safe($p);
+                    continue;
+                }
                 if (!is_string($h) || !hash_equals(strtolower($h), hash('sha256', $data))) {
                     $res['errors'][] = 'هش فایل نمی‌خواند (بسته دستکاری یا خراب است): ' . $p;
                     continue;
