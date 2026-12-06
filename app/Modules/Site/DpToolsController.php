@@ -110,7 +110,7 @@ final class DpToolsController extends Controller
             throw new HttpException(403);
         }
         $f = (string) ($_GET['f'] ?? '');
-        if (!preg_match('/^backup-\d{8}-\d{6}\.sql\.gz$/', $f) || !is_file(BackupService::dir() . '/' . $f)) {
+        if (!preg_match('/^backup-\d{8}-\d{6}(?:-[a-f0-9]{6})?\.sql\.gz$/', $f) || !is_file(BackupService::dir() . '/' . $f)) {
             throw new HttpException(404);
         }
         Audit::log('backup.download', 'backup', null, ['file' => $f]);
