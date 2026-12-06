@@ -30,7 +30,7 @@ namespace {
 
     $root = sys_get_temp_dir() . '/diginilepay-full-backup-' . bin2hex(random_bytes(6));
     $restoreRoot = sys_get_temp_dir() . '/diginilepay-full-restore-' . bin2hex(random_bytes(6));
-    foreach (['app/Services', 'resources', 'storage/uploads/1', 'storage/logs', 'storage/backups', 'storage/updates/pending'] as $dir) {
+    foreach (['app/Services', 'resources', 'storage/uploads/1', 'storage/logs', 'storage/backups', 'storage/updates/pending', '.ssh'] as $dir) {
         if (!is_dir($root . '/' . $dir) && !mkdir($root . '/' . $dir, 0750, true) && !is_dir($root . '/' . $dir)) {
             throw new RuntimeException('Could not create isolated full-backup test tree.');
         }
@@ -44,6 +44,8 @@ namespace {
     file_put_contents($root . '/storage/logs/private.log', "secret log\n");
     file_put_contents($root . '/storage/updates/pending/unreviewed.zip', "pending package\n");
     file_put_contents($root . '/app/private-key.pem', "PRIVATE KEY MUST NOT BE INCLUDED\n");
+    file_put_contents($root . '/.ssh/id_ed25519', "OPENSSH PRIVATE KEY MUST NOT BE INCLUDED\n");
+    file_put_contents($root . '/storage/uploads/1/.env.example', "nested env template must not be included\n");
     @symlink($root . '/app/index.php', $root . '/storage/uploads/1/symlinked.php');
     require dirname(__DIR__) . '/app/Services/BackupService.php';
     require dirname(__DIR__) . '/app/Services/FullBackupService.php';
@@ -73,7 +75,7 @@ namespace {
                     throw new RuntimeException('Full backup is missing ' . $required);
                 }
             }
-            foreach (['.env', 'app/private-key.pem', 'storage/logs/private.log', 'storage/updates/pending/unreviewed.zip', 'storage/uploads/1/symlinked.php'] as $forbidden) {
+            foreach (['.env', 'app/private-key.pem', '.ssh/id_ed25519', 'storage/uploads/1/.env.example', 'storage/logs/private.log', 'storage/updates/pending/unreviewed.zip', 'storage/uploads/1/symlinked.php'] as $forbidden) {
                 if (in_array($forbidden, $names, true)) {
                     throw new RuntimeException('Sensitive or temporary path was included: ' . $forbidden);
                 }
