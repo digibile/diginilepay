@@ -1,11 +1,11 @@
-name: Release 1.0.78 full quality gate
+name: Release 1.0.79 full quality gate
 
 on:
   pull_request:
     branches: [main]
   push:
     branches:
-      - release/1.0.78-full-audit-20261206
+      - release/1.0.79-full-audit-20261206
   workflow_dispatch:
 
 permissions:
@@ -68,10 +68,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q "CURRENT = '1.0.78'" app/Core/Version.php
+          grep -q "CURRENT = '1.0.79'" app/Core/Version.php
           python3 - <<'PY'
           import json, pathlib
-          p = pathlib.Path("docs/releases/1.0.78.json")
+          p = pathlib.Path("docs/releases/1.0.79.json")
           data = json.loads(p.read_text(encoding="utf-8"))
           required = ("summary", "added", "changed", "fixed", "security", "database", "areas")
           missing = [key for key in required if not data.get(key)]
