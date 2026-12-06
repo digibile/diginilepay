@@ -1,11 +1,11 @@
-name: Release 1.0.79 full quality gate
+name: Release full quality gate
 
 on:
   pull_request:
     branches: [main]
   push:
     branches:
-      - release/1.0.79-full-audit-20261206
+      - main
   workflow_dispatch:
 
 permissions:
@@ -65,18 +65,26 @@ jobs:
             echo "===== $test ====="
             php "$test"
           done
-      - name: Verify release version and release notes are aligned
+      - name: Verify current release version and matching release notes
         shell: bash
         run: |
           set -euo pipefail
-          grep -q "CURRENT = '1.0.79'" app/Core/Version.php
           python3 - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("docs/releases/1.0.79.json")
-          data = json.loads(p.read_text(encoding="utf-8"))
+          import json, pathlib, re
+          source = pathlib.Path("app/Core/Version.php").read_text(encoding="utf-8")
+          match = re.search(r"CURRENT\\s*=\\s*['\\"]([^'\\"]+)['\\"]", source)
+          if not match:
+              raise SystemExit("Cannot determine CURRENT version from app/Core/Version.php")
+          version = match.group(1)
+          if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
+              raise SystemExit("Invalid application version")
+          path = pathlib.Path("docs/releases") / f"{version}.json"
+          if not path.is_file():
+              raise SystemExit(f"Release notes file missing for current version: {version}")
+          data = json.loads(path.read_text(encoding="utf-8"))
           required = ("summary", "added", "changed", "fixed", "security", "database", "areas")
           missing = [key for key in required if not data.get(key)]
           if missing:
               raise SystemExit("Release notes missing: " + ", ".join(missing))
-          print("RELEASE_METADATA_OK")
+          print(f"RELEASE_METADATA_OK={version}")
           PY
