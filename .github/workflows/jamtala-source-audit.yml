@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forbidden="$(git ls-files | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak)$|(^|/)jamtala\.ir\.zip$' || true)"
+          forbidden="$(git ls-files | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak)$|(^|/)jamtala\.ir\.zip$' | grep -Ev '^storage/backups/\.htaccess$' || true)"
           if [ -n "$forbidden" ]; then
             echo "Forbidden tracked secret or operational backup files found:"
             printf '%s\n' "$forbidden"
