@@ -168,6 +168,10 @@ final class GithubSyncService
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_NOPROGRESS => false,
+            CURLOPT_XFERINFOFUNCTION => static function ($curl, $downloadTotal, $downloaded, $uploadTotal, $uploaded): int {
+                return $downloaded > 3 * 1024 * 1024 * 1024 ? 1 : 0;
+            },
         ]);
         $ok = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -214,13 +218,20 @@ final class GithubSyncService
             @unlink($file);
             throw new \RuntimeException('دریافت بسته از GitHub ناموفق بود' . ($status ? ' (HTTP ' . $status . ')' : '') . ($error !== '' ? ': ' . $error : '.') );
         }
+        $sha256 = (string) hash_file('sha256', $file);
+        $assetDigest = (string) ($asset['digest'] ?? '');
+        if (preg_match('/^sha256:([a-f0-9]{64})$/i', $assetDigest, $digestMatch)
+            && !hash_equals(strtolower($digestMatch[1]), strtolower($sha256))) {
+            @unlink($file);
+            throw new \RuntimeException('SHA-256 بسته‌ی دریافتی با checksum ثبت‌شده در GitHub مطابقت ندارد.');
+        }
         $version = preg_replace('/^diginilepay-(.+)-update\.zip$/', '$1', (string) $asset['name']);
         return [
             'file' => $file,
             'version' => (string) $version,
             'tag' => (string) ($release['tag_name'] ?? ''),
             'asset' => (string) $asset['name'],
-            'sha256' => (string) hash_file('sha256', $file),
+            'sha256' => $sha256,
         ];
     }
 
