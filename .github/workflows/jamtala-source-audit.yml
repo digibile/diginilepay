@@ -36,6 +36,8 @@ jobs:
         run: |
           set -euo pipefail
           test -s jamtala.ir.zip
+          test ! -e jamtala_jamtalair_1796483918.sql.gz
+          git check-ignore -q jamtala_jamtalair_1796483918.sql.gz
           unzip -tq jamtala.ir.zip
           echo "Jamtala source ZIP is structurally valid; operational database dumps are intentionally excluded from Git."
       - name: Lint extracted Jamtala PHP source and compare migrations
