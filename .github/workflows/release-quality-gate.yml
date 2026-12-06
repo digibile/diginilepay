@@ -88,14 +88,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q "CURRENT = '1.0.79'" app/Core/Version.php
           python3 - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("docs/releases/1.0.79.json")
-          data = json.loads(p.read_text(encoding="utf-8"))
+          import json, pathlib, re
+          version_text = pathlib.Path("app/Core/Version.php").read_text(encoding="utf-8")
+          match = re.search(r"CURRENT\\s*=\\s*['\\"]([^'\\"]+)['\\"]", version_text)
+          if not match:
+              raise SystemExit("Cannot read CURRENT version from app/Core/Version.php")
+          version = match.group(1)
+          if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
+              raise SystemExit("Invalid application version: " + version)
+          release_path = pathlib.Path("docs/releases") / (version + ".json")
+          if not release_path.is_file():
+              raise SystemExit("Missing release notes for current version: " + str(release_path))
+          data = json.loads(release_path.read_text(encoding="utf-8"))
           required = ("summary", "added", "changed", "fixed", "security", "database", "areas")
           missing = [key for key in required if not data.get(key)]
           if missing:
               raise SystemExit("Release notes missing: " + ", ".join(missing))
-          print("RELEASE_METADATA_OK")
+          print("RELEASE_METADATA_OK=" + version)
           PY
