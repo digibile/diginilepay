@@ -16,6 +16,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Reject sensitive tracked files before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          forbidden="$(git ls-files | grep -Ei '(^|/)\\.env($|/)|(^|/)\\.env\\.(local|production|prod|staging|development)($|/)|(^|/)(id_rsa|id_ed25519|.*\\.(pem|key|p12|pfx))$|(^|/)(backups?|backup|updates/backup)(/|$)|(\\.sql\\.(gz|zip)|\\.dump|\\.bak|\\.backup)$|(^|/)[^/]*(backup|dump|export|transfer)[^/]*\\.sql$|(^|/)jamtala_[^/]*\\.sql$|\\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\\.env\\.example$|^storage/([^/]+/)*\\.htaccess$' || true)"
+          if [ -n "$forbidden" ]; then
+            echo "Refusing to package tracked secrets or operational archives:"
+            printf '%s\\n' "$forbidden"
+            exit 1
+          fi
       - name: Prepare clean deployment tree
         shell: bash
         run: |
@@ -25,22 +35,29 @@ jobs:
           git archive HEAD | tar -x -C "$STAGE"
 
           # Never package runtime secrets or user-generated data.
-          find "$STAGE" -type f \( -name '.env' -o -name '.env.*' \) ! -name '.env.example' -delete
+          find "$STAGE" -type f \\( -name '.env' -o -name '.env.*' \\) ! -name '.env.example' -delete
           rm -rf "$STAGE/storage/logs" "$STAGE/storage/uploads" "$STAGE/storage/backups" "$STAGE/storage/updates" "$STAGE/storage/voice"
-          rm -f "$STAGE/digi-bile-pay-cpanel-v1.0.47-full.zip"
 
           # Keep the application files at the ZIP root for cPanel extraction.
-          (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" .)
-          unzip -tq "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip"
+          OUT="$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip"
+          (cd "$STAGE" && zip -qr "$OUT" .)
+          unzip -tq "$OUT"
 
-          FILE_COUNT="$(unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | wc -l)"
+          FILE_COUNT="$(unzip -Z1 "$OUT" | wc -l)"
           if [ "$FILE_COUNT" -lt 100 ]; then
             echo "Archive is unexpectedly small ($FILE_COUNT entries)." >&2
             exit 1
           fi
-          unzip -Z1 "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip" | grep -Eq '(^|/)index.php$'
-          echo "Packaged $FILE_COUNT entries:"
-          ls -lh "$GITHUB_WORKSPACE/dist/diginilepay-enhanced-cpanel.zip"
+          unzip -Z1 "$OUT" | grep -Eq '(^|/)index.php$'
+
+          packaged_forbidden="$(unzip -Z1 "$OUT" | grep -Ei '(^|/)\\.env($|/)|(^|/)\\.env\\.(local|production|prod|staging|development)($|/)|(^|/)(backups?|backup|updates/backup)(/|$)|(\\.sql\\.(gz|zip)|\\.dump|\\.bak|\\.backup)$|(^|/)[^/]*(backup|dump|export|transfer)[^/]*\\.sql$|(^|/)jamtala_[^/]*\\.sql$|\\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\\.env\\.example$' || true)"
+          if [ -n "$packaged_forbidden" ]; then
+            echo "Deployment ZIP contains forbidden entries:"
+            printf '%s\\n' "$packaged_forbidden"
+            exit 1
+          fi
+          echo "Packaged $FILE_COUNT verified entries:"
+          ls -lh "$OUT"
       - name: Upload deployment ZIP
         uses: actions/upload-artifact@v4
         with:
