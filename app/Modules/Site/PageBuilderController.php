@@ -20,14 +20,14 @@ final class PageBuilderController extends Controller
     {
         $cid = $this->cid();
         $rows = DB::all('SELECT id, slug, title, status, updated_at FROM builder_pages WHERE company_id = ? ORDER BY id DESC LIMIT 200', [$cid]);
-        $this->view('builder/pages', ['title' => 'صفحه‌ساز', 'rows' => $rows, 'builtin' => BuilderTemplates::builtin('page'), 'saved' => BuilderTemplates::saved($cid, 'page')], 'builder');
+        $this->view('builder/pages', ['title' => 'صفحه‌ساز', 'rows' => $rows, 'builtin' => array_merge(BuilderTemplates::builtin('page'), KeepaCreditTemplate::builtin()), 'saved' => BuilderTemplates::saved($cid, 'page')], 'builder');
     }
 
     public function create(): void
     {
         $cid = $this->cid();
         $ref = $this->input('template', '');
-        $t = $ref !== '' ? BuilderTemplates::resolve($cid, 'page', $ref) : null;
+        $t = $ref === 'b:keepa-credit' ? KeepaCreditTemplate::resolve() : ($ref !== '' ? BuilderTemplates::resolve($cid, 'page', $ref) : null);
         if ($ref !== '' && !$t) {
             $this->fail('/pages', ['قالب یافت نشد.']);
         }
