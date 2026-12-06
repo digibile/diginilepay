@@ -8,6 +8,7 @@ on:
       - '.github/patches/*.b64'
       - '.github/workflows/import-dp-overlay.yml'
       - 'app/Core/Migrator.php'
+      - 'tests/mock-http.php'
 
 permissions:
   contents: write
