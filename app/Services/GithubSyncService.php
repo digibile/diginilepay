@@ -138,11 +138,11 @@ final class GithubSyncService
             }
         }
         if (!$asset) {
-            throw new \\RuntimeException('در آخرین انتشار GitHub فایل نصب مستقیم diginilepay-*-update.zip پیدا نشد.');
+            throw new \RuntimeException('در آخرین انتشار GitHub فایل نصب مستقیم diginilepay-*-update.zip پیدا نشد.');
         }
         $assetSize = (int) ($asset['size'] ?? 0);
         if ($assetSize < 100 || $assetSize > 3 * 1024 * 1024 * 1024) {
-            throw new \\RuntimeException('اندازه‌ی اعلام‌شده‌ی بسته‌ی GitHub خارج از محدوده‌ی مجاز است.');
+            throw new \RuntimeException('اندازه‌ی اعلام‌شده‌ی بسته‌ی GitHub خارج از محدوده‌ی مجاز است.');
         }
         if (!function_exists('curl_init')) {
             throw new \RuntimeException('افزونه cURL در PHP فعال نیست.');
