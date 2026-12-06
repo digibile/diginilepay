@@ -18,7 +18,7 @@ final class BuilderTemplateController extends Controller
     public function index(): void
     {
         $cid = $this->cid();
-        $this->view('builder/templates', ['title' => 'قالب‌ساز', 'fb' => BuilderTemplates::builtin('form'), 'pb' => array_merge(BuilderTemplates::builtin('page'), KeepaCreditTemplate::builtin()), 'fs' => BuilderTemplates::saved($cid, 'form'), 'ps' => BuilderTemplates::saved($cid, 'page')], 'builder');
+        $this->view('builder/templates', ['title' => 'مدیریت قالب‌ها', 'fb' => BuilderTemplates::builtin('form'), 'pb' => array_merge(BuilderTemplates::builtin('page'), KeepaCreditTemplate::builtin()), 'fs' => BuilderTemplates::saved($cid, 'form'), 'ps' => BuilderTemplates::saved($cid, 'page')], 'builder');
     }
 
     /** ساخت یک قالب قابل استفاده‌ی مجدد از قالب آماده یا قالب ذخیره‌شده. */
