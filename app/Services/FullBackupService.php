@@ -30,6 +30,10 @@ final class FullBackupService
             throw new \RuntimeException('پوشه‌ی پشتیبان کامل قابل ساخت نیست.');
         }
 
+        $freeBefore = @disk_free_space(BASE_PATH);
+        if (is_float($freeBefore) && $freeBefore < 67108864) {
+            throw new \\RuntimeException('فضای آزاد دیسک برای شروع پشتیبان کامل کمتر از ۶۴ مگابایت است.');
+        }
         $database = BackupService::run(14, false);
         $file = $dir . '/full-' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.zip';
         $tmp = $file . '.tmp-' . bin2hex(random_bytes(6));
@@ -67,7 +71,9 @@ final class FullBackupService
                 if (!$zip->addFile($absolute, $relative)) {
                     throw new \RuntimeException('افزودن فایل به پشتیبان ناموفق بود: ' . basename($relative));
                 }
-                $zip->setCompressionName($relative, ZipArchive::CM_DEFLATE, 6);
+                if (!$zip->setCompressionName($relative, ZipArchive::CM_DEFLATE, 6)) {
+                    throw new \\RuntimeException('تنظیم فشرده‌سازی فایل در آرشیو ناموفق بود: ' . basename($relative));
+                }
                 $entries[] = ['path' => $relative, 'bytes' => $bytes, 'sha256' => $sha];
                 $totalBytes += $bytes;
             }
@@ -82,6 +88,13 @@ final class FullBackupService
             $zip->setCompressionName('database/database.sql.gz', ZipArchive::CM_STORE);
             $entries[] = ['path' => 'database/database.sql.gz', 'bytes' => (int) filesize($database['file']), 'sha256' => $dbSha];
             $totalBytes += (int) filesize($database['file']);
+            if ($totalBytes > self::MAX_BYTES) {
+                throw new \\RuntimeException('حجم مجموع فایل‌ها و دیتابیس از سقف ۲۵ گیگابایت عبور کرد.');
+            }
+            $freeNow = @disk_free_space($dir);
+            if (is_float($freeNow) && $freeNow < $totalBytes + 67108864) {
+                throw new \\RuntimeException('فضای آزاد دیسک برای تکمیل پشتیبان کامل کافی نیست؛ برای جلوگیری از پرشدن دیسک عملیات متوقف شد.');
+            }
 
             $manifest = [
                 'format' => 1,
@@ -186,12 +199,14 @@ final class FullBackupService
                 }
                 $ctx = hash_init('sha256');
                 try {
-                    hash_update_stream($ctx, $stream);
+                    $readBytes = hash_update_stream($ctx, $stream);
                 } finally {
                     fclose($stream);
                 }
                 $actual = hash_final($ctx);
-                if (!hash_equals((string) $entry['sha256'], $actual)) {
+                $stat = $zip->statName($entry['path']);
+                if ($readBytes !== (int) $entry['bytes'] || (int) ($stat['size'] ?? -1) !== (int) $entry['bytes']
+                    || !hash_equals((string) $entry['sha256'], $actual)) {
                     throw new \RuntimeException('هش فایل داخل آرشیو با فهرست پشتیبان مطابقت ندارد: ' . basename($entry['path']));
                 }
             }
