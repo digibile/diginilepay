@@ -48,6 +48,7 @@ jobs:
           print(f"Historical filename audit passed across {len(paths)} distinct paths.")
           PY
       - name: Scan all Git history for leaked credentials (redacted)
+        if: always() && steps.checkout.outcome == 'success'
         id: gitleaks
         continue-on-error: true
         uses: gitleaks/gitleaks-action@v2
@@ -56,6 +57,7 @@ jobs:
           GITLEAKS_REDACT: "true"
           GITLEAKS_LOG_OPTS: "--all"
       - name: Set up PHP
+        if: always() && steps.checkout.outcome == 'success'
         id: setup_php
         continue-on-error: true
         uses: shivammathur/setup-php@v2
@@ -64,6 +66,7 @@ jobs:
           extensions: curl, gd, mbstring, pdo_mysql, zip
           coverage: none
       - name: Reject tracked secrets, database exports and archives
+        if: always() && steps.checkout.outcome == 'success'
         id: tracked_audit
         continue-on-error: true
         shell: bash
@@ -82,6 +85,7 @@ jobs:
           git check-ignore -q --no-index storage/backups/example.sql.gz
           echo "Tracked-file and ignore-policy security checks passed."
       - name: Lint integrated application PHP and JavaScript
+        if: always() && steps.checkout.outcome == 'success' && steps.setup_php.outcome == 'success'
         id: app_lint
         continue-on-error: true
         shell: bash
