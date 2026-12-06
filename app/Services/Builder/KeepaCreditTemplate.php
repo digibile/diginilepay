@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Services\\Builder;
+namespace App\Services\Builder;
 
 /**
  * قالب صفحه‌ی خرید اعتباری با الهام از ساختار تجربه‌ی کاربری کیپا؛
