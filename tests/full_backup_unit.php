@@ -37,6 +37,7 @@ namespace {
     }
     define('BASE_PATH', $root);
     file_put_contents($root . '/.env', "DB_PASSWORD=do-not-archive\n");
+    file_put_contents($root . '/.npmrc', "//registry.example/:_authToken=do-not-archive\n");
     file_put_contents($root . '/.env.example', "DB_PASSWORD=example\n");
     file_put_contents($root . '/app/index.php', "<?php echo 'source';\n");
     file_put_contents($root . '/resources/readme.txt', "application resource\n");
