@@ -1,4 +1,4 @@
-name: Release 1.0.79 full quality gate
+name: DigiNilePay full quality gate (pre-release)
 
 on:
   pull_request:
