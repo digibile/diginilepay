@@ -222,6 +222,10 @@ final class UpdateController extends Controller
             $r = UpdateService::inspect($asm);
             @unlink($asm);
             array_map('unlink', glob($dir . '/*.part') ?: []);
+            flock($uploadLock, LOCK_UN);
+            fclose($uploadLock);
+            $uploadLock = null;
+            @unlink($dir . '/.lock');
             @rmdir($dir);
             Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors']), 'chunked' => true]);
             $r['ok'] ? $out(['ok' => true, 'redirect' => '/updates/review?t=' . $r['token']]) : $out(['ok' => false, 'error' => implode(' | ', array_slice($r['errors'], 0, 6))]);
