@@ -33,6 +33,13 @@ check('path: .env/hidden/storage/index rejected', !U::pathAllowed('.env') && !U:
 check('path: outside roots / bad ext rejected', !U::pathAllowed('vendor/x.php') && !U::pathAllowed('app/x.exe') && !U::pathAllowed('public/shell.php'));
 check('path: no executable files in web root', !U::pathAllowed('public/assets/x.php') && !U::pathAllowed('public/assets/x.html') && U::pathAllowed('public/assets/js/x.js'));
 check('path: migrations never deletable', U::pathAllowed('database/migrations/900_x.sql') && !U::pathAllowed('database/migrations/900_x.sql', true));
+// سیاست reconcile: فقط فایل‌های غایب، هرگز migration بسته‌ی قدیمی را اجرا نکن.
+$installedForPolicy = \\App\\Core\\Version::CURRENT;
+$olderForPolicy = '1.0.0';
+check('version policy: older package reconcile remains allowed for missing files', U::modeAllowed('reconcile', $olderForPolicy, $installedForPolicy));
+check('version policy: reconcile never runs migrations from an older package', !U::shouldRunMigrations('reconcile', $olderForPolicy, $installedForPolicy));
+check('version policy: newer upgrade still runs migrations', U::shouldRunMigrations('upgrade', '999.0.0', $installedForPolicy));
+check('version policy: downgrade mode never runs migrations', !U::shouldRunMigrations('downgrade', $olderForPolicy, $installedForPolicy));
 
 function mkzip(array $files, array $opt = []): string
 {
