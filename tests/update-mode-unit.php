@@ -69,7 +69,7 @@ echo 'Update version mode policy OK: ' . count($cases) . ' mode cases; migration
 
 // نسخه ۱.۰.۷۵: غیرفعال‌سازی منوی پیش‌نمایش منسوخ VamCity بدون حذف داده‌های دیگر.
 $legacyMenuCleanup = "UPDATE menu_items SET is_active = 0 WHERE menu_key = 'legacy-vamcity' AND url = '/legacy-vamcity';";
-if (!UpdateService::migrationIsSafe('database/migrations/102_remove_legacy_vamcity_preview.sql', $legacyMenuCleanup)) {
+if (!UpdateService::migrationIsSafe('database/migrations/102_remove_obsolete_preview_menu.sql', $legacyMenuCleanup)) {
     fwrite(STDERR, "FAIL: legacy VamCity menu cleanup migration must pass the safe migration policy.\\n");
     exit(1);
 }

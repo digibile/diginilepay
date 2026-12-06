@@ -108,7 +108,7 @@ jobs:
               "database/migrations/098_digipay_menus.sql",
               "database/migrations/099_dp_modules.sql",
               "database/migrations/101_dp_perms.php",
-              "database/migrations/102_remove_legacy_vamcity_preview.sql",
+              "database/migrations/102_remove_obsolete_preview_menu.sql",
               "routes/parts/legacy-modules.php", "docs/IMPORT-DIGITALPAY.md",
               "public/assets/css/components/footer-dark.css", "public/assets/css/pages/dp.css",
               "resources/views/dp/backups.php", "resources/views/dp/command.php",
