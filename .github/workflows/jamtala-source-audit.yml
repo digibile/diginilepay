@@ -48,9 +48,8 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          redact: true
-          log-opts: --all
+          GITLEAKS_REDACT: "true"
+          GITLEAKS_LOG_OPTS: "--all"
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
