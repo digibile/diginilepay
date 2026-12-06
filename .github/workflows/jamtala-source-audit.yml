@@ -4,25 +4,9 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'jamtala.ir.zip'
-      - '.gitignore'
-      - 'app/**'
-      - 'database/migrations/**'
-      - 'routes/**'
-      - 'resources/**'
-      - '.github/workflows/jamtala-source-audit.yml'
   pull_request:
     branches:
       - main
-    paths:
-      - 'jamtala.ir.zip'
-      - '.gitignore'
-      - 'app/**'
-      - 'database/migrations/**'
-      - 'routes/**'
-      - 'resources/**'
-      - '.github/workflows/jamtala-source-audit.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,27 +16,32 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main source
+      - name: Checkout complete history for tracked-file audit
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: curl, gd, mbstring, pdo_mysql, zip
           coverage: none
-      - name: Reject tracked secrets and operational backups
+      - name: Reject tracked secrets, database exports and archives
         shell: bash
         run: |
           set -euo pipefail
-          forbidden="$(git ls-files | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak)$|(^|/)jamtala\.ir\.zip$' | grep -Ev '^storage/backups/\.htaccess$' || true)"
+          forbidden="$(git ls-files | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging|development)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?|updates/backup)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak|\.backup)$|\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\.env\.example$|^storage/([^/]+/)*\.htaccess$' || true)"
           if [ -n "$forbidden" ]; then
-            echo "Forbidden tracked secret or operational backup files found:"
+            echo "Forbidden tracked secret or operational archive files found:"
             printf '%s\n' "$forbidden"
             exit 1
           fi
           test ! -e jamtala.ir.zip
-          git check-ignore -q jamtala.ir.zip
-          echo "No tracked environment secrets, private keys, database dumps, or operational backup archives."
+          git check-ignore -q --no-index jamtala.ir.zip
+          git check-ignore -q --no-index .env
+          git check-ignore -q --no-index .env.production
+          git check-ignore -q --no-index storage/backups/example.sql.gz
+          echo "Tracked-file and ignore-policy security checks passed."
       - name: Lint integrated application PHP and JavaScript
         shell: bash
         run: |
@@ -70,4 +59,4 @@ jobs:
           test -f database/migrations/099_jamtala_additional_menu.sql
           test -f database/migrations/104_checklist_item_key_length.sql
           test -f database/migrations/105_persistent_update_release_archive.sql
-          echo "All approved additive migrations are present; migration 098 is intentionally excluded."
+          echo "Approved additive migrations are present."
