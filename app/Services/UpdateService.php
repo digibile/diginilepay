@@ -236,6 +236,13 @@ final class UpdateService
         };
     }
 
+    /** مهاجرت دیتابیس در بازگشت کد یا نصب مجدد بسته‌ی قدیمی هرگز اجرا نمی‌شود. */
+    public static function shouldRunMigrations(string $mode, string $packageVersion, string $installedVersion): bool
+    {
+        return !($mode === 'downgrade'
+            || ($mode === 'reinstall' && version_compare($packageVersion, $installedVersion) < 0));
+    }
+
     /**
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
@@ -578,8 +585,7 @@ final class UpdateService
             if (function_exists('opcache_reset')) {
                 @opcache_reset();
             }
-            $packageIsOlder = version_compare((string) $m['version'], \App\Core\Version::CURRENT) < 0;
-            if ($mode === 'downgrade' || ($mode === 'reinstall' && $packageIsOlder)) {
+            if (!self::shouldRunMigrations($mode, (string) $m['version'], \App\Core\Version::CURRENT)) {
                 // A code downgrade must never replay pending migrations left by a newer release.
                 // Database schema and user data remain forward-only; no reverse migration is attempted.
                 $say('به‌دلیل انتخاب نسخه‌ی قدیمی‌تر، مهاجرت دیتابیس اجرا نشد و هیچ جدول یا داده‌ای حذف/معکوس نشد.');
