@@ -11,6 +11,7 @@ use App\Core\HttpException;
 use App\Services\BackupService;
 use App\Services\FullBackupService;
 use App\Services\ModuleDefs;
+use App\Services\UpdateService;
 
 /** صفحه‌های ویژه‌ی منوی دیجی‌پی: مرکز فرمان، کارهای پس‌زمینه، پشتیبان‌گیری، داشبورد نقش‌ها و فهرست عملیات سازمانی. */
 final class DpToolsController extends Controller
@@ -59,7 +60,7 @@ final class DpToolsController extends Controller
         try {
             $dbOk = (int) DB::scalar('SELECT 1') === 1;
             $add('اتصال پایگاه داده', $dbOk ? 'ok' : 'bad', $dbOk ? (DB::isSqlite() ? 'SQLite پاسخ‌گو است.' : 'MySQL/MariaDB پاسخ‌گو است.') : 'پاسخ آزمایشی پایگاه داده معتبر نیست.');
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $add('اتصال پایگاه داده', 'bad', 'اتصال ناموفق: ' . mb_substr($e->getMessage(), 0, 180));
         }
 
@@ -112,7 +113,7 @@ final class DpToolsController extends Controller
         $add('صف پیامک', $pending === null ? 'warn' : ($pending > 0 ? 'warn' : 'ok'), $pending === null ? 'وضعیت صف قابل خواندن نیست.' : number_format($pending) . ' پیام در صف.');
         $add('پیامک‌های ناموفق/نامشخص ۲۴ ساعت اخیر', $failedSms === null ? 'warn' : ($failedSms > 0 ? 'warn' : 'ok'), $failedSms === null ? 'گزارش پیامک قابل خواندن نیست.' : number_format($failedSms) . ' مورد.');
 
-        $signingKey = (string) \\App\\Core\\Env::get('UPDATE_SIGNING_KEY', '');
+        $signingKey = (string) \App\Core\Env::get('UPDATE_SIGNING_KEY', '');
         $updateEnabled = UpdateService::enabled();
         $add('امضای بسته‌های به‌روزرسانی', !$updateEnabled ? 'warn' : (strlen($signingKey) >= 32 ? 'ok' : 'bad'),
             !$updateEnabled ? 'به‌روزرسانی پنلی غیرفعال است.' : (strlen($signingKey) >= 32 ? 'کلید امضا تنظیم شده است؛ مقدار آن نمایش داده نمی‌شود.' : 'قابلیت به‌روزرسانی روشن است اما کلید امضا معتبر تنظیم نشده است.'));
