@@ -24,8 +24,11 @@ final class BuilderTemplateController extends Controller
     public function create(): void
     {
         $cid = $this->cid();
-        $kind = $this->input('kind') === 'form' ? 'form' : 'page';
         $ref = $this->input('template', '');
+        $kind = str_starts_with($ref, 'form:') || $this->input('kind') === 'form' ? 'form' : 'page';
+        if (str_starts_with($ref, 'form:')) {
+            $ref = substr($ref, 5);
+        }
         $name = mb_substr(trim($this->input('name')), 0, 120);
         $source = null;
         if ($kind === 'page' && $ref === 'b:keepa-credit') {
