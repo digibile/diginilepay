@@ -165,8 +165,13 @@ final class UpdateController extends Controller
 
         $root = UpdateService::dir();
         $dir = $root . '/up-' . $id;
-        if (!is_dir($dir) || is_link($dir)) {
+        if (!is_dir($dir) || is_link($dir) || is_link($dir . '/.lock')) {
             $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت معتبر نیست؛ آپلود را دوباره شروع کنید.']);
+        }
+        $uploadLock = @fopen($dir . '/.lock', 'c');
+        if (!$uploadLock || !flock($uploadLock, LOCK_EX | LOCK_NB)) {
+            if (is_resource($uploadLock)) fclose($uploadLock);
+            $out(['ok' => false, 'error' => 'این آپلود در حال دریافت یا پردازش است؛ چند لحظه بعد دوباره تلاش کنید.']);
         }
         $parts = glob($dir . '/*.part') ?: [];
         if (count($parts) !== $n) {
