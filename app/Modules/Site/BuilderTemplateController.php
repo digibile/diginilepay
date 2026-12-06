@@ -17,7 +17,36 @@ final class BuilderTemplateController extends Controller
     public function index(): void
     {
         $cid = $this->cid();
-        $this->view('builder/templates', ['title' => 'قالب‌ساز', 'fb' => BuilderTemplates::builtin('form'), 'pb' => BuilderTemplates::builtin('page'), 'fs' => BuilderTemplates::saved($cid, 'form'), 'ps' => BuilderTemplates::saved($cid, 'page')], 'builder');
+        $this->view('builder/templates', ['title' => 'قالب‌ساز', 'fb' => BuilderTemplates::builtin('form'), 'pb' => array_merge(BuilderTemplates::builtin('page'), KeepaCreditTemplate::builtin()), 'fs' => BuilderTemplates::saved($cid, 'form'), 'ps' => BuilderTemplates::saved($cid, 'page')], 'builder');
+    }
+
+    /** ساخت یک قالب قابل استفاده‌ی مجدد از قالب آماده یا قالب ذخیره‌شده. */
+    public function create(): void
+    {
+        $cid = $this->cid();
+        $kind = $this->input('kind') === 'form' ? 'form' : 'page';
+        $ref = $this->input('template', '');
+        $name = mb_substr(trim($this->input('name')), 0, 120);
+        $source = null;
+        if ($kind === 'page' && $ref === 'b:keepa-credit') {
+            $source = KeepaCreditTemplate::resolve();
+        } else {
+            $source = $ref !== '' ? BuilderTemplates::resolve($cid, $kind, $ref) : null;
+        }
+        if ($name === '' || !$source) {
+            $this->fail('/builder-templates#new-template', [$name === '' ? 'نام قالب را وارد کنید.' : 'قالب پایه پیدا نشد.']);
+        }
+        if ((int) DB::scalar('SELECT COUNT(*) FROM builder_templates WHERE company_id = ?', [$cid]) >= 200) {
+            $this->fail('/builder-templates#new-template', ['سقف ۲۰۰ قالب پر است؛ ابتدا قالب‌های بلااستفاده را حذف کنید.']);
+        }
+        $payload = $source[1];
+        if ($kind === 'page') {
+            $payload['blocks'] = PageBlocks::sanitize($payload['blocks'] ?? []);
+        }
+        $id = DB::insert('INSERT INTO builder_templates (company_id, kind, name, payload_json, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)', [$cid, $kind, $name, json_encode($payload, JSON_UNESCAPED_UNICODE), Auth::id(), date('Y-m-d H:i:s')]);
+        Audit::log('builder.template.create', 'builder_template', (int) $id, ['kind' => $kind, 'source' => $ref]);
+        $this->flash('success', 'قالب جدید در کتابخانه‌ی قالب‌ها ذخیره شد.');
+        $this->redirect('/builder-templates#templates');
     }
 
     public function save(): void
