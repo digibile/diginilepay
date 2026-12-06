@@ -4,6 +4,12 @@ declare(strict_types=1);
 return static function (\App\Core\Router $r): void {
     $c = \App\Modules\Site\UpdateController::class;
     $r->get('/updates', [$c, 'index'], 'system.update');
+    $g = \App\Modules\Site\GithubSyncController::class;
+    $r->get('/github-sync', [$g, 'index'], 'system.update');
+    $r->post('/github-sync/settings', [$g, 'save'], 'system.update');
+    $r->post('/github-sync/test', [$g, 'test'], 'system.update');
+    $r->post('/github-sync/scan', [$g, 'scan'], 'system.update');
+    $r->post('/github-sync/publish', [$g, 'publish'], 'system.update');
     $m = \App\Modules\Site\MaintenanceController::class;
     $r->post('/maintenance/clear-cache', [$m, 'clear'], 'system.update');
     $r->post('/maintenance/sync-assets', [$m, 'sync'], 'system.update');
