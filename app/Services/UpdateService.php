@@ -223,6 +223,19 @@ final class UpdateService
         return is_link($target) ? null : $target;
     }
 
+    /** سیاست نسخه: نصب مجدد مستقل از شماره نسخه است؛ بازگشت فقط برای نسخه قدیمی‌تر مجاز است. */
+    public static function modeAllowed(string $mode, string $packageVersion, string $installedVersion): bool
+    {
+        $cmp = version_compare($packageVersion, $installedVersion);
+        return match ($mode) {
+            'upgrade' => $cmp > 0,
+            'repair' => $cmp === 0,
+            'reinstall' => true,
+            'downgrade' => $cmp < 0,
+            default => false,
+        };
+    }
+
     /**
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
@@ -400,15 +413,7 @@ final class UpdateService
                 }
             }
             if ($res['errors'] === [] && $mode !== 'preview') {
-                $cmp = version_compare($ver, \App\Core\Version::CURRENT);
-                $valid = match ($mode) {
-                    'upgrade' => $cmp > 0,
-                    'repair' => $cmp === 0,
-                    // Explicit reinstall may reapply any package version, even if already installed.
-                    'reinstall' => true,
-                    'downgrade' => $cmp < 0,
-                    default => false,
-                };
+                $valid = self::modeAllowed($mode, $ver, \App\Core\Version::CURRENT);
                 if (!$valid) {
                     $res['errors'][] = match ($mode) {
                         'upgrade' => 'برای ارتقا، نسخه‌ی بسته باید از نسخه‌ی نصب‌شده جدیدتر باشد.',
