@@ -90,6 +90,9 @@ final class GithubSyncController extends Controller
         if (!$this->passwordOk()) {
             $this->safeFail(['رمز عبور فعلی صحیح نیست؛ دریافت بسته انجام نشد.']);
         }
+        if (!UpdateService::signingRequired()) {
+            $this->safeFail(['برای دریافت بسته از GitHub، کلید مشترک UPDATE_SIGNING_KEY با حداقل ۳۲ نویسه باید هم در تنظیمات امن GitHub Actions و هم در فایل .env سرور تنظیم شود؛ بسته‌ی بدون امضای معتبر وارد صف نصب نمی‌شود.']);
+        }
         $download = null;
         try {
             $download = GithubSyncService::downloadLatestUpdatePackage();
