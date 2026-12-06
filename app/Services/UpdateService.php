@@ -108,6 +108,31 @@ final class UpdateService
         return max(8 * 1024, min(2 * 1024 * 1024, (int) floor($php * 0.60)));
     }
 
+    /** تعداد تکه‌های لازم برای اندازه‌ی مشخص؛ تابع خالص برای آزمون و اعتبارسنجی سمت سرور. */
+    public static function expectedChunkCount(int $totalBytes, int $chunkBytes): int
+    {
+        if ($totalBytes < 1 || $chunkBytes < 1) {
+            return 0;
+        }
+        return intdiv($totalBytes + $chunkBytes - 1, $chunkBytes);
+    }
+
+    /** اندازه‌ی دقیق تکه‌ی شماره‌دار؛ برای اندیس خارج از محدوده صفر برمی‌گرداند. */
+    public static function expectedChunkSize(int $totalBytes, int $chunkBytes, int $index): int
+    {
+        $count = self::expectedChunkCount($totalBytes, $chunkBytes);
+        if ($count < 1 || $index < 0 || $index >= $count) {
+            return 0;
+        }
+        return min($chunkBytes, $totalBytes - ($index * $chunkBytes));
+    }
+
+    /** طرح آپلود معتبر است اگر تعداد تکه‌ها دقیقاً با اندازه‌ی کل فایل برابر باشد. */
+    public static function validChunkPlan(int $totalBytes, int $chunkBytes, int $count): bool
+    {
+        return $count > 0 && self::expectedChunkCount($totalBytes, $chunkBytes) === $count;
+    }
+
     /** فایل‌های ZIP گذاشته‌شده با FTP/File Manager در storage/updates/incoming @return list<array{name:string,size:int}> */
     public static function incoming(): array
     {
