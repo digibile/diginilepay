@@ -7,6 +7,13 @@ $m = $r['manifest'];
     <?php if ($m['description'] !== ''): ?><p><?= e($m['description']) ?></p><?php endif; ?>
     <p class="hint">نسخه‌ی نصب‌شده: <strong class="ltr"><?= e($curVersion ?? '') ?></strong> · نسخه‌ی بسته: <strong class="ltr"><?= e($m['version']) ?></strong></p>
     <p class="hint">SHA-256 بسته: <code class="ltr"><?= e($r['sha256']) ?></code> · <?= $r['signed'] ? 'امضا تأیید شد ✔' : 'بدون امضا ⚠' ?></p>
+    <?php $notes = is_array($m['release_notes'] ?? null) ? $m['release_notes'] : []; ?>
+    <?php if ($notes): ?><section class="notice"><strong>شرح تغییرات این بسته</strong>
+        <?php foreach (['summary' => 'خلاصه', 'added' => 'قابلیت‌های جدید', 'changed' => 'بهبودها و اصلاحات', 'fixed' => 'رفع اشکال‌ها', 'security' => 'امنیت', 'database' => 'تغییرات داده و ساختار'] as $key => $label): if (!empty($notes[$key])): ?>
+            <h3><?= e($label) ?></h3><?php if (is_array($notes[$key])): ?><ul><?php foreach ($notes[$key] as $line): ?><li><?= e((string) $line) ?></li><?php endforeach; ?></ul><?php else: ?><p><?= e((string) $notes[$key]) ?></p><?php endif; ?>
+        <?php endif; endforeach; ?>
+        <?php if (!empty($notes['areas']) && is_array($notes['areas'])): ?><h3>بخش‌های تحت تأثیر</h3><ul><?php foreach ($notes['areas'] as $area): ?><li><?= e((string) $area) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    </section><?php endif; ?>
     <?php foreach ($r['warnings'] as $w): ?><div class="notice notice--warning"><?= e($w) ?></div><?php endforeach; ?>
     <div class="table-wrap"><table class="table">
         <thead><tr><th>مسیر</th><th>وضعیت</th></tr></thead>
