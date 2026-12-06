@@ -59,7 +59,8 @@ jobs:
             tests/gateway_new_unit.php \
             tests/legacy_menu_unit.php \
             tests/sms_core.php \
-            tests/v1048_unit.php
+            tests/v1048_unit.php \
+            tests/jamtala_router_handler_signature.php
           do
             echo "===== $test ====="
             php "$test"
