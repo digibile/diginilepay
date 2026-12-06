@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database as DB;
 use App\Services\GithubSyncService;
+use App\Services\UpdateService;
 
 /** مرکز کنترل‌شده‌ی خروجی تغییرات سرور به مخزن GitHub؛ فقط مدیر ارشد. */
 final class GithubSyncController extends Controller
@@ -95,7 +96,7 @@ final class GithubSyncController extends Controller
             $review = UpdateService::inspect($download['file']);
             @unlink($download['file']);
             if (empty($review['ok'])) {
-                throw new \\RuntimeException('بسته‌ی دریافت‌شده از آزمون امنیتی و ساختاری عبور نکرد: ' . implode(' | ', array_slice($review['errors'] ?? [], 0, 5)));
+                throw new \RuntimeException('بسته‌ی دریافت‌شده از آزمون امنیتی و ساختاری عبور نکرد: ' . implode(' | ', array_slice($review['errors'] ?? [], 0, 5)));
             }
             Audit::log('github_sync.package_fetch', 'system', null, [
                 'repository' => GithubSyncService::config()['repository'],
@@ -106,7 +107,7 @@ final class GithubSyncController extends Controller
             ]);
             $this->flash('success', 'بسته‌ی انتشار ' . $download['version'] . ' دریافت و بررسی اولیه شد؛ نصب فقط پس از بازبینی و تأیید رمز در مرحله بعد انجام می‌شود.');
             $this->redirect('/updates/review?t=' . rawurlencode($review['token']));
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if (is_array($download) && !empty($download['file'])) {
                 @unlink((string) $download['file']);
             }
