@@ -48,9 +48,7 @@ jobs:
                   raw = base64.b64decode(candidate, validate=True)
                   lzma.decompress(raw)
                   found = raw
-                  print("Validated overlay chunk order:", names[:4] + [names[4+i] for i in next(
-                      i for i, p in enumerate(itertools.permutations(parts[4:])) if False
-                  )])
+                  print("Validated overlay archive.")
                   break
               except (ValueError, lzma.LZMAError):
                   continue
