@@ -3,9 +3,18 @@ name: Jamtala migration smoke test
 on:
   push:
     branches:
+      - main
       - integration/jamtala-additive-compat-20261205
     paths:
       - '.github/workflows/jamtala-migration-smoke.yml'
+      - 'database/migrations/095_slides_checklists.sql'
+      - 'database/migrations/096_agent_business.sql'
+      - 'database/migrations/097_exchange_menu.sql'
+      - 'database/migrations/099_jamtala_additional_menu.sql'
+      - 'database/migrations/104_checklist_item_key_length.sql'
+      - 'database/migrations/105_persistent_update_release_archive.sql'
+      - 'database/tests/checklist_progress_behavior.php'
+      - 'bin/migrate.php'
   pull_request:
     branches:
       - main
