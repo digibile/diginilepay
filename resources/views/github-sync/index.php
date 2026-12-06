@@ -47,7 +47,7 @@
   </form>
   <?php endif; ?>
   <?php if (!empty($scan['remote_only'])): ?>
-    <details class="gsync-remote-only"><summary>فایل‌های مجاز موجود فقط در GitHub (<?= fa(count($scan['remote_only'])) ?>)؛ بدون تغییر باقی می‌مانند</summary><ul><?php foreach ($scan['remote_only'] as $remotePath): ?><li class="ltr"><?= e($remotePath) ?></li><?php endforeach; ?></ul></details>
+    <details class="gsync-remote-only"><summary>فایل‌های موجود در GitHub که در خروجی امن سرور نیستند (<?= fa(count($scan['remote_only'])) ?>)؛ بدون تغییر باقی می‌مانند</summary><ul><?php foreach ($scan['remote_only'] as $remotePath): ?><li class="ltr"><?= e($remotePath) ?></li><?php endforeach; ?></ul></details>
   <?php endif; ?>
 </section>
 <?php endif; ?>
