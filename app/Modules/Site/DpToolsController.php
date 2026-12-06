@@ -48,6 +48,94 @@ final class DpToolsController extends Controller
         $this->view('dp/command', ['title' => 'مرکز فرمان پروژه', 'kpi' => $kpi, 'erp' => $erp, 'mig' => $mig, 'ver' => \App\Core\Version::CURRENT, 'php' => PHP_VERSION, 'db' => DB::isSqlite() ? 'SQLite' : 'MySQL/MariaDB'], 'dp');
     }
 
+    /** گزارش فقط‌خواندنی سلامت runtime، فضای دیسک، ذخیره‌سازی و آخرین عملیات. */
+    public function serverHealth(): void
+    {
+        $checks = [];
+        $add = static function (string $name, string $status, string $detail) use (&$checks): void {
+            $checks[] = ['name' => $name, 'status' => $status, 'detail' => $detail];
+        };
+
+        try {
+            $dbOk = (int) DB::scalar('SELECT 1') === 1;
+            $add('اتصال پایگاه داده', $dbOk ? 'ok' : 'bad', $dbOk ? (DB::isSqlite() ? 'SQLite پاسخ‌گو است.' : 'MySQL/MariaDB پاسخ‌گو است.') : 'پاسخ آزمایشی پایگاه داده معتبر نیست.');
+        } catch (\\Throwable $e) {
+            $add('اتصال پایگاه داده', 'bad', 'اتصال ناموفق: ' . mb_substr($e->getMessage(), 0, 180));
+        }
+
+        $extensions = ['curl' => 'cURL', 'mbstring' => 'mbstring', 'openssl' => 'OpenSSL', 'fileinfo' => 'Fileinfo', 'zip' => 'ZIP', 'gd' => 'GD'];
+        foreach ($extensions as $ext => $label) {
+            $ok = extension_loaded($ext);
+            $add('افزونه ' . $label, $ok ? 'ok' : 'warn', $ok ? 'فعال است.' : 'فعال نیست؛ بعضی قابلیت‌ها ممکن است در دسترس نباشند.');
+        }
+        $dbExt = DB::isSqlite() ? 'pdo_sqlite' : 'pdo_mysql';
+        $add('درایور PDO', extension_loaded($dbExt) ? 'ok' : 'bad', $dbExt . (extension_loaded($dbExt) ? ' فعال است.' : ' فعال نیست.'));
+
+        $storagePaths = [
+            'app' => BASE_PATH . '/app',
+            'storage' => BASE_PATH . '/storage',
+            'آپلودهای کاربران' => BASE_PATH . '/storage/uploads',
+            'فایل‌های صوتی' => BASE_PATH . '/storage/voice',
+            'پشتیبان دیتابیس' => BackupService::dir(),
+            'به‌روزرسانی‌ها' => UpdateService::dir(),
+        ];
+        foreach ($storagePaths as $label => $path) {
+            $exists = is_dir($path);
+            $writable = $exists ? is_writable($path) : is_writable(dirname($path));
+            $add('ذخیره‌سازی: ' . $label, $writable ? ($exists ? 'ok' : 'warn') : 'bad',
+                $exists ? ($writable ? 'پوشه موجود و قابل نوشتن است.' : 'پوشه موجود است اما قابل نوشتن نیست.')
+                    : ($writable ? 'پوشه هنوز ساخته نشده؛ مسیر والد قابل نوشتن است.' : 'پوشه موجود نیست و مسیر والد نیز قابل نوشتن نیست.'));
+        }
+
+        $total = @disk_total_space(BASE_PATH);
+        $free = @disk_free_space(BASE_PATH);
+        $disk = [
+            'total' => is_numeric($total) ? (int) $total : null,
+            'free' => is_numeric($free) ? (int) $free : null,
+            'used' => is_numeric($total) && is_numeric($free) && $total > 0 ? max(0, (int) $total - (int) $free) : null,
+            'percent' => is_numeric($total) && is_numeric($free) && $total > 0 ? round(100 * ($total - $free) / $total, 1) : null,
+        ];
+        $add('فضای دیسک', $disk['free'] === null ? 'warn' : ($disk['free'] < 268435456 ? 'bad' : ($disk['free'] < 1073741824 ? 'warn' : 'ok')),
+            $disk['free'] === null ? 'اطلاعات فضای دیسک از سیستم‌عامل دریافت نشد.' : number_format($disk['free'] / 1048576, 1) . ' مگابایت فضای آزاد از ' . number_format(($disk['total'] ?? 0) / 1048576, 1) . ' مگابایت.');
+
+        $dbBackups = glob(BackupService::dir() . '/backup-*.sql.gz') ?: [];
+        $fullBackups = glob(FullBackupService::dir() . '/full-*.zip') ?: [];
+        $latestDb = $dbBackups ? max(array_map('filemtime', $dbBackups)) : null;
+        $latestFull = $fullBackups ? max(array_map('filemtime', $fullBackups)) : null;
+        $add('آخرین پشتیبان دیتابیس', $latestDb && $latestDb > time() - 3 * 86400 ? 'ok' : 'warn',
+            $latestDb ? date('Y-m-d H:i:s', $latestDb) : 'هنوز پشتیبان دیتابیسی ثبت نشده است.');
+        $add('آخرین پشتیبان کامل', $latestFull && $latestFull > time() - 7 * 86400 ? 'ok' : 'warn',
+            $latestFull ? date('Y-m-d H:i:s', $latestFull) : 'هنوز پشتیبان کامل ثبت نشده است.');
+
+        $pending = $this->cnt("SELECT COUNT(*) FROM notifications WHERE status = 'queued'");
+        $failedSms = $this->cnt("SELECT COUNT(*) FROM sms_messages WHERE status IN ('failed', 'unknown') AND created_at >= ?", [date('Y-m-d H:i:s', time() - 86400)]);
+        $add('صف پیامک', $pending === null ? 'warn' : ($pending > 0 ? 'warn' : 'ok'), $pending === null ? 'وضعیت صف قابل خواندن نیست.' : number_format($pending) . ' پیام در صف.');
+        $add('پیامک‌های ناموفق/نامشخص ۲۴ ساعت اخیر', $failedSms === null ? 'warn' : ($failedSms > 0 ? 'warn' : 'ok'), $failedSms === null ? 'گزارش پیامک قابل خواندن نیست.' : number_format($failedSms) . ' مورد.');
+
+        $signingKey = (string) \\App\\Core\\Env::get('UPDATE_SIGNING_KEY', '');
+        $updateEnabled = UpdateService::enabled();
+        $add('امضای بسته‌های به‌روزرسانی', !$updateEnabled ? 'warn' : (strlen($signingKey) >= 32 ? 'ok' : 'bad'),
+            !$updateEnabled ? 'به‌روزرسانی پنلی غیرفعال است.' : (strlen($signingKey) >= 32 ? 'کلید امضا تنظیم شده است؛ مقدار آن نمایش داده نمی‌شود.' : 'قابلیت به‌روزرسانی روشن است اما کلید امضا معتبر تنظیم نشده است.'));
+
+        $load = function_exists('sys_getloadavg') ? sys_getloadavg() : false;
+        $uptime = @file_get_contents('/proc/uptime');
+        $uptimeSeconds = is_string($uptime) && preg_match('/^([0-9.]+)/', $uptime, $m) ? (int) $m[1] : null;
+        $this->view('dp/server-health', [
+            'title' => 'سلامت سرور و عملیات',
+            'checks' => $checks,
+            'disk' => $disk,
+            'php' => PHP_VERSION,
+            'memory' => (string) ini_get('memory_limit'),
+            'memoryUsed' => memory_get_usage(true),
+            'load' => is_array($load) ? array_slice($load, 0, 3) : null,
+            'uptime' => $uptimeSeconds,
+            'latestDb' => $latestDb,
+            'latestFull' => $latestFull,
+            'pending' => $pending,
+            'failedSms' => $failedSms,
+        ], 'dp');
+    }
+
     public function jobs(): void
     {
         $base = BASE_PATH . '/bin/';
