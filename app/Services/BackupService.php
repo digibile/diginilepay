@@ -21,6 +21,9 @@ final class BackupService
     public static function run(int $keepDays = 14, bool $pruneOldBackups = true): array
     {
         $dir = self::dir();
+        if (is_link($dir)) {
+            throw new \\RuntimeException('مسیر پشتیبان دیتابیس نباید symlink باشد.');
+        }
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new \RuntimeException('پوشه‌ی storage/backups قابل ساخت نیست.');
         }
