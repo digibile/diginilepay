@@ -26,6 +26,9 @@ final class FullBackupService
             throw new \RuntimeException('افزونه‌ی ZIP در PHP فعال نیست.');
         }
         $dir = self::dir();
+        if (is_link($dir)) {
+            throw new \\RuntimeException('مسیر پشتیبان کامل نباید symlink باشد.');
+        }
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new \RuntimeException('پوشه‌ی پشتیبان کامل قابل ساخت نیست.');
         }
