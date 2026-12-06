@@ -122,6 +122,7 @@ final class BackupService
         $n = 0;
         foreach (glob(self::dir() . '/backup-*.sql.gz') ?: [] as $f) {
             if (filemtime($f) < time() - $keepDays * 86400 && @unlink($f)) {
+                @unlink($f . '.sha256');
                 $n++;
             }
         }
