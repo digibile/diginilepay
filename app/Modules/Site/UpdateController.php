@@ -107,6 +107,14 @@ final class UpdateController extends Controller
             $out(['ok' => false, 'error' => 'اندازه‌ی تکه با اندازه‌ی فایل اصلی هم‌خوانی ندارد؛ آپلود را دوباره شروع کنید.']);
         }
         $dir = UpdateService::dir('up-' . $id);
+        if (!is_dir($dir) || is_link($dir) || is_link($dir . '/.lock')) {
+            $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت معتبر نیست.']);
+        }
+        $uploadLock = @fopen($dir . '/.lock', 'c');
+        if (!$uploadLock || !flock($uploadLock, LOCK_EX | LOCK_NB)) {
+            if (is_resource($uploadLock)) fclose($uploadLock);
+            $out(['ok' => false, 'error' => 'این آپلود هم‌اکنون در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.']);
+        }
         // پاکسازی آپلودهای نیمه‌کاره‌ی قدیمی (بیش از یک روز)
         foreach (glob(UpdateService::dir() . '/up-*', GLOB_ONLYDIR) ?: [] as $old) {
             if (filemtime($old) < time() - 86400) {
@@ -119,6 +127,9 @@ final class UpdateController extends Controller
             $sum += (int) filesize($p);
         }
         $partPath = $dir . '/' . $i . '.part';
+        if (is_link($partPath)) {
+            $out(['ok' => false, 'error' => 'مسیر تکه‌ی آپلود معتبر نیست.']);
+        }
         $replacedSize = is_file($partPath) ? (int) filesize($partPath) : 0;
         if ($sum - $replacedSize + (int) $f['size'] > UpdateService::maxZip()) {
             $out(['ok' => false, 'error' => 'حجم بسته از سقف ' . (UpdateService::maxZip() >> 20) . ' مگابایت بیشتر شد.']);
