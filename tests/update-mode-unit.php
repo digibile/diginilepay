@@ -65,3 +65,17 @@ foreach ($safetyCases as [$path, $contents, $expected]) {
 }
 
 echo 'Update version mode policy OK: ' . count($cases) . ' mode cases; migration policy OK: ' . count($migrationCases) . ' cases; migration safety OK: ' . count($safetyCases) . " cases\n";
+
+
+// نسخه ۱.۰.۷۵: غیرفعال‌سازی منوی پیش‌نمایش منسوخ VamCity بدون حذف داده‌های دیگر.
+$legacyMenuCleanup = "UPDATE menu_items SET is_active = 0 WHERE menu_key = 'legacy-vamcity' AND url = '/legacy-vamcity';";
+if (!UpdateService::migrationIsSafe('database/migrations/102_remove_legacy_vamcity_preview.sql', $legacyMenuCleanup)) {
+    fwrite(STDERR, "FAIL: legacy VamCity menu cleanup migration must pass the safe migration policy.\\n");
+    exit(1);
+}
+if (!UpdateService::pathAllowed('app/Modules/Legacy/VamCitySourcePreviewController.php', true)
+    || !UpdateService::pathAllowed('resources/views/legacy-vamcity/index.html', true)) {
+    fwrite(STDERR, "FAIL: legacy preview files must be removable by the update manifest.\\n");
+    exit(1);
+}
+echo "Legacy VamCity preview cleanup policy OK\\n";
