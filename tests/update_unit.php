@@ -101,6 +101,7 @@ $ini = (string) @file_get_contents(BASE_PATH . '/public/.user.ini');
 check('limits save: .user.ini written with upload/post/memory/time values', str_contains($ini, 'upload_max_filesize = 64M') && str_contains($ini, 'post_max_size = 72M') && str_contains($ini, 'memory_limit = 1024M') && str_contains($ini, 'max_execution_time = 600'));
 foreach ($bak as $f => $c) { if ($c === null) { @unlink($f); } else { file_put_contents($f, $c); } }
 if ($lbak === null) { @unlink($lf); } else { file_put_contents($lf, $lbak); }
+check('routes: package download route is deferred for an already-loaded legacy controller', str_contains((string) file_get_contents(BASE_PATH . '/routes/parts/updates.php'), "if (method_exists(\$c, 'downloadPackage'))"));
 check('routes: every handler exists', U::routeProblems() === []);
 check('version: constant is semver', (bool) preg_match('/^\d+\.\d+\.\d+$/', \App\Core\Version::CURRENT));
 // پاکسازی فایل‌های آزمایشی پس از اثبات ماندگاری آرشیوها
