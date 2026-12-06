@@ -223,6 +223,35 @@ final class UpdateService
         return is_link($target) ? null : $target;
     }
 
+    /** سیاست نسخه: نصب مجدد مستقل از شماره نسخه است؛ بازگشت فقط برای نسخه قدیمی‌تر مجاز است. */
+    public static function modeAllowed(string $mode, string $packageVersion, string $installedVersion): bool
+    {
+        $cmp = version_compare($packageVersion, $installedVersion);
+        return match ($mode) {
+            'upgrade' => $cmp > 0,
+            'repair' => $cmp === 0,
+            'reinstall' => true,
+            'downgrade' => $cmp < 0,
+            default => false,
+        };
+    }
+
+    /** دستورهای حذف صریح داده/ساختار در migration جدید را پیش از نصب رد می‌کند. */
+    public static function migrationIsSafe(string $path, string $contents): bool
+    {
+        if (!str_starts_with($path, 'database/migrations/')) {
+            return true;
+        }
+        return !preg_match('/\\b(?:DROP\\s+TABLE|TRUNCATE(?:\\s+TABLE)?|DELETE\\s+FROM|DROP\\s+COLUMN|DROP\\s+DATABASE)\\b/i', $contents);
+    }
+
+    /** مهاجرت دیتابیس در بازگشت کد یا نصب مجدد بسته‌ی قدیمی هرگز اجرا نمی‌شود. */
+    public static function shouldRunMigrations(string $mode, string $packageVersion, string $installedVersion): bool
+    {
+        return !($mode === 'downgrade'
+            || ($mode === 'reinstall' && version_compare($packageVersion, $installedVersion) < 0));
+    }
+
     /**
      * بررسی بدون نصب. فایل zip به storage/updates/pending/<token>.zip منتقل می‌شود.
      * @return array{ok:bool,errors:list<string>,warnings:list<string>,token:string,manifest:array,files:list<array{path:string,status:string,php:bool}>,migrations:list<string>,sha256:string,signed:bool}
@@ -302,7 +331,24 @@ final class UpdateService
             if ($name === '' || mb_strlen($name) > 80 || !preg_match('/^[0-9A-Za-z._\-]{1,30}$/', $ver)) {
                 $res['errors'][] = 'نام (حداکثر 80 نویسه) یا نسخه (حروف لاتین/عدد، حداکثر 30) نامعتبر است.';
             }
-            $res['manifest'] = ['name' => mb_substr($name, 0, 80), 'version' => $ver, 'description' => mb_substr((string) ($m['description'] ?? ''), 0, 500), 'created_at' => (string) ($m['created_at'] ?? ''), 'delete' => []];
+            $res['manifest'] = ['name' => mb_substr($name, 0, 80), 'version' => $ver, 'description' => mb_substr((string) ($m['description'] ?? ''), 0, 500), 'created_at' => (string) ($m['created_at'] ?? ''), 'release_notes' => (is_array($m['release_notes'] ?? null) ? $m['release_notes'] : []), 'delete' => []];
+            $formatVersion = (int) ($m['format_version'] ?? 1);
+            if ($formatVersion >= 2 && !preg_match('/^[a-f0-9]{40}$/i', (string) ($m['source_commit'] ?? ''))) {
+                $res['errors'][] = 'بسته‌ی جدید فاقد شناسه‌ی معتبر commit منبع است؛ بسته قابل اعتماد نیست.';
+            } elseif ($formatVersion < 2) {
+                $res['warnings'][] = 'این بسته با قالب قدیمی ساخته شده و شناسه‌ی commit منبع ندارد؛ اصالت snapshot تاریخی آن قابل تأیید نیست.';
+            }
+            // بسته‌ی جدید باید Version.php را در payload و manifest داشته باشد؛
+            // در غیر این صورت شماره نسخه قابل جعل است و نصب متوقف می‌شود.
+            if ($formatVersion >= 2 && (!isset($m['files']['app/Core/Version.php']) || !isset($payload['app/Core/Version.php']))) {
+                $res['errors'][] = 'بسته‌ی جدید باید app/Core/Version.php را هم در manifest و هم در payload داشته باشد.';
+            }
+            if (isset($m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
+                $versionSource = (string) $zip->getFromIndex($payload['app/Core/Version.php']);
+                if (!preg_match("~CURRENT\\s*=\\s*['\"]([^'\"]+)['\"]~", $versionSource, $vm) || $vm[1] !== $ver) {
+                    $res['errors'][] = 'شماره‌ی نسخه‌ی manifest با app/Core/Version.php داخل ZIP یکسان نیست.';
+                }
+            }
             // امضا
             $sig = $zip->getFromName('manifest.sig');
             if (self::signingRequired()) {
@@ -335,6 +381,12 @@ final class UpdateService
                     continue;
                 }
                 $data = (string) $zip->getFromIndex($payload[$p]);
+                // جلوگیری از حذف/خالی‌کردن داده‌های موجود توسط migrationهای همراه بسته.
+                // این بررسی قبل از هر نوشتن روی سرور انجام می‌شود.
+                if (!self::migrationIsSafe($p, $data)) {
+                    $res['errors'][] = 'مهاجرت دارای دستور مخرب حذف ساختار یا داده است و نصب آن مسدود شد: ' . self::safe($p);
+                    continue;
+                }
                 if (!is_string($h) || !hash_equals(strtolower($h), hash('sha256', $data))) {
                     $res['errors'][] = 'هش فایل نمی‌خواند (بسته دستکاری یا خراب است): ' . $p;
                     continue;
@@ -376,17 +428,12 @@ final class UpdateService
                 }
             }
             if ($res['errors'] === [] && $mode !== 'preview') {
-                $cmp = version_compare($ver, \App\Core\Version::CURRENT);
-                $valid = match ($mode) {
-                    'upgrade' => $cmp > 0,
-                    'repair', 'reinstall' => $cmp === 0,
-                    'downgrade' => $cmp < 0,
-                    default => false,
-                };
+                $valid = self::modeAllowed($mode, $ver, \App\Core\Version::CURRENT);
                 if (!$valid) {
                     $res['errors'][] = match ($mode) {
                         'upgrade' => 'برای ارتقا، نسخه‌ی بسته باید از نسخه‌ی نصب‌شده جدیدتر باشد.',
-                        'repair', 'reinstall' => 'تعمیر یا نصب مجدد فقط برای همان نسخه‌ی نصب‌شده مجاز است.',
+                        'repair' => 'تعمیر فقط برای همان نسخه‌ی نصب‌شده مجاز است.',
+                        'reinstall' => 'نصب مجدد بسته‌ی انتخابی مجاز نیست.',
                         'downgrade' => 'برای بازگشت نسخه، باید نسخه‌ی بسته قدیمی‌تر از نسخه‌ی نصب‌شده باشد.',
                         default => 'حالت نصب نامعتبر است.',
                     };
@@ -397,8 +444,8 @@ final class UpdateService
             }
             if ($mode === 'preview' && preg_match('/^\\d+\\.\\d+\\.\\d+$/', $ver) && preg_match('/^\\d+\\.\\d+\\.\\d+$/', \App\Core\Version::CURRENT)) {
                 $cmp = version_compare($ver, \App\Core\Version::CURRENT);
-                if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ می‌توانید تعمیر یا نصب مجدد را انتخاب کنید.';
-                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ نصب آن فقط با انتخاب آگاهانه‌ی «بازگشت به نسخه قدیمی‌تر» انجام می‌شود.';
+                if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ تعمیر یا نصب مجدد آن مجاز است.';
+                if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ می‌توانید بازگشت نسخه یا نصب مجدد صریح را انتخاب کنید. مهاجرت‌های دیتابیس به عقب برنمی‌گردند.';
             }
             if ($res['errors'] === [] && !array_filter($res['files'], static fn ($f) => $f['status'] !== 'same') && !$res['manifest']['delete']) {
                 $res['warnings'][] = 'همه‌ی فایل‌ها با نسخه‌ی فعلی یکی است؛ تغییری اعمال نمی‌شود.';
@@ -470,12 +517,12 @@ final class UpdateService
                 throw new UserError('بررسی نهایی ناموفق: ' . implode(' | ', $ins['errors']));
             }
             $m = $ins['manifest'];
-            $id = DB::insert('INSERT INTO system_updates (name, version, description, status, files_count, migrations, package_sha256, signed, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$m['name'], $m['version'], $m['description'], 'running', count($ins['files']), implode(',', $ins['migrations']), $ins['sha256'], $ins['signed'] ? 1 : 0, $userId, date('Y-m-d H:i:s')]);
+            $id = DB::insert('INSERT INTO system_updates (name, version, description, release_notes_json, status, files_count, migrations, package_sha256, signed, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$m['name'], $m['version'], $m['description'], json_encode(['notes' => $m['release_notes'], 'files' => array_values(array_map(static fn ($f) => ['path' => $f['path'], 'status' => $f['status']], $ins['files']))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'running', count($ins['files']), implode(',', $ins['migrations']), $ins['sha256'], $ins['signed'] ? 1 : 0, $userId, date('Y-m-d H:i:s')]);
             $say("شروع عملیات «{$m['name']}» نسخه‌ی {$m['version']} با حالت {$mode} (بسته {$ins['sha256']})");
             $say($ins['signed'] ? 'امضای بسته تأیید شد.' : 'هشدار: بسته بدون امضا نصب می‌شود.');
             $say('بررسی هش و نحو PHP: همه‌ی ' . count($ins['files']) . ' فایل سالم است.');
-            $dbBackup = BackupService::run(30);
+            $dbBackup = BackupService::run(30, false);
             $say('پشتیبان دیتابیس پیش از تغییر ساخته شد: ' . basename($dbBackup['file']) . '؛ جدول‌ها: ' . $dbBackup['tables'] . '؛ ردیف‌ها: ' . $dbBackup['rows'] . '؛ حجم: ' . $dbBackup['bytes'] . ' بایت.');
             $zip = new \ZipArchive();
             $zip->open($zipPath);
@@ -546,8 +593,14 @@ final class UpdateService
             if (function_exists('opcache_reset')) {
                 @opcache_reset();
             }
-            $applied = Migrator::run(BASE_PATH . '/database/migrations');
-            $say($applied ? 'مهاجرت‌های اجراشده: ' . implode(', ', $applied) : 'مهاجرت تازه‌ای لازم نبود.');
+            if (!self::shouldRunMigrations($mode, (string) $m['version'], \App\Core\Version::CURRENT)) {
+                // A code downgrade must never replay pending migrations left by a newer release.
+                // Database schema and user data remain forward-only; no reverse migration is attempted.
+                $say('به‌دلیل انتخاب نسخه‌ی قدیمی‌تر، مهاجرت دیتابیس اجرا نشد و هیچ جدول یا داده‌ای حذف/معکوس نشد.');
+            } else {
+                $applied = Migrator::run(BASE_PATH . '/database/migrations');
+                $say($applied ? 'مهاجرت‌های اجراشده: ' . implode(', ', $applied) : 'مهاجرت تازه‌ای لازم نبود.');
+            }
             // بازبینی نهایی: همه‌ی PHPهای نصب‌شده همچنان قابل‌تجزیه‌اند
             foreach ($changes as $f) {
                 if ($f['php']) {

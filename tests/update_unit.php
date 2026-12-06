@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+// آزمون خالص سرویس به‌روزرسانی روی یک پوشه‌ی پروژه‌ی موقت (BASE_PATH جداگانه): مسیر مجاز، امضا، هش، نحو، نصب، خطا و بازگردانی.
+putenv('DB_DSN=sqlite::memory:');
+putenv('APP_ENV=local');
+putenv('UPDATE_ENABLED=1');
+putenv('UPDATE_SIGNING_KEY=' . str_repeat('k', 40));
+require dirname(__DIR__) . '/app/bootstrap.php';
+
+use App\Core\Database as DB;
+use App\Core\Migrator;
+use App\Services\UpdateService as U;
+
+$fails = 0;
+$total = 0;
+function check(string $n, bool $ok): void { global $fails, $total; $total++; if (!$ok) { $fails++; echo "FAIL  $n\n"; } }
+
+Migrator::run(BASE_PATH . '/database/migrations');
+// مسیرهای مجاز
+check('path: app file ok', U::pathAllowed('app/Services/X.php'));
+check('path: traversal rejected', !U::pathAllowed('app/../.env') && !U::pathAllowed('../x.php') && !U::pathAllowed('app//x.php'));
+check('path: .env/hidden/storage/index rejected', !U::pathAllowed('.env') && !U::pathAllowed('app/.hidden.php') && !U::pathAllowed('storage/x.php') && !U::pathAllowed('public/index.php'));
+check('path: outside roots / bad ext rejected', !U::pathAllowed('vendor/x.php') && !U::pathAllowed('app/x.exe') && !U::pathAllowed('public/shell.php'));
+check('path: no executable files in web root', !U::pathAllowed('public/assets/x.php') && !U::pathAllowed('public/assets/x.html') && U::pathAllowed('public/assets/js/x.js'));
+check('path: migrations never deletable', U::pathAllowed('database/migrations/900_x.sql') && !U::pathAllowed('database/migrations/900_x.sql', true));
+
+function mkzip(array $files, array $opt = []): string
+{
+    $m = ['name' => $opt['name'] ?? 'تست', 'version' => $opt['version'] ?? '1.0.73', 'description' => 'd', 'files' => [], 'delete' => $opt['delete'] ?? []];
+    foreach ($files as $p => $c) { $m['files'][$p] = $opt['badhash'] ?? hash('sha256', $c); }
+    $json = json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $f = tempnam(sys_get_temp_dir(), 'upd') ;
+    $z = new ZipArchive(); $z->open($f, ZipArchive::OVERWRITE);
+    $z->addFromString('manifest.json', $json);
+    if (($opt['sign'] ?? true)) { $z->addFromString('manifest.sig', hash_hmac('sha256', $json, $opt['key'] ?? str_repeat('k', 40))); }
+    foreach ($files as $p => $c) { $z->addFromString('payload/' . $p, $c); }
+    foreach ($opt['extra'] ?? [] as $p => $c) { $z->addFromString('payload/' . $p, $c); }
+    $z->close();
+    return $f;
+}
+$rel = 'app/Services/ZzUpdateProbe.php';
+$good = ['<?php return 1;' . "\n", $rel];
+$z = mkzip([$rel => "<?php\nreturn 'v1';\n", 'database/migrations/990_probe.sql' => "CREATE TABLE zz_probe (id INTEGER PRIMARY KEY);\n"]);
+$r = U::inspect($z);
+check('inspect: valid signed package ok', $r['ok'] && $r['signed'] && count($r['files']) === 2 && $r['migrations'] === ['990_probe.sql']);
+check('inspect: pending copy stored', $r['token'] !== '' && U::pendingPath($r['token']) !== null);
+check('inspect: unsigned rejected when key set', !U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]))['ok']);
+check('inspect: wrong key rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['key' => str_repeat('z', 40)]))['ok']);
+check('inspect: tampered hash rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['badhash' => str_repeat('0', 64)]))['ok']);
+check('inspect: php syntax error rejected', !U::inspect(mkzip([$rel => "<?php\nfunction ( {\n"]))['ok']);
+check('inspect: .env path rejected', !U::inspect(mkzip(['.env' => 'x']))['ok']);
+check('inspect: extra unlisted file rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['extra' => ['app/evil.php' => '<?php']]))['ok']);
+check('inspect: not a zip rejected', !U::inspect(__FILE__)['ok']);
+
+$orig = file_exists(BASE_PATH . '/' . $rel);
+$res = U::install($r['token'], 1);
+check('install: success', $res['ok'] && is_file(BASE_PATH . '/' . $rel) && DB::scalar("SELECT status FROM system_updates WHERE id = " . (int) $res['id']) === 'applied');
+check('install: migration applied', (int) DB::scalar("SELECT COUNT(*) FROM schema_migrations WHERE version = '990_probe.sql'") === 1);
+check('install: log has entries', count($res['log']) >= 5 && str_contains(implode("\n", $res['log']), 'نصب با موفقیت'));
+check('install: duplicate upgrade blocked but explicit reinstall allowed', !U::inspect(mkzip([$rel => "<?php\nreturn 'v1';\n"]), null, 'upgrade')['ok'] && U::inspect(mkzip([$rel => "<?php\nreturn 'v1';\n"]), null, 'reinstall')['ok']);
+
+// نصب دوم: فایل موجود را تغییر می‌دهد، مهاجرت خراب → بازگردانی خودکار فایل
+$bad = mkzip([$rel => "<?php\nreturn 'v2';\n", 'database/migrations/991_bad.sql' => "CREATE TABLE zz_bad (id INTEGER); INSERT INTO nonexistent_table VALUES (1);\n"], ['version' => '1.0.74']);
+$r2 = U::inspect($bad);
+$res2 = U::install($r2['token'], 1);
+check('install: bad migration fails', !$res2['ok'] && DB::scalar('SELECT status FROM system_updates WHERE id = ' . (int) $res2['id']) === 'failed');
+check('install: files rolled back automatically', trim((string) file_get_contents(BASE_PATH . '/' . $rel)) === "<?php\nreturn 'v1';" && !is_file(BASE_PATH . '/database/migrations/991_bad.sql'));
+// بازگردانی دستی آخرین نصب
+$rb = U::rollback((int) $res['id'], 1);
+check('rollback: removes new file, status rolled_back', $rb['ok'] && !is_file(BASE_PATH . '/' . $rel) && DB::scalar('SELECT status FROM system_updates WHERE id = ' . (int) $res['id']) === 'rolled_back');
+// سقف آپلود
+check('limits: ini sizes parse (K/M/G/unlimited)', U::iniBytes('512K') === 524288 && U::iniBytes('64M') === 67108864 && U::iniBytes('1G') === 1073741824 && U::iniBytes('-1') === PHP_INT_MAX && U::iniBytes('0') === PHP_INT_MAX);
+check('limits: default app cap is 3000MB and effective limit never exceeds PHP or app cap', U::maxZip() === 3000 * 1024 * 1024 && U::effectiveLimit() <= U::maxZip() && U::effectiveLimit() <= U::phpLimit());
+check('limits: chunk size is positive, <= 2MB and below the PHP limit', U::chunkBytes() >= 128 * 1024 && U::chunkBytes() <= 2 * 1024 * 1024 && (U::phpLimit() >= PHP_INT_MAX / 2 || U::chunkBytes() < U::phpLimit()));
+// تنظیمات حجم قابل تغییر از پنل
+$bak = []; foreach ([BASE_PATH . '/public/.user.ini', BASE_PATH . '/.user.ini'] as $f) { $bak[$f] = is_file($f) ? file_get_contents($f) : null; }
+$lf = U::dir() . '/limits.json'; $lbak = is_file($lf) ? file_get_contents($lf) : null;
+check('limits save: out-of-range values are rejected', !U::saveLimits(['max_mb' => '9999', 'php_upload_mb' => '64', 'memory_mb' => '512', 'exec_s' => '300'])['ok'] && !U::saveLimits(['max_mb' => 'x', 'php_upload_mb' => '64', 'memory_mb' => '512', 'exec_s' => '300'])['ok']);
+$sv = U::saveLimits(['max_mb' => '١٢٠٠', 'php_upload_mb' => '64', 'memory_mb' => '1024', 'exec_s' => '600']);
+check('limits save: valid values (Persian digits ok) are saved, app cap changes at once', $sv['ok'] && U::maxZip() === 1200 * 1024 * 1024 && U::limitsEffective()['php_upload_mb'] === 64);
+$ini = (string) @file_get_contents(BASE_PATH . '/public/.user.ini');
+check('limits save: .user.ini written with upload/post/memory/time values', str_contains($ini, 'upload_max_filesize = 64M') && str_contains($ini, 'post_max_size = 72M') && str_contains($ini, 'memory_limit = 1024M') && str_contains($ini, 'max_execution_time = 600'));
+foreach ($bak as $f => $c) { if ($c === null) { @unlink($f); } else { file_put_contents($f, $c); } }
+if ($lbak === null) { @unlink($lf); } else { file_put_contents($lf, $lbak); }
+check('routes: every handler exists', U::routeProblems() === []);
+check('version: constant is semver', (bool) preg_match('/^\d+\.\d+\.\d+$/', \App\Core\Version::CURRENT));
+// پاکسازی
+@unlink(BASE_PATH . '/database/migrations/990_probe.sql');
+foreach (glob(U::dir('pending') . '/*.zip') ?: [] as $f) { @unlink($f); }
+echo $fails === 0 ? "update_unit: all $total checks passed\n" : "update_unit: $fails of $total FAILED\n";
+exit($fails === 0 ? 0 : 1);

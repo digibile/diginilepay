@@ -30,6 +30,7 @@ return static function (\App\Core\Router $r): void {
 
     $r->get('/builder-templates', [$tb, 'index'], $perm);
     $r->post('/builder-templates', [$tb, 'save'], $perm);
+    $r->post('/builder-templates/create', [$tb, 'create'], $perm);
     $r->post('/builder-templates/{id}/delete', [$tb, 'delete'], $perm);
 
     $r->get('/f/{slug}', [$pub, 'show'], null, true);

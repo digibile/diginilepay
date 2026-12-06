@@ -41,7 +41,7 @@ foreach ($bucket as $gk => $items) { foreach ($items as $it) { if ($it['active']
                     <div class="sidebar__pophead"><?= e($gl) ?></div>
                     <?php foreach ($bucket[$gk] as $item): ?>
                         <a class="sidebar__link<?= $item['active'] ? ' is-active' : '' ?>" href="<?= e($item['url']) ?>" title="<?= e($item['title']) ?>" data-group="<?= e($gl) ?>"<?= $item['active'] ? ' aria-current="page"' : '' ?>>
-                            <span class="sidebar__dot" aria-hidden="true"></span><span class="sidebar__label"><?= e($item['title']) ?></span>
+                            <span class="sidebar__dot" aria-hidden="true"></span><span class="sidebar__label"><?= e($item['title']) ?></span><?php if (!empty($item['recently_updated'])): ?><span class="badge badge--ok" title="در به‌روزرسانی اخیر تغییر کرده است">جدید</span><?php endif; ?>
                         </a>
                     <?php endforeach; ?>
                 </div>

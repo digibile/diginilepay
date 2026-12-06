@@ -1,0 +1,10 @@
+.pg-dp .dp-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-dp .import-msg--warn { background: var(--c-warn-l); color: var(--c-warn); padding: 10px 12px; border-radius: 10px; }
+.pg-dp .dp-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-dp .inline-form { display: inline; }
+.pg-dp .dp-kpis, .pg-dp .dp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 10px; }
+.pg-dp .dp-kpi, .pg-dp .dp-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--c-border, #e3e6ee); border-radius: 12px; text-decoration: none; color: inherit; background: var(--c-surface, transparent); }
+.pg-dp .dp-kpi:hover, .pg-dp .dp-card:hover { border-color: var(--c-primary, #3b5bdb); }
+.pg-dp .dp-kpi__n { font-size: 1.6rem; font-weight: 700; }
+.pg-dp .dp-kpi__l { color: var(--c-muted, #667); font-size: .9rem; }
+.pg-dp .dp-cards { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }

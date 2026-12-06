@@ -7,6 +7,13 @@ $m = $r['manifest'];
     <?php if ($m['description'] !== ''): ?><p><?= e($m['description']) ?></p><?php endif; ?>
     <p class="hint">نسخه‌ی نصب‌شده: <strong class="ltr"><?= e($curVersion ?? '') ?></strong> · نسخه‌ی بسته: <strong class="ltr"><?= e($m['version']) ?></strong></p>
     <p class="hint">SHA-256 بسته: <code class="ltr"><?= e($r['sha256']) ?></code> · <?= $r['signed'] ? 'امضا تأیید شد ✔' : 'بدون امضا ⚠' ?></p>
+    <?php $notes = is_array($m['release_notes'] ?? null) ? $m['release_notes'] : []; ?>
+    <?php if ($notes): ?><section class="notice"><strong>شرح تغییرات این بسته</strong>
+        <?php foreach (['summary' => 'خلاصه', 'added' => 'قابلیت‌های جدید', 'changed' => 'بهبودها و اصلاحات', 'fixed' => 'رفع اشکال‌ها', 'security' => 'امنیت', 'database' => 'تغییرات داده و ساختار'] as $key => $label): if (!empty($notes[$key])): ?>
+            <h3><?= e($label) ?></h3><?php if (is_array($notes[$key])): ?><ul><?php foreach ($notes[$key] as $line): ?><li><?= e((string) $line) ?></li><?php endforeach; ?></ul><?php else: ?><p><?= e((string) $notes[$key]) ?></p><?php endif; ?>
+        <?php endif; endforeach; ?>
+        <?php if (!empty($notes['areas']) && is_array($notes['areas'])): ?><h3>بخش‌های تحت تأثیر</h3><ul><?php foreach ($notes['areas'] as $area): ?><li><?= e((string) $area) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    </section><?php endif; ?>
     <?php foreach ($r['warnings'] as $w): ?><div class="notice notice--warning"><?= e($w) ?></div><?php endforeach; ?>
     <div class="table-wrap"><table class="table">
         <thead><tr><th>مسیر</th><th>وضعیت</th></tr></thead>
@@ -19,9 +26,11 @@ $m = $r['manifest'];
     <form class="form" method="post" action="/updates/install" data-confirm="عملیات انتخاب‌شده اجرا شود؟"><?= csrf_field() ?><input type="hidden" name="t" value="<?= e($t) ?>">
         <div class="field"><label for="upd_mode">نوع عملیات</label><select class="input" id="upd_mode" name="mode" required>
             <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') > 0): ?><option value="upgrade" selected>ارتقا به نسخه‌ی جدیدتر</option>
-            <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option><option value="reinstall">نصب مجدد همین نسخه</option>
+            <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option>
             <?php else: ?><option value="downgrade" selected>بازگشت آگاهانه به نسخه‌ی قدیمی‌تر</option><?php endif; ?>
+            <option value="reinstall">نصب مجدد صریح بسته‌ی انتخابی (هر شماره نسخه)</option>
         </select></div>
+        <div class="notice notice--warning">گزینه‌ی «نصب مجدد صریح» محدودیت جدیدتر بودن و سابقه‌ی نصب نسخه را نادیده می‌گیرد. فایل‌های برنامه جایگزین می‌شوند؛ مهاجرت‌های دیتابیس معکوس یا حذف نمی‌شوند. پیش از اجرا، پشتیبان دیتابیس و فایل‌ها بررسی شود.</div>
         <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') < 0): ?><div class="notice notice--warning">این عملیات کد برنامه را به نسخه‌ی قدیمی‌تر برمی‌گرداند. مهاجرت‌های دیتابیس معکوس نمی‌شوند؛ پیش از ادامه پشتیبان دیتابیس بررسی شود.</div><?php endif; ?>
         <div class="field"><label for="upd_pw">رمز عبور فعلی شما (برای تأیید)</label><input class="input input--ltr" id="upd_pw" name="current_password" type="password" autocomplete="current-password" required></div>
         <button class="btn btn--primary" type="submit" data-keep-label>اجرای عملیات انتخاب‌شده</button>

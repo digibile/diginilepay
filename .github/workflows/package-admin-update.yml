@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - main
+      - feature/update-installer-recovery-20261206
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   update-package:
@@ -19,6 +20,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build and validate full admin update package
+        id: build
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         shell: bash
@@ -39,9 +41,14 @@ jobs:
           DIST = pathlib.Path("dist")
           DIST.mkdir(exist_ok=True)
           version_text = (ROOT / "app/Core/Version.php").read_text(encoding="utf-8")
-          version = "1.0.72"
-          if "CURRENT = '1.0.72'" not in version_text:
-              raise SystemExit("Version.php does not declare 1.0.72.")
+          version_match = re.search(r"CURRENT\s*=\s*['\"]([^'\"]+)['\"]", version_text)
+          if not version_match:
+              raise SystemExit("Cannot read CURRENT version from app/Core/Version.php.")
+          version = version_match.group(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\n")
+          if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
+              raise SystemExit(f"Invalid application version: {version}")
 
           roots = ("app/", "resources/", "routes/", "public/assets/",
                    "database/migrations/", "bin/", "tests/", "docs/")
@@ -69,9 +76,15 @@ jobs:
                   return False
               return path in exact or path.startswith(roots)
 
+          # Generate the integrity index from the checked-out source before packaging.
+          # The generated file may be new/untracked, so include it explicitly below.
+          if (ROOT / "bin/make-manifest.php").is_file():
+              subprocess.run(["php", "bin/make-manifest.php"], check=True)
           tracked = subprocess.check_output(
               ["git", "ls-files"], text=True
           ).splitlines()
+          if (ROOT / "app/Core/files.json").is_file():
+              tracked.append("app/Core/files.json")
           files = {}
           for path in sorted(set(filter(None, tracked))):
               if not allowed(path):
@@ -81,17 +94,56 @@ jobs:
                   raise SystemExit(f"Tracked package file is missing: {path}")
               files[path] = source.read_bytes()
 
-          if "app/Core/Version.php" not in files:
-              raise SystemExit("Version.php is missing from the payload.")
+          required = {
+              "app/Core/Version.php", "app/bootstrap.php", "routes/web.php",
+              "app/Services/UpdateService.php", "app/Modules/Site/UpdateController.php",
+              "app/Core/App.php", "app/Core/helpers.php", "routes/parts/updates.php", "routes/web.php",
+              "resources/views/updates/index.php", "public/assets/css/pages/updates.css",
+              "app/Modules/Site/AssetServer.php", "app/Modules/Site/DpToolsController.php",
+              "app/Modules/Site/LegacyModuleController.php", "app/Modules/Site/MaintenanceController.php",
+              "app/Modules/Site/ModuleController.php", "app/Services/LegacyModules.php",
+              "app/Core/Permissions.php", "app/Services/DataExchange.php",
+              "app/Services/ModuleDefs.php", "app/Core/files.json",
+              "database/migrations/098_digipay_menus.sql",
+              "database/migrations/099_dp_modules.sql",
+              "database/migrations/101_dp_perms.php",
+              "routes/parts/legacy-modules.php", "docs/IMPORT-DIGITALPAY.md",
+              "public/assets/css/components/footer-dark.css", "public/assets/css/pages/dp.css",
+              "resources/views/dp/backups.php", "resources/views/dp/command.php",
+              "resources/views/dp/erp.php", "resources/views/dp/jobs.php",
+              "resources/views/dp/mod-form.php", "resources/views/dp/mod-index.php",
+              "resources/views/dp/module.php", "resources/views/dp/roles.php",
+              "bin/import-digitalpay.php", "bin/make-manifest.php",
+              "tests/builder_unit.php", "tests/dp_modules_unit.php", "tests/exchange_unit.php",
+              "tests/gateway_new_unit.php", "tests/legacy_menu_unit.php", "tests/parts/zz_smsvars.php",
+              "tests/sms_core.php", "tests/update_unit.php", "tests/update-mode-unit.php",
+              "tests/mock-http.php", "tests/v1048_unit.php"
+          }
+          missing = sorted(required - set(files))
+          if missing:
+              raise SystemExit("Incomplete admin update package; missing required files:\\n" + "\\n".join(missing))
+          php_files = [p for p in files if p.endswith(".php")]
+          for path in php_files:
+              result = subprocess.run(["php", "-l", str(ROOT / path)], capture_output=True, text=True)
+              if result.returncode:
+                  raise SystemExit(f"PHP syntax check failed for {path}: {result.stderr or result.stdout}")
+          print(f"PHP_LINT_OK={len(php_files)}")
           if not files or len(files) > 2000:
               raise SystemExit(f"Invalid payload file count: {len(files)}")
           if any("vamcity" in p.lower() or "/legacy/" in p.lower() for p in files):
               raise SystemExit("Legacy/VamCity file detected in DigiBilePay package.")
 
+          notes_path = ROOT / "docs/releases" / f"{version}.json"
+          release_notes = json.loads(notes_path.read_text(encoding="utf-8")) if notes_path.is_file() else {}
           manifest = {
               "name": "DigiBilePay",
+              "release_notes": release_notes,
               "version": version,
-              "description": "بسته کامل به‌روزرسانی DigiBilePay نسخه ۱.۰.۷۲؛ شامل فایل‌های مجاز برنامه و مهاجرت‌های مربوط به خود DigiBilePay، بدون فایل‌های VamCity، تنظیمات محرمانه و داده‌های اجرایی.",
+              "package_type": "admin-update",
+              "format_version": 2,
+              "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "source_ref": os.environ.get("GITHUB_REF_NAME", ""),
+              "description": f"بسته کامل به‌روزرسانی DigiBilePay نسخه {version}؛ بدون تنظیمات محرمانه و داده‌های اجرایی.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
               "delete": []
@@ -147,9 +199,32 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-1.0.72-update
+          name: diginilepay-${{ steps.build.outputs.version }}-update
           path: |
-            dist/diginilepay-1.0.72-update.zip
-            dist/diginilepay-1.0.72-update.zip.sha256
+            dist/diginilepay-*-update.zip
+            dist/diginilepay-*-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
+
+      # Publish the actual installer ZIP as a Release asset. Actions artifacts
+      # are downloaded as an outer ZIP and must never be uploaded to the updater.
+      - name: Publish direct installer download
+        if: github.ref == 'refs/heads/feature/update-installer-recovery-20261206'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="diginilepay-v${VERSION}-r1"
+          zip="dist/diginilepay-${VERSION}-update.zip"
+          test -s "$zip"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$zip" "$zip.sha256" --clobber
+          else
+            gh release create "$tag" "$zip" "$zip.sha256" \
+              --target "$GITHUB_SHA" \
+              --title "DigiBilePay ${VERSION} - بسته نصب مستقیم" \
+              --notes "فایل ZIP اصلی نصب‌کننده است. همین فایل با پسوند .zip را مستقیماً در پنل به‌روزرسانی بارگذاری کنید؛ فایل ZIP مربوط به Actions artifact را بارگذاری نکنید."
+          fi
+          echo "Direct installer: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/diginilepay-${VERSION}-update.zip"

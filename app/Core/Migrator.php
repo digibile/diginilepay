@@ -63,6 +63,11 @@ final class Migrator
 
     private static function toSqlite(string $sql): string
     {
+        // MySQL's INSERT IGNORE has the same conflict-avoidance intent as SQLite's OR IGNORE.
+        $sql = preg_replace('/^\\s*INSERT\\s+IGNORE\\s+INTO\\b/i', 'INSERT OR IGNORE INTO', $sql) ?? $sql;
+        // SQLite does not accept MySQL's ADD COLUMN IF NOT EXISTS syntax.
+        // Duplicate-column errors are already treated as idempotent by isAlreadyApplied().
+        $sql = preg_replace('/\\bADD\\s+COLUMN\\s+IF\\s+NOT\\s+EXISTS\\b/i', 'ADD COLUMN', $sql) ?? $sql;
         $sql = preg_replace('/(\w+) BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,/', '$1 INTEGER PRIMARY KEY AUTOINCREMENT,', $sql);
         $sql = preg_replace('/,\s*PRIMARY KEY \(id\)\s*\n\)/', "\n)", $sql);
         $sql = preg_replace('/\n\s*PRIMARY KEY \(id\),/', '', $sql);

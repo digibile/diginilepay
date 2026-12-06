@@ -2,10 +2,14 @@
 /** @var array $user @var string $title @var string $crumbGroup */
 $alertCount = \App\Services\AlertService::count(\App\Core\Auth::companyId());
 $initial = e(mb_substr((string) ($user['full_name'] ?? '؟'), 0, 1));
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$isTemplateManager = $requestPath === '/builder-templates';
 ?>
 <header class="topbar">
     <button class="btn btn--icon topbar__toggle" type="button" id="sidebarToggle" aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false"><?= icon('menu') ?></button>
     <a class="btn btn--ghost btn--sm topbar__back" href="/dashboard" data-back title="بازگشت به صفحه‌ی قبل"><?= icon('arrow-right', 18) ?><span>بازگشت</span></a>
+    <?php if ($isTemplateManager && \App\Core\Auth::can('builder.manage')): ?><a class="btn btn--primary btn--sm topbar__template" href="/builder-templates#new-template" title="ساخت قالب جدید"><?= icon('plus', 16) ?><span>قالب جدید</span></a><?php endif; ?>
+    <?php if (\App\Core\Auth::can('system.update')): ?><a class="btn btn--primary btn--sm topbar__update" href="/updates#upload" title="بارگذاری و بررسی بسته‌ی به‌روزرسانی"><?= icon('upload', 16) ?><span>به‌روزرسانی جدید</span></a><?php endif; ?>
     <nav class="crumbs" aria-label="مسیر صفحه">
         <a class="crumbs__home" href="/dashboard"><?= icon('home', 16) ?><span class="sr-only">خانه</span></a>
         <?php if ($crumbGroup !== ''): ?><span class="crumbs__sep" aria-hidden="true">/</span><span class="crumbs__group"><?= e($crumbGroup) ?></span><?php endif; ?>
