@@ -29,7 +29,7 @@ final class UpdateController extends Controller
     public function index(): void
     {
         $this->view('updates/index', [
-            'title' => 'به‌روزرسانی سامانه', 'curVersion' => \App\Core\Version::CURRENT, 'rows' => DB::all('SELECT id, name, version, description, release_notes_json, status, files_count, signed, created_at, finished_at FROM system_updates ORDER BY id DESC LIMIT 50'),
+            'title' => 'به‌روزرسانی سامانه', 'curVersion' => \App\Core\Version::CURRENT, 'rows' => DB::all('SELECT id, name, version, description, release_notes_json, status, files_count, signed, created_at, finished_at FROM system_updates ORDER BY id DESC'),
             'enabled' => UpdateService::enabled(), 'signed' => UpdateService::signingRequired(), 'status' => self::STATUS,
             'zipOk' => class_exists(\ZipArchive::class), 'writable' => is_writable(BASE_PATH . '/app') && is_writable(UpdateService::dir()),
             'maxMb' => max(1, UpdateService::effectiveLimit() >> 20), 'lim' => UpdateService::limitsEffective(), 'phpMem' => (string) ini_get('memory_limit'), 'phpExec' => (string) ini_get('max_execution_time'), 'chunk' => UpdateService::chunkBytes(), 'incoming' => UpdateService::incoming(), 'phpMb' => max(1, UpdateService::phpLimit() >> 20), 'appMb' => UpdateService::maxZip() >> 20,
