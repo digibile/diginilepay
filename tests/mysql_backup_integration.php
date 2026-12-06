@@ -46,7 +46,11 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $restore->exec("SET SESSION sql_mode = CONCAT(REPLACE(REPLACE(@@sql_mode, 'ONLY_FULL_GROUP_BY,', ''), 'ONLY_FULL_GROUP_BY', ''), ',NO_UNSIGNED_SUBTRACTION')");
-    $restore->exec($sql);
+    $statements = preg_split('/;\\s*\\n/', trim($sql) . "\\n") ?: [];
+    foreach ($statements as $statement) {
+        $statement = trim($statement);
+        if ($statement !== '') $restore->exec($statement);
+    }
     $rows = $restore->query('SELECT label, notes FROM backup_probe ORDER BY id')->fetchAll();
     if (count($rows) !== 2 || $rows[0]['label'] !== "O'Reilly / فارسی"
         || $rows[0]['notes'] !== "line one\nline two" || $rows[1]['notes'] !== null) {
