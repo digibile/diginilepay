@@ -123,10 +123,20 @@ final class DpToolsController extends Controller
         $load = function_exists('sys_getloadavg') ? sys_getloadavg() : false;
         $uptime = @file_get_contents('/proc/uptime');
         $uptimeSeconds = is_string($uptime) && preg_match('/^([0-9.]+)/', $uptime, $m) ? (int) $m[1] : null;
+        $memInfo = @file_get_contents('/proc/meminfo');
+        $memTotalKb = is_string($memInfo) && preg_match('/^MemTotal:\\s+(\\d+)\\s+kB/m', $memInfo, $mm) ? (int) $mm[1] : null;
+        $memAvailableKb = is_string($memInfo) && preg_match('/^MemAvailable:\\s+(\\d+)\\s+kB/m', $memInfo, $ma) ? (int) $ma[1] : null;
+        $systemMemory = [
+            'total' => $memTotalKb !== null ? $memTotalKb * 1024 : null,
+            'available' => $memAvailableKb !== null ? $memAvailableKb * 1024 : null,
+            'used' => $memTotalKb !== null && $memAvailableKb !== null ? max(0, ($memTotalKb - $memAvailableKb) * 1024) : null,
+            'percent' => $memTotalKb !== null && $memAvailableKb !== null && $memTotalKb > 0 ? round(100 * ($memTotalKb - $memAvailableKb) / $memTotalKb, 1) : null,
+        ];
         $this->view('dp/server-health', [
             'title' => 'سلامت سرور و عملیات',
             'checks' => $checks,
             'disk' => $disk,
+            'systemMemory' => $systemMemory,
             'php' => PHP_VERSION,
             'memory' => (string) ini_get('memory_limit'),
             'memoryUsed' => memory_get_usage(true),
