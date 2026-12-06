@@ -14,7 +14,7 @@ final class GithubSyncService
 {
     private const API = 'https://api.github.com';
     private const ROOTS = ['app', 'resources', 'routes', 'public/assets', 'database/migrations', 'bin', 'tests', 'docs'];
-    private const ROOT_FILES = ['README.md', 'DEPLOY.md', 'CHANGELOG.md'];
+    private const ROOT_FILES = ['README.md', 'DEPLOY.md', 'CHANGELOG.md', 'composer.json', 'composer.lock', 'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'phpunit.xml', 'phpunit.xml.dist'];
     private const EXT = ['php','js','css','sql','md','json','svg','txt','sh','yml','yaml','xml','html'];
 
     public static function config(): array
