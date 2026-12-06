@@ -316,7 +316,7 @@ final class UpdateService
             }
             if (isset($m['files']['app/Core/Version.php']) && isset($payload['app/Core/Version.php'])) {
                 $versionSource = (string) $zip->getFromIndex($payload['app/Core/Version.php']);
-                if (!preg_match('/CURRENT\\s*=\\s*[\\'"]([^\\'"]+)[\\'"]/', $versionSource, $vm) || $vm[1] !== $ver) {
+                if (!preg_match("~CURRENT\\s*=\\s*['\"]([^'\"]+)['\"]~", $versionSource, $vm) || $vm[1] !== $ver) {
                     $res['errors'][] = 'شماره‌ی نسخه‌ی manifest با app/Core/Version.php داخل ZIP یکسان نیست.';
                 }
             }
