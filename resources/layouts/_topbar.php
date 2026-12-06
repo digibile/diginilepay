@@ -6,6 +6,7 @@ $initial = e(mb_substr((string) ($user['full_name'] ?? '؟'), 0, 1));
 <header class="topbar">
     <button class="btn btn--icon topbar__toggle" type="button" id="sidebarToggle" aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false"><?= icon('menu') ?></button>
     <a class="btn btn--ghost btn--sm topbar__back" href="/dashboard" data-back title="بازگشت به صفحه‌ی قبل"><?= icon('arrow-right', 18) ?><span>بازگشت</span></a>
+    <?php if (\\App\\Core\\Auth::can('system.update')): ?><a class="btn btn--primary btn--sm topbar__update" href="/updates#upload" title="بارگذاری و بررسی بسته‌ی به‌روزرسانی"><?= icon('upload', 16) ?><span>به‌روزرسانی جدید</span></a><?php endif; ?>
     <nav class="crumbs" aria-label="مسیر صفحه">
         <a class="crumbs__home" href="/dashboard"><?= icon('home', 16) ?><span class="sr-only">خانه</span></a>
         <?php if ($crumbGroup !== ''): ?><span class="crumbs__sep" aria-hidden="true">/</span><span class="crumbs__group"><?= e($crumbGroup) ?></span><?php endif; ?>
