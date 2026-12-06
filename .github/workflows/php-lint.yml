@@ -34,3 +34,6 @@ jobs:
             count=$((count + 1))
           done < <(find . -type f -name '*.php' -not -path './vendor/*' -print0)
           echo "PHP syntax OK: $count files"
+
+      - name: Test update version selection policy
+        run: php tests/update-mode-unit.php
