@@ -29,6 +29,7 @@ $uploadProbe = $uploadDir . '/__full-backup-mariadb-test.txt';
 file_put_contents($uploadProbe, "uploaded file / فارسی\n");
 $beforeBackups = glob(BackupService::dir() . '/backup-*.sql.gz') ?: [];
 $restoreDb = 'diginilepay_restore_' . bin2hex(random_bytes(4));
+$restoreFullDb = 'diginilepay_full_restore_' . bin2hex(random_bytes(4));
 $fullResult = null;
 $dbResult = null;
 
@@ -73,6 +74,21 @@ try {
         if (!is_string($embeddedSql) || !str_contains($embeddedSql, 'backup_probe')) {
             throw new RuntimeException('Full archive does not contain a valid MariaDB database backup.');
         }
+        $pdo->exec('CREATE DATABASE ' . $restoreFullDb . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        $fullRestore = new PDO('mysql:host=127.0.0.1;port=3306;dbname=' . $restoreFullDb . ';charset=utf8mb4', 'root', 'root', [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $statements = preg_split('/;\\s*\\n/', trim($embeddedSql) . chr(10)) ?: [];
+        foreach ($statements as $statement) {
+            $statement = trim($statement);
+            if ($statement !== '') $fullRestore->exec($statement);
+        }
+        $fullRows = $fullRestore->query('SELECT label, notes FROM backup_probe ORDER BY id')->fetchAll();
+        if (count($fullRows) !== 2 || $fullRows[0]['label'] !== "O'Reilly / فارسی"
+            || $fullRows[0]['notes'] !== "line one\\nline two" || $fullRows[1]['notes'] !== null) {
+            throw new RuntimeException('Database embedded in full ZIP did not restore to the isolated MariaDB database.');
+        }
     } finally {
         $zip->close();
     }
@@ -89,6 +105,7 @@ try {
     try {
         $pdo->exec('DROP TABLE IF EXISTS backup_probe');
         $pdo->exec('DROP DATABASE IF EXISTS ' . $restoreDb);
+        $pdo->exec('DROP DATABASE IF EXISTS ' . $restoreFullDb);
     } catch (Throwable) {
     }
     if (is_file($uploadProbe)) unlink($uploadProbe);
