@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Database as DB;
 use App\Core\HttpException;
 use App\Services\BackupService;
+use App\Services\FullBackupService;
 use App\Services\ModuleDefs;
 
 /** صفحه‌های ویژه‌ی منوی دیجی‌پی: مرکز فرمان، کارهای پس‌زمینه، پشتیبان‌گیری، داشبورد نقش‌ها و فهرست عملیات سازمانی. */
@@ -133,7 +134,7 @@ final class DpToolsController extends Controller
                 'database_sha256' => $r['database_sha256'],
             ]);
             $this->flash('success', 'پشتیبان کامل ساخته و همه‌ی فایل‌های آرشیو بررسی شد: ' . basename($r['file']) . ' (' . number_format($r['files']) . ' فایل، ' . number_format($r['bytes']) . ' بایت، SHA-256: ' . substr($r['sha256'], 0, 16) . '…).');
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->flash('error', 'ساخت پشتیبان کامل ناموفق بود: ' . $e->getMessage());
         }
         $this->redirect('/m/backups');
