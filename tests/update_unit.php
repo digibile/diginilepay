@@ -17,6 +17,13 @@ $total = 0;
 function check(string $n, bool $ok): void { global $fails, $total; $total++; if (!$ok) { $fails++; echo "FAIL  $n\n"; } }
 
 Migrator::run(BASE_PATH . '/database/migrations');
+$legacyUpdateId = DB::insert("INSERT INTO system_updates (name, version, description, status, files_count, migrations, package_sha256, signed, log, created_at) VALUES (?, ?, ?, 'applied', 0, '', ?, 0, '', ?)", ['legacy-release', '1.0.76', 'legacy', str_repeat('a', 64), date('Y-m-d H:i:s')]);
+$backfillSql = (string) file_get_contents(BASE_PATH . '/database/migrations/105_persistent_update_release_archive.sql');
+DB::pdo()->exec($backfillSql);
+$backfilledCommit = DB::scalar("SELECT json_extract(release_notes_json, '$.source_commit') FROM system_updates WHERE id = ?", [$legacyUpdateId]);
+check('migration 105: legacy 1.0.76 release source commit is backfilled', $backfilledCommit === '8e1175651018e900093455ddf42244cab8186a72');
+DB::pdo()->exec($backfillSql);
+check('migration 105: backfill is idempotent', DB::scalar("SELECT json_extract(release_notes_json, '$.source_commit') FROM system_updates WHERE id = ?", [$legacyUpdateId]) === $backfilledCommit);
 // مسیرهای مجاز
 check('path: app file ok', U::pathAllowed('app/Services/X.php'));
 check('path: traversal rejected', !U::pathAllowed('app/../.env') && !U::pathAllowed('../x.php') && !U::pathAllowed('app//x.php'));

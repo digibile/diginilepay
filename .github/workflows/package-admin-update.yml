@@ -98,7 +98,7 @@ jobs:
               files[path] = source.read_bytes()
 
           required = {
-              "app/Core/Version.php", "app/bootstrap.php", "routes/web.php",
+              "app/Core/Version.php", "app/Core/Migrator.php", "app/bootstrap.php", "routes/web.php",
               "database/migrations/105_persistent_update_release_archive.sql", "docs/releases/1.0.77.json", "docs/releases/1.0.78.json",
               "app/Services/UpdateService.php", "app/Modules/Site/UpdateController.php",
               "app/Core/App.php", "app/Core/helpers.php", "routes/parts/updates.php", "routes/web.php",
