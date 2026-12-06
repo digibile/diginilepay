@@ -11,9 +11,9 @@ use App\Core\UserError;
 /**
  * نصب بسته‌ی به‌روزرسانی (ZIP) از پنل مدیریت، با کنترل کامل و لاگ.
  *
- * قالب بسته:  manifest.json  +  manifest.sig (اختیاری ولی توصیه‌شده)  +  payload/<مسیر نسبی فایل‌ها>
+ * قالب بسته:  manifest.json  +  manifest.sig (الزامی)  +  payload/<مسیر نسبی فایل‌ها>
  *   manifest: {"name","version","description","created_at","files":{"مسیر":"sha256"},"delete":["مسیر"]}
- *   manifest.sig = HMAC-SHA256(بایت‌های manifest.json, UPDATE_SIGNING_KEY)  (اگر کلید در .env باشد، الزامی است)
+ *   manifest.sig = HMAC-SHA256(بایت‌های manifest.json, UPDATE_SIGNING_KEY)  (کلید معتبر در .env برای همه‌ی بسته‌ها الزامی است)
  * مراحل: بررسی ساختار و امضا ← مقایسه‌ی هش ← بررسی نحو PHP (بدون اجرای کد) ← پشتیبان ← کپی ← اجرای مهاجرت‌ها ← بازگردانی خودکار فایل‌ها در صورت خطا.
  * محدودیت: مهاجرت‌های دیتابیس برگشت‌پذیر نیستند (DDL در MySQL تراکنشی نیست)؛ پیش از نصب از دیتابیس پشتیبان بگیرید.
  * این مسیر اجرای کد روی سرور است؛ فقط با UPDATE_ENABLED=1 در .env، مجوز system.update و تأیید رمز کاربر فعال می‌شود.
@@ -106,6 +106,31 @@ final class UpdateService
         // Keep multipart overhead well below post_max_size; never return a chunk
         // larger than the actual PHP request limit.
         return max(8 * 1024, min(2 * 1024 * 1024, (int) floor($php * 0.60)));
+    }
+
+    /** تعداد تکه‌های لازم برای اندازه‌ی مشخص؛ تابع خالص برای آزمون و اعتبارسنجی سمت سرور. */
+    public static function expectedChunkCount(int $totalBytes, int $chunkBytes): int
+    {
+        if ($totalBytes < 1 || $chunkBytes < 1) {
+            return 0;
+        }
+        return intdiv($totalBytes + $chunkBytes - 1, $chunkBytes);
+    }
+
+    /** اندازه‌ی دقیق تکه‌ی شماره‌دار؛ برای اندیس خارج از محدوده صفر برمی‌گرداند. */
+    public static function expectedChunkSize(int $totalBytes, int $chunkBytes, int $index): int
+    {
+        $count = self::expectedChunkCount($totalBytes, $chunkBytes);
+        if ($count < 1 || $index < 0 || $index >= $count) {
+            return 0;
+        }
+        return min($chunkBytes, $totalBytes - ($index * $chunkBytes));
+    }
+
+    /** طرح آپلود معتبر است اگر تعداد تکه‌ها دقیقاً با اندازه‌ی کل فایل برابر باشد. */
+    public static function validChunkPlan(int $totalBytes, int $chunkBytes, int $count): bool
+    {
+        return $count > 0 && self::expectedChunkCount($totalBytes, $chunkBytes) === $count;
     }
 
     /** فایل‌های ZIP گذاشته‌شده با FTP/File Manager در storage/updates/incoming @return list<array{name:string,size:int}> */
@@ -377,15 +402,17 @@ final class UpdateService
             }
             // امضا
             $sig = $zip->getFromName('manifest.sig');
-            if (self::signingRequired()) {
+            if (!self::signingRequired()) {
+                // Fail closed: never install an unsigned package when the server
+                // cannot verify its publisher. A warning is not an integrity control.
+                $res['errors'][] = 'کلید امضای سرور (UPDATE_SIGNING_KEY) تنظیم نشده یا کمتر از ۳۲ نویسه است؛ نصب بسته متوقف شد.';
+            } else {
                 $calc = hash_hmac('sha256', (string) $raw, self::key());
                 if (!is_string($sig) || !hash_equals($calc, trim($sig))) {
                     $res['errors'][] = 'امضای بسته با کلید سرور (UPDATE_SIGNING_KEY) نمی‌خواند؛ بسته معتبر نیست.';
                 } else {
                     $res['signed'] = true;
                 }
-            } else {
-                $res['warnings'][] = 'امضا الزامی نیست (UPDATE_SIGNING_KEY در .env تنظیم نشده)؛ فقط بسته‌ی مطمئن نصب کنید.';
             }
             // فایل‌ها و هش‌ها
             $files = is_array($m['files'] ?? null) ? $m['files'] : [];

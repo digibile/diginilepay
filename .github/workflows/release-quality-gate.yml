@@ -1,4 +1,4 @@
-name: Release 1.0.79 full quality gate
+name: DigiNilePay full quality gate (pre-release)
 
 on:
   pull_request:
@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - release/1.0.79-full-audit-20261206
+      - feat/1.0.80-complete-admin-update-center
   workflow_dispatch:
 
 permissions:
@@ -14,6 +15,20 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_ROOT_HOST: "%"
+          MARIADB_DATABASE: diginilepay_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP 8.3
@@ -52,6 +67,11 @@ jobs:
           set -euo pipefail
           for test in \
             tests/update-mode-unit.php \
+            tests/update-upload-unit.php \
+            tests/backup_service_unit.php \
+            tests/full_backup_unit.php \
+            tests/mysql_backup_integration.php \
+            tests/provider_registry_unit.php \
             tests/update_unit.php \
             tests/builder_unit.php \
             tests/dp_modules_unit.php \
@@ -68,14 +88,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q "CURRENT = '1.0.79'" app/Core/Version.php
           python3 - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("docs/releases/1.0.79.json")
-          data = json.loads(p.read_text(encoding="utf-8"))
+          import json, pathlib, re
+          version_text = pathlib.Path("app/Core/Version.php").read_text(encoding="utf-8")
+          match = re.search(r"""CURRENT\s*=\s*[\'"]([^\'"]+)[\'"]""", version_text)
+          if not match:
+              raise SystemExit("Cannot read CURRENT version from app/Core/Version.php")
+          version = match.group(1)
+          if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
+              raise SystemExit("Invalid application version: " + version)
+          release_path = pathlib.Path("docs/releases") / (version + ".json")
+          if not release_path.is_file():
+              raise SystemExit("Missing release notes for current version: " + str(release_path))
+          data = json.loads(release_path.read_text(encoding="utf-8"))
           required = ("summary", "added", "changed", "fixed", "security", "database", "areas")
           missing = [key for key in required if not data.get(key)]
           if missing:
               raise SystemExit("Release notes missing: " + ", ".join(missing))
-          print("RELEASE_METADATA_OK")
+          print("RELEASE_METADATA_OK=" + version)
           PY

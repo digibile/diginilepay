@@ -19,5 +19,5 @@
         <tr><th>پایگاه داده</th><td><?= e($db) ?></td></tr>
         <tr><th>PHP</th><td class="ltr"><?= e($php) ?></td></tr>
     </tbody></table>
-    <div class="dp-links"><a class="btn btn--ghost btn--sm" data-keep-label href="/go-live"><span>چک‌لیست راه‌اندازی</span></a><a class="btn btn--ghost btn--sm" data-keep-label href="/updates"><span>به‌روزرسانی</span></a><a class="btn btn--ghost btn--sm" data-keep-label href="/exchange"><span>ورودی/خروجی Excel</span></a></div>
+    <div class="dp-links"><a class="btn btn--ghost btn--sm" data-keep-label href="/m/server-health"><span>سلامت سرور و عملیات</span></a><a class="btn btn--ghost btn--sm" data-keep-label href="/go-live"><span>چک‌لیست راه‌اندازی</span></a><a class="btn btn--ghost btn--sm" data-keep-label href="/updates"><span>به‌روزرسانی</span></a><a class="btn btn--ghost btn--sm" data-keep-label href="/exchange"><span>ورودی/خروجی Excel</span></a></div>
 </section>
