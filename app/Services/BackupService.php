@@ -20,7 +20,7 @@ final class BackupService
     }
 
     /** @return array{file:string,tables:int,rows:int,bytes:int} */
-    public static function run(int $keepDays = 14): array
+    public static function run(int $keepDays = 14, bool $pruneOldBackups = true): array
     {
         $dir = self::dir();
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
@@ -72,7 +72,9 @@ final class BackupService
         gzwrite($gz, "-- پایان پشتیبان\n");
         gzclose($gz);
         @chmod($file, 0640);
-        self::prune($keepDays);
+        if ($pruneOldBackups) {
+            self::prune($keepDays);
+        }
         return ['file' => $file, 'tables' => count($tables), 'rows' => $rows, 'bytes' => (int) filesize($file)];
     }
 
