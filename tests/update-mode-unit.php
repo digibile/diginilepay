@@ -62,6 +62,19 @@ if (!UpdateService::shouldRunMigrations('reconcile', '1.0.70', '1.0.75')) {
     throw new RuntimeException('Pending migrations in an old package must be eligible for selected execution.');
 }
 
+$orderCases = [
+    ['090_old.sql', ['100_new.sql'], false],
+    ['100_new.sql', ['090_old.sql'], true],
+    ['090_old.sql', ['080_prior.sql'], true],
+    ['legacy_name.sql', ['100_new.sql'], true],
+];
+foreach ($orderCases as [$candidate, $applied, $expected]) {
+    if (\\App\\Core\\Migrator::migrationOrderAllowed($candidate, $applied) !== $expected) {
+        throw new RuntimeException("Migration ordering failed: {$candidate}");
+    }
+}
+
+
 $safetyCases = [
     ['database/migrations/101.sql', 'DROP TABLE customers', false],
     ['database/migrations/102.sql', 'TRUNCATE TABLE customers', false],

@@ -461,6 +461,10 @@ final class UpdateService
                     }
                 }
             }
+            $blockedMigrations = \App\Core\Migrator::blockedNames($res['migrations']);
+            if ($blockedMigrations) {
+                $res['warnings'][] = 'مهاجرت‌های قدیمی‌تر به دلیل ثبت مهاجرت جدیدتر اجرا نشدند تا ترتیب پایگاه داده به‌هم نخورد: ' . implode('، ', $blockedMigrations);
+            }
             $res['migrations'] = \App\Core\Migrator::pendingNames($res['migrations']);
             if ($res['errors'] === [] && $mode !== 'preview') {
                 $valid = self::modeAllowed($mode, $ver, \App\Core\Version::CURRENT);
