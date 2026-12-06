@@ -5,7 +5,7 @@ on:
     branches:
       - feature/update-installer-recovery-20261206
     paths:
-      - '.github/patches/dbp-overlay-*.b64'
+      - '.github/patches/*.b64'
       - '.github/workflows/import-dp-overlay.yml'
 
 permissions:
@@ -33,29 +33,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/dbp-overlay
-          python - <<'PY'
-          import base64, itertools, lzma
-          from pathlib import Path
-          root = Path(".github/patches")
-          names = [f"dbp-overlay-{i:02d}.b64" for i in range(1, 10)]
-          parts = [(root / n).read_text(encoding="ascii").strip() for n in names]
-          # The first four pieces are in stream order. The five tail chunks were
-          # staged independently; identify their correct order by the XZ CRC.
-          found = None
-          for tail in itertools.permutations(parts[1:]):
-              candidate = parts[0] + "".join(tail)
-              try:
-                  raw = base64.b64decode(candidate, validate=True)
-                  lzma.decompress(raw)
-                  found = raw
-                  print("Validated overlay archive.")
-                  break
-              except (ValueError, lzma.LZMAError):
-                  continue
-          if found is None:
-              raise SystemExit("No valid XZ archive ordering found; staged chunks are incomplete or corrupted.")
-          Path("/tmp/dbp-overlay.tar.xz").write_bytes(found)
-          PY
+          cat \
+            .github/patches/final-01.b64 \
+            .github/patches/final-02.b64 \
+            .github/patches/final-03.b64 \
+            .github/patches/final-04.b64 \
+            .github/patches/final-05.b64 \
+            .github/patches/final-06.b64 \
+            .github/patches/final-07.b64 \
+            .github/patches/final-08.b64 \
+            .github/patches/final-09.b64 \
+            .github/patches/final-10.b64 \
+            | base64 -d > /tmp/dbp-overlay.tar.xz
           xz -t /tmp/dbp-overlay.tar.xz
           tar -tf /tmp/dbp-overlay.tar.xz > /tmp/dbp-overlay-files.txt
           if grep -E '(^/|(^|/)\\.\\.(/|$))' /tmp/dbp-overlay-files.txt; then
