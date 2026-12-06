@@ -128,14 +128,16 @@ final class FullBackupService
             @chmod($file, 0640);
             $sha256 = hash_file('sha256', $file);
             if (!is_string($sha256) || !preg_match('/^[a-f0-9]{64}$/', $sha256)) {
-                throw new \RuntimeException('محاسبه‌ی SHA-256 آرشیو کامل ناموفق بود.');
+                @unlink($file);
+                throw new \\RuntimeException('محاسبه‌ی SHA-256 آرشیو کامل ناموفق بود.');
             }
             $sidecar = $file . '.sha256';
             $sidecarTmp = $sidecar . '.tmp-' . bin2hex(random_bytes(4));
             $sidecarText = $sha256 . '  ' . basename($file) . "\n";
             if (@file_put_contents($sidecarTmp, $sidecarText, LOCK_EX) !== strlen($sidecarText) || !@rename($sidecarTmp, $sidecar)) {
                 @unlink($sidecarTmp);
-                throw new \RuntimeException('ثبت checksum آرشیو کامل ناموفق بود.');
+                @unlink($file);
+                throw new \\RuntimeException('ثبت checksum آرشیو کامل ناموفق بود.');
             }
             @chmod($sidecar, 0640);
 
