@@ -27,7 +27,6 @@
         <form class="tpl-create__form" method="post" action="/builder-templates/create">
             <?= csrf_field() ?>
             <label class="field"><span>نام قالب</span><input class="input" name="name" maxlength="120" placeholder="مثلاً قالب فروش اقساطی سازمانی" required></label>
-            <label class="field"><span>نوع قالب</span><select class="input" name="kind"><option value="page">قالب صفحه‌ی سایت</option><option value="form">قالب فرم</option></select></label>
             <label class="field"><span>قالب پایه</span><select class="input" name="template" required>
                 <optgroup label="صفحه‌های آماده"><?php foreach ($pb as $k => $b): ?><option value="b:<?= e($k) ?>"><?= e($b[0]) ?> — <?= e($b[1]) ?></option><?php endforeach; ?></optgroup>
                 <?php if ($fb): ?><optgroup label="فرم‌های آماده"><?php foreach ($fb as $k => $b): ?><option value="form:b:<?= e($k) ?>"><?= e($b[0]) ?> — <?= e($b[1]) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
