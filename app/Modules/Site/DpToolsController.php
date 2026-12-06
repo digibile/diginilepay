@@ -74,7 +74,15 @@ final class DpToolsController extends Controller
         $files = [];
         foreach (glob(BackupService::dir() . '/backup-*.sql.gz') ?: [] as $f) {
             $sidecar = $f . '.sha256';
-            $digest = is_file($sidecar) ? trim((string) strtok((string) file_get_contents($sidecar), " \\t")) : '';
+            $digest = '';
+            if (is_file($sidecar) && is_readable($sidecar)) {
+                $sidecarText = trim((string) file_get_contents($sidecar));
+                $parts = preg_split('/\\s+/', $sidecarText, 2);
+                $candidate = (string) ($parts[0] ?? '');
+                if (preg_match('/^[a-f0-9]{64}$/i', $candidate)) {
+                    $digest = strtolower($candidate);
+                }
+            }
             $files[] = ['name' => basename($f), 'size' => (int) filesize($f), 'time' => (int) filemtime($f), 'sha256' => $digest];
         }
         usort($files, static fn ($a, $b) => $b['time'] <=> $a['time']);
