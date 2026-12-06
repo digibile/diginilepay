@@ -2,6 +2,8 @@
 /** @var array $user @var string $title @var string $crumbGroup */
 $alertCount = \App\Services\AlertService::count(\App\Core\Auth::companyId());
 $initial = e(mb_substr((string) ($user['full_name'] ?? '؟'), 0, 1));
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$isTemplateManager = $requestPath === '/builder-templates';
 ?>
 <header class="topbar">
     <button class="btn btn--icon topbar__toggle" type="button" id="sidebarToggle" aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false"><?= icon('menu') ?></button>
