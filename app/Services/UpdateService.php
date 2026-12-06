@@ -236,6 +236,15 @@ final class UpdateService
         };
     }
 
+    /** دستورهای حذف صریح داده/ساختار در migration جدید را پیش از نصب رد می‌کند. */
+    public static function migrationIsSafe(string $path, string $contents): bool
+    {
+        if (!str_starts_with($path, 'database/migrations/')) {
+            return true;
+        }
+        return !preg_match('/\\b(?:DROP\\s+TABLE|TRUNCATE(?:\\s+TABLE)?|DELETE\\s+FROM|DROP\\s+COLUMN|DROP\\s+DATABASE)\\b/i', $contents);
+    }
+
     /** مهاجرت دیتابیس در بازگشت کد یا نصب مجدد بسته‌ی قدیمی هرگز اجرا نمی‌شود. */
     public static function shouldRunMigrations(string $mode, string $packageVersion, string $installedVersion): bool
     {
@@ -374,8 +383,7 @@ final class UpdateService
                 $data = (string) $zip->getFromIndex($payload[$p]);
                 // جلوگیری از حذف/خالی‌کردن داده‌های موجود توسط migrationهای همراه بسته.
                 // این بررسی قبل از هر نوشتن روی سرور انجام می‌شود.
-                if (str_starts_with($p, 'database/migrations/')
-                    && preg_match('/\\b(?:DROP\\s+TABLE|TRUNCATE(?:\\s+TABLE)?|DELETE\\s+FROM|DROP\\s+COLUMN|DROP\\s+DATABASE)\\b/i', $data)) {
+                if (!self::migrationIsSafe($p, $data)) {
                     $res['errors'][] = 'مهاجرت دارای دستور مخرب حذف ساختار یا داده است و نصب آن مسدود شد: ' . self::safe($p);
                     continue;
                 }
