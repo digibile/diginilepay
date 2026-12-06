@@ -77,7 +77,9 @@ final class DpToolsController extends Controller
             'storage' => BASE_PATH . '/storage',
             'آپلودهای کاربران' => BASE_PATH . '/storage/uploads',
             'فایل‌های صوتی' => BASE_PATH . '/storage/voice',
+            'فایل‌های تبادل' => BASE_PATH . '/storage/exchange',
             'پشتیبان دیتابیس' => BackupService::dir(),
+            'پشتیبان کامل' => FullBackupService::dir(),
             'به‌روزرسانی‌ها' => UpdateService::dir(),
         ];
         foreach ($storagePaths as $label => $path) {
