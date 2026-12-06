@@ -63,6 +63,8 @@ final class Migrator
 
     private static function toSqlite(string $sql): string
     {
+        // MySQL's INSERT IGNORE has the same conflict-avoidance intent as SQLite's OR IGNORE.
+        $sql = preg_replace('/^\\s*INSERT\\s+IGNORE\\s+INTO\\b/i', 'INSERT OR IGNORE INTO', $sql) ?? $sql;
         $sql = preg_replace('/(\w+) BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,/', '$1 INTEGER PRIMARY KEY AUTOINCREMENT,', $sql);
         $sql = preg_replace('/,\s*PRIMARY KEY \(id\)\s*\n\)/', "\n)", $sql);
         $sql = preg_replace('/\n\s*PRIMARY KEY \(id\),/', '', $sql);
