@@ -101,6 +101,20 @@ $ini = (string) @file_get_contents(BASE_PATH . '/public/.user.ini');
 check('limits save: .user.ini written with upload/post/memory/time values', str_contains($ini, 'upload_max_filesize = 64M') && str_contains($ini, 'post_max_size = 72M') && str_contains($ini, 'memory_limit = 1024M') && str_contains($ini, 'max_execution_time = 600'));
 foreach ($bak as $f => $c) { if ($c === null) { @unlink($f); } else { file_put_contents($f, $c); } }
 if ($lbak === null) { @unlink($lf); } else { file_put_contents($lf, $lbak); }
+// بازبینی مسیر پس از جایگزینی فایل در همان درخواست: کلاس قدیمی در حافظه است اما فایل متد جدید دارد.
+$probeClass = 'App\\Modules\\Site\\RouteAuditProbe';
+$probeFile = BASE_PATH . '/app/Modules/Site/RouteAuditProbe.php';
+$probeSource = "<?php\nnamespace App\\\\Modules\\\\Site;\nfinal class RouteAuditProbe { public function addedAfterLoad(): void {} }\n";
+$probeOriginal = is_file($probeFile) ? (string) file_get_contents($probeFile) : null;
+if (!class_exists($probeClass, false)) {
+    eval('namespace App\\Modules\\Site; final class RouteAuditProbe { public function oldMethod(): void {} }');
+}
+file_put_contents($probeFile, $probeSource);
+$sourceCheck = new ReflectionMethod(U::class, 'sourceDeclaresMethod');
+$sourceCheck->setAccessible(true);
+$sourceMethodFound = $sourceCheck->invoke(null, $probeClass, 'addedAfterLoad');
+if ($probeOriginal === null) { @unlink($probeFile); } else { file_put_contents($probeFile, $probeOriginal); }
+check('routes: source audit sees methods added after controller class was loaded', $sourceMethodFound === true);
 check('routes: every handler exists', U::routeProblems() === []);
 check('version: constant is semver', (bool) preg_match('/^\d+\.\d+\.\d+$/', \App\Core\Version::CURRENT));
 // پاکسازی فایل‌های آزمایشی پس از اثبات ماندگاری آرشیوها
