@@ -229,12 +229,17 @@ jobs:
           tag="diginilepay-v${VERSION}-build-${GITHUB_RUN_NUMBER}"
           zip="dist/diginilepay-${VERSION}-update.zip"
           test -s "$zip"
+          published=0
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$zip" "$zip.sha256" --clobber
+            if gh release upload "$tag" "$zip" "$zip.sha256" --clobber; then published=1; fi
           else
-            gh release create "$tag" "$zip" "$zip.sha256" \
+            if gh release create "$tag" "$zip" "$zip.sha256" \
               --target "$GITHUB_SHA" \
               --title "DigiBilePay ${VERSION} - بسته نصب مستقیم" \
-              --notes "فایل ZIP اصلی نصب‌کننده است. همین فایل با پسوند .zip را مستقیماً در پنل به‌روزرسانی بارگذاری کنید؛ فایل ZIP مربوط به Actions artifact را بارگذاری نکنید."
+              --notes "فایل ZIP اصلی نصب‌کننده است. همین فایل با پسوند .zip را مستقیماً در پنل به‌روزرسانی بارگذاری کنید؛ فایل ZIP مربوط به Actions artifact را بارگذاری نکنید."; then published=1; fi
           fi
-          echo "Direct installer: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/diginilepay-${VERSION}-update.zip"
+          if [ "$published" -eq 1 ]; then
+            echo "Direct installer: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/diginilepay-${VERSION}-update.zip"
+          else
+            echo "::warning::GitHub integration cannot publish Release assets. The verified installer ZIP and checksum remain available in this Actions artifact."
+          fi
