@@ -92,7 +92,7 @@ final class UpdateController extends Controller
         $n = (int) ($_POST['n'] ?? 0);
         $size = (int) ($_POST['size'] ?? 0);
         $chunkBytes = max(1, UpdateService::chunkBytes());
-        $expectedChunks = $size > 0 ? (int) ceil($size / $chunkBytes) : 0;
+        $expectedChunks = UpdateService::expectedChunkCount($size, $chunkBytes);
         $f = $_FILES['part'] ?? null;
         $maxChunks = (int) ceil(UpdateService::maxZip() / $chunkBytes);
         if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n || $n > $maxChunks
@@ -102,7 +102,7 @@ final class UpdateController extends Controller
         if (!is_array($f) || (int) ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
             $out(['ok' => false, 'error' => 'تکه آپلود نشد (کد ' . (is_array($f) ? (int) ($f['error'] ?? 1) : 4) . '؛ سقف PHP: ' . ini_get('post_max_size') . ').']);
         }
-        $expectedPartSize = min($chunkBytes, $size - ($i * $chunkBytes));
+        $expectedPartSize = UpdateService::expectedChunkSize($size, $chunkBytes, $i);
         if ($expectedPartSize < 1 || (int) $f['size'] !== $expectedPartSize) {
             $out(['ok' => false, 'error' => 'اندازه‌ی تکه با اندازه‌ی فایل اصلی هم‌خوانی ندارد؛ آپلود را دوباره شروع کنید.']);
         }
@@ -156,7 +156,7 @@ final class UpdateController extends Controller
             $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت پیدا نشد؛ آپلود را دوباره شروع کنید.']);
         }
         $chunkBytes = max(1, UpdateService::chunkBytes());
-        $expectedChunks = (int) ceil($size / $chunkBytes);
+        $expectedChunks = UpdateService::expectedChunkCount($size, $chunkBytes);
         if ($n !== $expectedChunks) {
             $out(['ok' => false, 'error' => 'تعداد تکه‌ها با اندازه‌ی فایل اصلی هم‌خوانی ندارد.']);
         }
@@ -166,7 +166,7 @@ final class UpdateController extends Controller
         }
         for ($k = 0; $k < $n; $k++) {
             $p = $dir . '/' . $k . '.part';
-            $expectedPartSize = min($chunkBytes, $size - ($k * $chunkBytes));
+            $expectedPartSize = UpdateService::expectedChunkSize($size, $chunkBytes, $k);
             if (!is_file($p) || is_link($p) || (int) filesize($p) !== $expectedPartSize) {
                 $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' ناقص یا نامعتبر است؛ آپلود را از سر بگیرید.']);
             }
