@@ -10,7 +10,7 @@ use App\Core\Database as DB;
 use App\Services\GithubSyncService;
 use App\Services\UpdateService;
 
-/** مرکز کنترل‌شده‌ی خروجی تغییرات سرور به مخزن GitHub؛ فقط مدیر ارشد. */
+/** مرکز کنترل‌شده‌ی دریافت بسته‌ی انتشار از GitHub و ارسال انتخابی تغییرات سرور؛ فقط مدیر ارشد. */
 final class GithubSyncController extends Controller
 {
     private function guardSuperAdmin(): void
