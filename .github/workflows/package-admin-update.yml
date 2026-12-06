@@ -100,7 +100,7 @@ jobs:
 
           required = {
               "app/Core/Version.php", "app/Core/Migrator.php", "app/bootstrap.php", "routes/web.php",
-              "database/migrations/105_persistent_update_release_archive.sql", "docs/releases/1.0.77.json", "docs/releases/1.0.78.json", "docs/releases/1.0.79.json",
+              "database/migrations/105_persistent_update_release_archive.sql",
               "app/Services/UpdateService.php", "app/Modules/Site/UpdateController.php",
               "app/Core/App.php", "app/Core/helpers.php", "routes/parts/updates.php", "routes/web.php",
               "resources/views/updates/index.php", "resources/views/updates/show.php", "public/assets/css/pages/updates.css",
@@ -132,6 +132,9 @@ jobs:
               "tests/sms_core.php", "tests/update_unit.php", "tests/update-mode-unit.php",
               "tests/mock-http.php", "tests/v1048_unit.php", "tests/update-mode-unit.php"
           }
+          # The package must contain release notes matching the exact application version.
+          release_notes_file = f"docs/releases/{version}.json"
+          required.add(release_notes_file)
           missing = sorted(required - set(files))
           if missing:
               raise SystemExit("Incomplete admin update package; missing required files:\\n" + "\\n".join(missing))
