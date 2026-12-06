@@ -62,6 +62,20 @@ jobs:
           sed -i "s/همه‌ی ماژول‌های ERP/همه‌ی ماژول‌های مدیریتی/g; s/دیجی‌پی · ERP و عملیات/دیجی‌پی · عملیات سازمانی/g" database/migrations/098_digipay_menus.sql
           sed -i "1s/ERP/عملیات سازمانی/; s/همه‌ی ماژول‌های ERP/همه‌ی ماژول‌های مدیریتی/g; s/دیجی‌پی · ERP و عملیات/دیجی‌پی · عملیات سازمانی/g" database/migrations/099_dp_modules.sql
 
+          # Apply the three explicitly designated synchronization files from the same patch.
+          cat .github/patches/sync-01.b64 .github/patches/sync-02.b64 .github/patches/sync-03.b64 \
+            | base64 -d > /tmp/dbp-sync.tar.xz
+          xz -t /tmp/dbp-sync.tar.xz
+          tar -tf /tmp/dbp-sync.tar.xz > /tmp/dbp-sync-files.txt
+          if grep -E '(^/|(^|/)\\.\\.(/|$))' /tmp/dbp-sync-files.txt; then
+            echo "Unsafe synchronization archive path detected."
+            exit 1
+          fi
+          mkdir -p /tmp/dbp-sync
+          tar -xJf /tmp/dbp-sync.tar.xz -C /tmp/dbp-sync
+          test -d /tmp/dbp-sync/dbp-sync-root
+          cp -a /tmp/dbp-sync/dbp-sync-root/. .
+
           # The overlay is code-only. Reject accidental data/config/upload paths.
           if find /tmp/dbp-overlay/dbp-overlay-root -type f | grep -E '(^|/)(storage|uploads|\.env)(/|$)'; then
             echo "Overlay contains a protected data/config path."
@@ -103,7 +117,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/Modules/Site/DpToolsController.php \
             app/Modules/Site/LegacyModuleController.php \
-            app/Core/Migrator.php \
+            app/Core/Migrator.php app/Core/Permissions.php \
+            app/Services/DataExchange.php \
             app/Modules/Site/ModuleController.php \
             app/Services/LegacyModules.php \
             app/Services/ModuleDefs.php \
