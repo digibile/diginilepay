@@ -162,12 +162,13 @@ final class FullBackupService
         if ($path === '.env.example') {
             return true;
         }
-        if ($base === '.env' || str_starts_with($base, '.env.')) {
+        if ($base === '.env' || str_starts_with($base, '.env.')
+            || in_array(strtolower($base), ['.npmrc', '.netrc', '.pypirc', '.git-credentials', '.dockerconfigjson', '.dockercfg', '.pgpass', '.my.cnf', '.htpasswd'], true)) {
             return false;
         }
         $parts = explode('/', $path);
         foreach ($parts as $part) {
-            if (in_array($part, ['.git', 'node_modules', '.ssh', '.gnupg', '.aws'], true)) {
+            if (in_array($part, ['.git', 'node_modules', '.ssh', '.gnupg', '.aws', '.config'], true)) {
                 return false;
             }
         }
