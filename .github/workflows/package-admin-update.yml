@@ -8,6 +8,7 @@ on:
       - fix/remove-legacy-vamcity-template-20261206
       - feature/incremental-update-engine-20261206
       - release/1.0.78-full-audit-20261206
+      - security/history-audit-v1.0.81
   workflow_dispatch:
 
 permissions:
