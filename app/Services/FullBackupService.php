@@ -32,7 +32,7 @@ final class FullBackupService
 
         $freeBefore = @disk_free_space(BASE_PATH);
         if (is_float($freeBefore) && $freeBefore < 67108864) {
-            throw new \\RuntimeException('فضای آزاد دیسک برای شروع پشتیبان کامل کمتر از ۶۴ مگابایت است.');
+            throw new \RuntimeException('فضای آزاد دیسک برای شروع پشتیبان کامل کمتر از ۶۴ مگابایت است.');
         }
         $database = BackupService::run(14, false);
         $file = $dir . '/full-' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.zip';
@@ -72,7 +72,7 @@ final class FullBackupService
                     throw new \RuntimeException('افزودن فایل به پشتیبان ناموفق بود: ' . basename($relative));
                 }
                 if (!$zip->setCompressionName($relative, ZipArchive::CM_DEFLATE, 6)) {
-                    throw new \\RuntimeException('تنظیم فشرده‌سازی فایل در آرشیو ناموفق بود: ' . basename($relative));
+                    throw new \RuntimeException('تنظیم فشرده‌سازی فایل در آرشیو ناموفق بود: ' . basename($relative));
                 }
                 $entries[] = ['path' => $relative, 'bytes' => $bytes, 'sha256' => $sha];
                 $totalBytes += $bytes;
@@ -89,11 +89,11 @@ final class FullBackupService
             $entries[] = ['path' => 'database/database.sql.gz', 'bytes' => (int) filesize($database['file']), 'sha256' => $dbSha];
             $totalBytes += (int) filesize($database['file']);
             if ($totalBytes > self::MAX_BYTES) {
-                throw new \\RuntimeException('حجم مجموع فایل‌ها و دیتابیس از سقف ۲۵ گیگابایت عبور کرد.');
+                throw new \RuntimeException('حجم مجموع فایل‌ها و دیتابیس از سقف ۲۵ گیگابایت عبور کرد.');
             }
             $freeNow = @disk_free_space($dir);
             if (is_float($freeNow) && $freeNow < $totalBytes + 67108864) {
-                throw new \\RuntimeException('فضای آزاد دیسک برای تکمیل پشتیبان کامل کافی نیست؛ برای جلوگیری از پرشدن دیسک عملیات متوقف شد.');
+                throw new \RuntimeException('فضای آزاد دیسک برای تکمیل پشتیبان کامل کافی نیست؛ برای جلوگیری از پرشدن دیسک عملیات متوقف شد.');
             }
 
             $manifest = [
