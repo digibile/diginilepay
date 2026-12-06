@@ -205,7 +205,12 @@ final class GithubSyncService
             $status = $remoteSha === null ? 'new' : ($remoteSha === $sha ? 'same' : 'changed');
             if ($status !== 'same') $items[] = ['path' => $path, 'status' => $status, 'bytes' => strlen($content), 'sha' => $sha];
         }
-        return ['repository' => $cfg['repository'], 'branch' => $cfg['branch'], 'base_sha' => $head['sha'], 'base_tree' => $baseTree, 'items' => $items, 'local_count' => count($local), 'remote_count' => count($remote), 'skipped_remote_deletions' => true];
+        $remoteOnly = [];
+        foreach ($remote as $path => $sha) {
+            if (!isset($local[$path]) && self::allowed($path)) $remoteOnly[] = $path;
+        }
+        sort($remoteOnly);
+        return ['repository' => $cfg['repository'], 'branch' => $cfg['branch'], 'base_sha' => $head['sha'], 'base_tree' => $baseTree, 'items' => $items, 'remote_only' => $remoteOnly, 'local_count' => count($local), 'remote_count' => count($remote), 'skipped_remote_deletions' => true];
     }
 
     public static function publish(array $selected, string $expectedHead, string $message): array
