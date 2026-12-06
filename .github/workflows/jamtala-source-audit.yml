@@ -31,14 +31,14 @@ jobs:
           python3 - <<'PY'
           import re, subprocess, sys
           raw = subprocess.check_output(["git", "log", "--all", "--format=", "--name-only", "-z"])
-          paths = {p.decode("utf-8", "replace") for p in raw.split(b"\\0") if p}
+          paths = {p.decode("utf-8", "replace") for p in raw.split(b"\0") if p}
           patterns = [
-              re.compile(r"(^|/)\\.env($|/)", re.I),
-              re.compile(r"(^|/)\\.env\\.(local|production|prod|staging|development)($|/)", re.I),
-              re.compile(r"(^|/)(id_rsa|id_ed25519|.*\\.(pem|key|p12|pfx))$", re.I),
+              re.compile(r"(^|/)\.env($|/)", re.I),
+              re.compile(r"(^|/)\.env\.(local|production|prod|staging|development)($|/)", re.I),
+              re.compile(r"(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$", re.I),
               re.compile(r"(^|/)(backups?|backup|updates/backup)(/|$)", re.I),
-              re.compile(r"(^|/)[^/]*(backup|dump|export|transfer)[^/]*\\.sql$", re.I),
-              re.compile(r"(^|/)jamtala_[^/]*\\.sql$", re.I),
+              re.compile(r"(^|/)[^/]*(backup|dump|export|transfer)[^/]*\.sql$", re.I),
+              re.compile(r"(^|/)jamtala_[^/]*\.sql$", re.I),
           ]
           suffixes = (".sql.gz", ".sql.zip", ".dump", ".bak", ".backup", ".zip", ".7z", ".rar", ".tar", ".tgz", ".gz")
           bad = [p for p in paths if not p.endswith(".env.example") and not (p.startswith("storage/") and p.endswith("/.htaccess")) and (any(rx.search(p) for rx in patterns) or p.lower().endswith(suffixes))]
