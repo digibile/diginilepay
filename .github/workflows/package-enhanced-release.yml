@@ -1,6 +1,9 @@
 name: Build enhanced cPanel release ZIP
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
