@@ -28,4 +28,21 @@ foreach ($cases as [$mode, $package, $installed, $expected]) {
     }
 }
 
-echo 'Update version mode policy OK: ' . count($cases) . " cases\n";
+$migrationCases = [
+    ['downgrade', '1.0.68', '1.0.72', false],
+    ['reinstall', '1.0.68', '1.0.72', false],
+    ['reinstall', '1.0.72', '1.0.72', true],
+    ['reinstall', '1.0.73', '1.0.72', true],
+    ['upgrade', '1.0.73', '1.0.72', true],
+    ['repair', '1.0.72', '1.0.72', true],
+];
+
+foreach ($migrationCases as [$mode, $package, $installed, $expected]) {
+    $actual = UpdateService::shouldRunMigrations($mode, $package, $installed);
+    if ($actual !== $expected) {
+        fwrite(STDERR, "FAIL migration policy: {$mode} {$package} vs {$installed}; expected " . ($expected ? 'true' : 'false') . ", got " . ($actual ? 'true' : 'false') . PHP_EOL);
+        exit(1);
+    }
+}
+
+echo 'Update version mode policy OK: ' . count($cases) . ' mode cases; migration policy OK: ' . count($migrationCases) . " cases\n";
