@@ -256,6 +256,10 @@ final class UpdateController extends Controller
         if (!is_file($file) || !is_readable($file)) {
             $this->fail('/updates/' . $id, ['آرشیو این انتشار در زمان نصب ذخیره نشده است؛ برای سابقه‌های قدیمی لینک دانلود قابل بازیابی نیست.']);
         }
+        $actualHash = (string) @hash_file('sha256', $file);
+        if ($actualHash === '' || !hash_equals((string) $row['package_sha256'], $actualHash)) {
+            $this->fail('/updates/' . $id, ['هش آرشیو با رکورد انتشار مطابقت ندارد؛ دانلود برای جلوگیری از دریافت فایل دستکاری‌شده متوقف شد.']);
+        }
         $filename = 'diginilepay-' . preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $row['version']) . '-release-' . $id . '.zip';
         header('Content-Type: application/zip');
         header('Content-Length: ' . (string) filesize($file));
