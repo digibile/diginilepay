@@ -7,6 +7,7 @@ return static function (\App\Core\Router $r): void {
     // صفحه‌های ویژه (باید پیش از مسیر عمومی ماژول‌ها ثبت شوند)
     $t = \App\Modules\Site\DpToolsController::class;
     $r->get('/m/command', [$t, 'command'], 'dp.view');
+    $r->get('/m/server-health', [$t, 'serverHealth'], 'dp.view');
     $r->get('/m/jobs', [$t, 'jobs'], 'dp.view');
     $r->get('/m/backups', [$t, 'backups'], 'dp.view');
     $r->post('/m/backups/run', [$t, 'backupRun'], 'dp.manage');
