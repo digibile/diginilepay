@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Database as DB;
 use App\Core\UserError;
 use App\Services\Builder\BuilderTemplates;
+use App\Services\Builder\KeepaCreditTemplate;
 use App\Services\Builder\PageBlocks;
 
 /** صفحه‌ساز: صفحه از بلوک‌های نوع‌دار ساخته می‌شود (بدون HTML خام)؛ پیش‌نمایش زنده، انتشار، کپی. */
