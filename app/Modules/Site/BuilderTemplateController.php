@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database as DB;
 use App\Services\Builder\BuilderTemplates;
+use App\Services\Builder\KeepaCreditTemplate;
 use App\Services\Builder\FormSchema;
 use App\Services\Builder\PageBlocks;
 
