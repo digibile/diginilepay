@@ -8,7 +8,7 @@
     <a class="btn btn--secondary btn--sm" href="/updates">بازگشت به مدیریت به‌روزرسانی</a>
     <a class="btn btn--ghost btn--sm" href="/github-sync">همگام‌سازی GitHub</a>
   </div>
-  <div class="form-grid">
+  <div class="health-grid">
     <div class="notice"><strong>فضای دیسک</strong><p><?= e($disk['free']) ?> آزاد از <?= e($disk['total']) ?></p>
       <?php if ($disk['percent'] !== null): ?><progress max="100" value="<?= (int) $disk['percent'] ?>" style="width:100%"></progress><small><?= fa((int) $disk['percent']) ?>٪ مصرف‌شده</small><?php endif; ?>
     </div>
