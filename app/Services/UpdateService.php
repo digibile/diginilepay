@@ -768,6 +768,56 @@ final class UpdateService
         return Env::get('UPDATE_ALLOW_DOWNGRADE', '') === '1';
     }
 
+    /**
+     * بررسی متدهای مسیرها باید تغییرات همین درخواست را هم ببیند.
+     * کنترلرِ درخواست فعلی ممکن است پیش از جایگزینی فایل‌ها در حافظه بارگذاری شده باشد؛
+     * method_exists در این حالت تعریف قدیمی کلاس را می‌بیند. اگر متد در جدول کلاس نیست،
+     * فایل تازه‌نوشته‌شده را با tokenizer بررسی می‌کنیم تا نصب به‌خاطر کلاس قدیمیِ
+     * بارگذاری‌شده در همان درخواست، اشتباهاً rollback نشود.
+     */
+    private static function sourceDeclaresMethod(string $class, string $method): bool
+    {
+        if (!str_starts_with($class, 'App\\') || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $method)) {
+            return false;
+        }
+        $file = BASE_PATH . '/app/' . str_replace('\\', '/', substr($class, 4)) . '.php';
+        if (!is_file($file) || !is_readable($file)) {
+            return false;
+        }
+        $source = (string) file_get_contents($file);
+        if ($source === '') {
+            return false;
+        }
+        try {
+            $tokens = token_get_all($source, TOKEN_PARSE);
+        } catch (\ParseError $e) {
+            return false;
+        }
+        $count = count($tokens);
+        for ($i = 0; $i < $count; $i++) {
+            if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_FUNCTION) {
+                continue;
+            }
+            $j = $i + 1;
+            while ($j < $count) {
+                $token = $tokens[$j];
+                if (is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                    $j++;
+                    continue;
+                }
+                if ($token === '&') {
+                    $j++;
+                    continue;
+                }
+                break;
+            }
+            if ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_STRING && $tokens[$j][1] === $method) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** هر کنترلر/متدِ ثبت‌شده در مسیرها باید وجود داشته باشد؛ در غیر این‌صورت سایت 500 می‌دهد. */
     public static function routeProblems(): array
     {
@@ -778,8 +828,10 @@ final class UpdateService
             if (!is_array($h) || count($h) < 2) {
                 continue;
             }
-            if (!class_exists((string) $h[0]) || !method_exists((string) $h[0], (string) $h[1])) {
-                $bad[] = $h[0] . '::' . $h[1];
+            $class = (string) $h[0];
+            $method = (string) $h[1];
+            if (!class_exists($class) || (!method_exists($class, $method) && !self::sourceDeclaresMethod($class, $method))) {
+                $bad[] = $class . '::' . $method;
             }
         }
         return array_values(array_unique($bad));
