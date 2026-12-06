@@ -18,7 +18,7 @@ final class Menu
                     if (is_string($key) && preg_match('/^[a-z0-9_-]{1,60}$/', $key)) $recentKeys[$key] = true;
                 }
             }
-        } catch (\\Throwable) { $recentKeys = []; }
+        } catch (\Throwable) { $recentKeys = []; }
         $out = [];
         foreach ($items as $it) {
             if ($it['permission'] && !Auth::can($it['permission'])) {
