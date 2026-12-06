@@ -20,6 +20,7 @@ if (is_int($uptime)) {
     <table class="table"><tbody>
         <tr><th>محدودیت حافظه PHP</th><td class="ltr"><?= e($memory) ?></td><th>حافظه مصرف‌شده در این درخواست</th><td><?= e(number_format($memoryUsed / 1048576, 1)) ?> مگابایت</td></tr>
         <tr><th>میانگین بار سیستم</th><td class="ltr"><?= is_array($load) ? e(implode(' / ', array_map(static fn ($v) => number_format((float) $v, 2), $load))) : 'در دسترس نیست' ?></td><th>مدت روشن‌بودن سیستم</th><td><?= e($uptimeLabel) ?></td></tr>
+        <tr><th>حافظه RAM سیستم</th><td><?= $systemMemory['used'] === null ? 'در دسترس نیست' : e(number_format($systemMemory['used'] / 1048576, 1)) . ' / ' . e(number_format($systemMemory['total'] / 1048576, 1)) . ' مگابایت (' . e(fa($systemMemory['percent'])) . '٪)' ?></td><th>حافظه آزاد سیستم</th><td><?= $systemMemory['available'] === null ? 'در دسترس نیست' : e(number_format($systemMemory['available'] / 1048576, 1)) . ' مگابایت' ?></td></tr>
         <tr><th>آخرین پشتیبان دیتابیس</th><td><?= $latestDb ? e(date('Y-m-d H:i:s', $latestDb)) : 'ثبت نشده' ?></td><th>آخرین پشتیبان کامل</th><td><?= $latestFull ? e(date('Y-m-d H:i:s', $latestFull)) : 'ثبت نشده' ?></td></tr>
     </tbody></table>
 </section>
