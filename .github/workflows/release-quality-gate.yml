@@ -72,7 +72,7 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re
           source = pathlib.Path("app/Core/Version.php").read_text(encoding="utf-8")
-          match = re.search(r"CURRENT\\s*=\\s*['\\"]([^'\\"]+)['\\"]", source)
+          match = re.search(r"""CURRENT\s*=\s*['"]([^'"]+)['"]""", source)
           if not match:
               raise SystemExit("Cannot determine CURRENT version from app/Core/Version.php")
           version = match.group(1)
