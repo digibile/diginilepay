@@ -82,6 +82,38 @@ final class GithubSyncController extends Controller
         $this->redirect('/github-sync');
     }
 
+    /** دریافت آخرین ZIP رسمی انتشار از GitHub و فرستادن آن به بازبینی امن؛ نصب خودکار انجام نمی‌شود. */
+    public function fetchPackage(): void
+    {
+        $this->guardSuperAdmin();
+        if (!$this->passwordOk()) {
+            $this->safeFail(['رمز عبور فعلی صحیح نیست؛ دریافت بسته انجام نشد.']);
+        }
+        $download = null;
+        try {
+            $download = GithubSyncService::downloadLatestUpdatePackage();
+            $review = UpdateService::inspect($download['file']);
+            @unlink($download['file']);
+            if (empty($review['ok'])) {
+                throw new \\RuntimeException('بسته‌ی دریافت‌شده از آزمون امنیتی و ساختاری عبور نکرد: ' . implode(' | ', array_slice($review['errors'] ?? [], 0, 5)));
+            }
+            Audit::log('github_sync.package_fetch', 'system', null, [
+                'repository' => GithubSyncService::config()['repository'],
+                'tag' => $download['tag'],
+                'asset' => $download['asset'],
+                'sha256' => $download['sha256'],
+                'version' => $download['version'],
+            ]);
+            $this->flash('success', 'بسته‌ی انتشار ' . $download['version'] . ' دریافت و بررسی اولیه شد؛ نصب فقط پس از بازبینی و تأیید رمز در مرحله بعد انجام می‌شود.');
+            $this->redirect('/updates/review?t=' . rawurlencode($review['token']));
+        } catch (\\Throwable $e) {
+            if (is_array($download) && !empty($download['file'])) {
+                @unlink((string) $download['file']);
+            }
+            $this->safeFail(['دریافت یا بررسی بسته از GitHub ناموفق بود: ' . $e->getMessage()]);
+        }
+    }
+
     public function scan(): void
     {
         $this->guardSuperAdmin();
