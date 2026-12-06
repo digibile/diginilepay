@@ -17,10 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout complete history for tracked-file audit
+        id: checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Audit sensitive filenames across every fetched Git ref
+        id: filename_audit
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -45,18 +48,24 @@ jobs:
           print(f"Historical filename audit passed across {len(paths)} distinct paths.")
           PY
       - name: Scan all Git history for leaked credentials (redacted)
+        id: gitleaks
+        continue-on-error: true
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_REDACT: "true"
           GITLEAKS_LOG_OPTS: "--all"
       - name: Set up PHP
+        id: setup_php
+        continue-on-error: true
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: curl, gd, mbstring, pdo_mysql, zip
           coverage: none
       - name: Reject tracked secrets, database exports and archives
+        id: tracked_audit
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -73,6 +82,8 @@ jobs:
           git check-ignore -q --no-index storage/backups/example.sql.gz
           echo "Tracked-file and ignore-policy security checks passed."
       - name: Lint integrated application PHP and JavaScript
+        id: app_lint
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -90,3 +101,25 @@ jobs:
           test -f database/migrations/104_checklist_item_key_length.sql
           test -f database/migrations/105_persistent_update_release_archive.sql
           echo "Approved additive migrations are present."
+
+      - name: Fail the audit if any independent check failed or was skipped
+        if: always()
+        env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          FILENAMES: ${{ steps.filename_audit.outcome }}
+          GITLEAKS: ${{ steps.gitleaks.outcome }}
+          PHP_SETUP: ${{ steps.setup_php.outcome }}
+          TRACKED_FILES: ${{ steps.tracked_audit.outcome }}
+          APP_LINT: ${{ steps.app_lint.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'checkout=%s filenames=%s gitleaks=%s php_setup=%s tracked_files=%s app_lint=%s\\n' \\
+            "$CHECKOUT" "$FILENAMES" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"
+          for result in "$CHECKOUT" "$FILENAMES" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"; do
+            if [ "$result" != "success" ]; then
+              echo "Security audit failed: at least one independent check did not pass."
+              exit 1
+            fi
+          done
+          echo "All independent security and quality checks passed."
