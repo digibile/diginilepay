@@ -7,7 +7,7 @@
             <p>قالب‌های آماده را به کتابخانه‌ی اختصاصی شرکت اضافه کنید، سپس از آن‌ها برای ساخت صفحه‌های عمومی استفاده کنید.</p>
         </div>
         <div class="tpl-hero__actions">
-            <a class="btn btn--ghost" href="/pages"><?= icon('layers', 17) ?><span>مدیریت صفحه‌ها</span></a>
+            <a class="btn btn--ghost" href="/pages"><?= icon('file-text', 17) ?><span>مدیریت صفحه‌ها</span></a>
             <a class="btn btn--primary" href="#new-template"><?= icon('plus', 17) ?><span>قالب جدید</span></a>
         </div>
     </div>
