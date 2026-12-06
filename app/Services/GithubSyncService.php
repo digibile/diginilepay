@@ -221,7 +221,7 @@ final class GithubSyncService
         $baseTree = (string) ($commitMeta['tree']['sha'] ?? '');
         if ($baseTree === '') throw new \RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
         $scan = self::scan();
-        if (!hash_equals($expectedHead, $scan['base_sha'])) throw new \\RuntimeException('شاخه GitHub هنگام اسکن تغییر کرد؛ دوباره اسکن کنید.');
+        if (!hash_equals($expectedHead, $scan['base_sha'])) throw new \RuntimeException('شاخه GitHub هنگام اسکن تغییر کرد؛ دوباره اسکن کنید.');
         $diff = [];
         foreach ($scan['items'] as $item) $diff[$item['path']] = $item;
         $rawSelected = $selected;
@@ -231,8 +231,8 @@ final class GithubSyncService
         $totalBytes = 0;
         foreach ($selected as $path) {
             if (!isset($diff[$path], $local[$path]) || !self::allowed($path)) throw new \RuntimeException('فایل انتخاب‌شده دیگر در اختلاف‌های مجاز نیست: ' . basename($path));
-            $localSha = sha1('blob ' . strlen($local[$path]) . "\\0" . $local[$path]);
-            if (!hash_equals((string) $diff[$path]['sha'], $localSha)) throw new \\RuntimeException('فایل سرور پس از اسکن تغییر کرده است: ' . basename($path) . '؛ دوباره اسکن کنید.');
+            $localSha = sha1('blob ' . strlen($local[$path]) . "\0" . $local[$path]);
+            if (!hash_equals((string) $diff[$path]['sha'], $localSha)) throw new \RuntimeException('فایل سرور پس از اسکن تغییر کرده است: ' . basename($path) . '؛ دوباره اسکن کنید.');
             $totalBytes += strlen($local[$path]);
             if ($totalBytes > 10 * 1024 * 1024) throw new \RuntimeException('حجم مجموع فایل‌های انتخابی بیش از ۱۰ مگابایت است؛ آن‌ها را در چند ارسال جداگانه بفرستید.');
             $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => $local[$path]];
