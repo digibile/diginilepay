@@ -204,7 +204,7 @@ final class GithubSyncService
     {
         $cfg = self::config();
         if (!$cfg['enabled']) throw new \RuntimeException('همگام‌سازی غیرفعال است.');
-        if (!$selected || count($selected) > 250) throw new \RuntimeException('بین ۱ تا ۲۵۰ فایل را برای ارسال انتخاب کنید.');
+        if (!$selected || count($selected) > 100) throw new \RuntimeException('بین ۱ تا ۱۰۰ فایل را برای ارسال انتخاب کنید.');
         if (!preg_match('/^[0-9a-f]{40}$/', $expectedHead)) throw new \RuntimeException('شناسه مبنای اسکن معتبر نیست؛ دوباره اسکن کنید.');
         $head = self::branchHead();
         if (!hash_equals($expectedHead, $head['sha'])) throw new \RuntimeException('شاخه GitHub پس از اسکن تغییر کرده است؛ برای جلوگیری از بازنویسی، دوباره اسکن کنید.');
@@ -219,10 +219,12 @@ final class GithubSyncService
         $selected = array_values(array_filter($selected, 'is_string'));
         if (count($selected) !== count($rawSelected) || count($selected) !== count(array_unique($selected))) throw new \RuntimeException('فهرست فایل‌های انتخابی نامعتبر یا تکراری است.');
         $tree = [];
+        $totalBytes = 0;
         foreach ($selected as $path) {
             if (!isset($diff[$path], $local[$path]) || !self::allowed($path)) throw new \RuntimeException('فایل انتخاب‌شده دیگر در اختلاف‌های مجاز نیست: ' . basename($path));
-            $blob = self::request('POST', self::repoPath() . '/git/blobs', ['content' => $local[$path], 'encoding' => 'utf-8']);
-            $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'sha' => (string) $blob['sha']];
+            $totalBytes += strlen($local[$path]);
+            if ($totalBytes > 10 * 1024 * 1024) throw new \RuntimeException('حجم مجموع فایل‌های انتخابی بیش از ۱۰ مگابایت است؛ آن‌ها را در چند ارسال جداگانه بفرستید.');
+            $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => $local[$path]];
         }
         $newTree = self::request('POST', self::repoPath() . '/git/trees', ['base_tree' => $baseTree, 'tree' => $tree]);
         $msg = trim($message);
