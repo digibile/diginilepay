@@ -151,6 +151,7 @@ final class GithubSyncService
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new \RuntimeException('پوشه موقت دریافت بسته از GitHub ساخته نشد.');
         }
+        @chmod($dir, 0750);
         $file = $dir . '/release-' . bin2hex(random_bytes(12)) . '.zip';
         $handle = @fopen($file, 'xb');
         if (!$handle) {
@@ -225,6 +226,7 @@ final class GithubSyncService
             @unlink($file);
             throw new \RuntimeException('دریافت بسته از GitHub ناموفق بود' . ($status ? ' (HTTP ' . $status . ')' : '') . ($error !== '' ? ': ' . $error : '.') );
         }
+        @chmod($file, 0640);
         $sha256 = (string) hash_file('sha256', $file);
         $assetDigest = (string) ($asset['digest'] ?? '');
         if (preg_match('/^sha256:([a-f0-9]{64})$/i', $assetDigest, $digestMatch)
