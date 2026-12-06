@@ -24,6 +24,7 @@ final class BackupService
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new \RuntimeException('پوشه‌ی storage/backups قابل ساخت نیست.');
         }
+        @chmod($dir, 0750);
 
         $file = $dir . '/backup-' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.sql.gz';
         $tmpFile = $file . '.tmp-' . bin2hex(random_bytes(6));
