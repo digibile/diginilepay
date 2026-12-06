@@ -31,7 +31,7 @@ final class FullBackupService
         }
 
         $freeBefore = @disk_free_space(BASE_PATH);
-        if (is_float($freeBefore) && $freeBefore < 67108864) {
+        if (is_numeric($freeBefore) && $freeBefore < 67108864) {
             throw new \RuntimeException('فضای آزاد دیسک برای شروع پشتیبان کامل کمتر از ۶۴ مگابایت است.');
         }
         $database = BackupService::run(14, false);
@@ -85,14 +85,16 @@ final class FullBackupService
             if (!$zip->addFile($database['file'], 'database/database.sql.gz')) {
                 throw new \RuntimeException('افزودن پشتیبان دیتابیس به آرشیو کامل ناموفق بود.');
             }
-            $zip->setCompressionName('database/database.sql.gz', ZipArchive::CM_STORE);
+            if (!$zip->setCompressionName('database/database.sql.gz', ZipArchive::CM_STORE)) {
+                throw new \\RuntimeException('تنظیم حالت ذخیره‌ی پشتیبان دیتابیس در ZIP ناموفق بود.');
+            }
             $entries[] = ['path' => 'database/database.sql.gz', 'bytes' => (int) filesize($database['file']), 'sha256' => $dbSha];
             $totalBytes += (int) filesize($database['file']);
             if ($totalBytes > self::MAX_BYTES) {
                 throw new \RuntimeException('حجم مجموع فایل‌ها و دیتابیس از سقف ۲۵ گیگابایت عبور کرد.');
             }
             $freeNow = @disk_free_space($dir);
-            if (is_float($freeNow) && $freeNow < $totalBytes + 67108864) {
+            if (is_numeric($freeNow) && $freeNow < $totalBytes + 67108864) {
                 throw new \RuntimeException('فضای آزاد دیسک برای تکمیل پشتیبان کامل کافی نیست؛ برای جلوگیری از پرشدن دیسک عملیات متوقف شد.');
             }
 
