@@ -34,9 +34,9 @@
   <?php if (!$scan['items']): ?><div class="notice">اختلافی برای ارسال پیدا نشد؛ فایل‌های مجاز سرور با GitHub یکسان هستند.</div><?php else: ?>
   <form class="form" method="post" action="/github-sync/publish" id="gsync-publish">
     <?= csrf_field() ?><input type="hidden" name="base_sha" value="<?= e($scan['base_sha']) ?>">
-    <div class="gsync-selectbar"><label><input type="checkbox" data-gsync-all checked> انتخاب همه فایل‌های اختلاف‌دار</label><span class="hint">فقط فایل‌های انتخاب‌شده ارسال می‌شوند.</span></div>
+    <div class="gsync-selectbar"><strong>انتخاب فایل‌های موردنیاز</strong><span class="hint">فقط فایل‌های تیک‌خورده ارسال می‌شوند؛ انتخاب هر فایل مستقل است.</span></div>
     <div class="table-wrap"><table class="table gsync-table"><thead><tr><th></th><th>مسیر فایل</th><th>وضعیت</th><th>حجم</th></tr></thead><tbody>
-    <?php foreach ($scan['items'] as $i => $f): ?><tr><td><input type="checkbox" name="paths[]" value="<?= e($f['path']) ?>" checked data-gsync-file></td><td class="ltr"><?= e($f['path']) ?></td><td><?= badge($f['status'] === 'new' ? 'جدید' : 'تغییرکرده', $f['status'] === 'new' ? 'ok' : 'warn') ?></td><td><?= fa((int) $f['bytes']) ?> بایت</td></tr><?php endforeach; ?>
+    <?php foreach ($scan['items'] as $i => $f): ?><tr><td><input type="checkbox" name="paths[]" value="<?= e($f['path']) ?>" checked></td><td class="ltr"><?= e($f['path']) ?></td><td><?= badge($f['status'] === 'new' ? 'جدید' : 'تغییرکرده', $f['status'] === 'new' ? 'ok' : 'warn') ?></td><td><?= fa((int) $f['bytes']) ?> بایت</td></tr><?php endforeach; ?>
     </tbody></table></div>
     <div class="gsync-publish-box">
       <div class="field"><label for="gs_message">پیام Commit</label><input class="input" id="gs_message" name="message" maxlength="120" value="Sync selected server changes" required></div>
@@ -56,12 +56,4 @@
   <?php if (!$runs): ?><tr><td colspan="6" class="muted">هنوز عملیاتی ثبت نشده است.</td></tr><?php endif; ?>
   </tbody></table></div>
 </section>
-<script>
-document.addEventListener('change', function(e) {
-  if (e.target.matches('[data-gsync-all]')) document.querySelectorAll('[data-gsync-file]').forEach(function(x){x.checked=e.target.checked;});
-  if (e.target.matches('[data-gsync-file]')) {
-    var all=document.querySelectorAll('[data-gsync-file]'), checked=document.querySelectorAll('[data-gsync-file]:checked');
-    var master=document.querySelector('[data-gsync-all]'); if(master) master.checked=all.length===checked.length;
-  }
-});
-</script>
+
