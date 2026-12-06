@@ -59,7 +59,7 @@ check('inspect: valid signed package ok', $r['ok'] && $r['signed'] && count($r['
 check('inspect: pending copy stored', $r['token'] !== '' && U::pendingPath($r['token']) !== null);
 check('inspect: unsigned rejected when key set', !U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]))['ok']);
 putenv('UPDATE_SIGNING_KEY=');
-$unsignedWithoutKey = U::inspect(mkzip([$rel => "<?php\\n"], ['sign' => false]));
+$unsignedWithoutKey = U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]));
 check('inspect: missing signing key fails closed', !$unsignedWithoutKey['ok'] && !$unsignedWithoutKey['signed']);
 putenv('UPDATE_SIGNING_KEY=' . str_repeat('k', 40));
 check('inspect: wrong key rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['key' => str_repeat('z', 40)]))['ok']);
