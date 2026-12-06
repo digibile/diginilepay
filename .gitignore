@@ -1,8 +1,47 @@
-# Operational backups and database exports must never be committed.
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Runtime data, logs, uploads and operational backups
+/storage/**
+!/storage/**/
+!/storage/**/.htaccess
+/backups/
+**/backups/
+**/backup/
+**/updates/backup/
+
+# Database exports and backup formats
+*backup*.sql
+*dump*.sql
+*export*.sql
+*transfer*.sql
+jamtala_*.sql
 *.sql.gz
 *.sql.zip
 *.dump
 *.bak
-/backups/
-/storage/backups/
-/jamtala.ir.zip
+*.backup
+*.sqlite
+*.sqlite3
+
+# Build, deployment and database-transfer archives
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.gz
