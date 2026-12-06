@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/patches/*.b64'
       - '.github/workflows/import-dp-overlay.yml'
+      - 'app/Core/Migrator.php'
 
 permissions:
   contents: write
@@ -102,6 +103,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/Modules/Site/DpToolsController.php \
             app/Modules/Site/LegacyModuleController.php \
+            app/Core/Migrator.php \
             app/Modules/Site/ModuleController.php \
             app/Services/LegacyModules.php \
             app/Services/ModuleDefs.php \
@@ -111,6 +113,6 @@ jobs:
             database/migrations/101_dp_perms.php \
             docs/IMPORT-DIGITALPAY.md public/assets/css/pages/dp.css \
             resources/views/dp routes/parts/legacy-modules.php tests
-          git rm -f .github/patches/dbp-overlay-*.b64
+          git rm -f .github/patches/*.b64
           git commit -m "Import verified DigiBilePay module overlay"
           git push origin HEAD:feature/update-installer-recovery-20261206
