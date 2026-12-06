@@ -52,6 +52,7 @@ jobs:
           set -euo pipefail
           for test in \
             tests/update-mode-unit.php \
+            tests/update-upload-unit.php \
             tests/update_unit.php \
             tests/builder_unit.php \
             tests/dp_modules_unit.php \
