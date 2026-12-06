@@ -90,7 +90,25 @@ namespace {
             throw new RuntimeException('Temporary backup files were left behind after success.');
         }
 
-        echo "Backup service OK: gzip integrity, SHA-256 sidecar, and isolated SQLite restore.\n";
+        if ($source->inTransaction()) {
+            throw new RuntimeException('Backup service left its consistent-read transaction open.');
+        }
+        $source->beginTransaction();
+        try {
+            $blocked = false;
+            try {
+                BackupService::run(14, false);
+            } catch (RuntimeException) {
+                $blocked = true;
+            }
+            if (!$blocked || !$source->inTransaction()) {
+                throw new RuntimeException('Backup inside an existing application transaction was not safely rejected.');
+            }
+        } finally {
+            $source->rollBack();
+        }
+
+        echo "Backup service OK: gzip integrity, SHA-256 sidecar, isolated SQLite restore, and transaction safety.\n";
     } finally {
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
