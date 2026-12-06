@@ -20,6 +20,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build and validate full admin update package
+        id: build
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         shell: bash
@@ -44,6 +45,8 @@ jobs:
           if not version_match:
               raise SystemExit("Cannot read CURRENT version from app/Core/Version.php.")
           version = version_match.group(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\\n")
           if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
               raise SystemExit(f"Invalid application version: {version}")
 
@@ -193,7 +196,7 @@ jobs:
       - name: Upload admin-panel update ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: diginilepay-${{ github.run_number }}-update
+          name: diginilepay-${{ steps.build.outputs.version }}-update
           path: |
             dist/diginilepay-*-update.zip
             dist/diginilepay-*-update.zip.sha256
