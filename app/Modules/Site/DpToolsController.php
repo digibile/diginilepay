@@ -77,7 +77,7 @@ final class DpToolsController extends Controller
             $digest = '';
             if (is_file($sidecar) && is_readable($sidecar)) {
                 $sidecarText = trim((string) file_get_contents($sidecar));
-                $parts = preg_split('/\\s+/', $sidecarText, 2);
+                $parts = preg_split('/\s+/', $sidecarText, 2);
                 $candidate = (string) ($parts[0] ?? '');
                 if (preg_match('/^[a-f0-9]{64}$/i', $candidate)) {
                     $digest = strtolower($candidate);
