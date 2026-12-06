@@ -34,7 +34,7 @@
   <?php if (!$scan['items']): ?><div class="notice">اختلافی برای ارسال پیدا نشد؛ فایل‌های مجاز سرور با GitHub یکسان هستند.</div><?php else: ?>
   <form class="form" method="post" action="/github-sync/publish" id="gsync-publish">
     <?= csrf_field() ?><input type="hidden" name="base_sha" value="<?= e($scan['base_sha']) ?>">
-    <div class="gsync-selectbar"><strong>انتخاب فایل‌های موردنیاز</strong><span class="hint">فقط فایل‌های تیک‌خورده ارسال می‌شوند؛ انتخاب هر فایل مستقل است.</span></div>
+    <div class="gsync-selectbar"><strong>انتخاب فایل‌های موردنیاز</strong><span class="hint">فقط فایل‌های تیک‌خورده ارسال می‌شوند؛ حداکثر ۱۰۰ فایل و ۱۰ مگابایت در هر Commit.</span></div>
     <div class="table-wrap"><table class="table gsync-table"><thead><tr><th></th><th>مسیر فایل</th><th>وضعیت</th><th>حجم</th></tr></thead><tbody>
     <?php foreach ($scan['items'] as $i => $f): ?><tr><td><input type="checkbox" name="paths[]" value="<?= e($f['path']) ?>" checked></td><td class="ltr"><?= e($f['path']) ?></td><td><?= badge($f['status'] === 'new' ? 'جدید' : 'تغییرکرده', $f['status'] === 'new' ? 'ok' : 'warn') ?></td><td><?= fa((int) $f['bytes']) ?> بایت</td></tr><?php endforeach; ?>
     </tbody></table></div>
