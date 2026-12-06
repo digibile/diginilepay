@@ -15,7 +15,7 @@ final class GithubSyncController extends Controller
     private function guardSuperAdmin(): void
     {
         if (!Auth::can('companies.manage')) {
-            throw new \\App\\Core\\HttpException(403);
+            throw new \App\Core\HttpException(403);
         }
     }
 
