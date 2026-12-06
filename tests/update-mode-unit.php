@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/Services/UpdateService.php';
+require dirname(__DIR__) . '/app/Core/Migrator.php';
 
 use App\Services\UpdateService;
 
@@ -69,7 +70,7 @@ $orderCases = [
     ['legacy_name.sql', ['100_new.sql'], true],
 ];
 foreach ($orderCases as [$candidate, $applied, $expected]) {
-    if (\\App\\Core\\Migrator::migrationOrderAllowed($candidate, $applied) !== $expected) {
+    if (\App\Core\Migrator::migrationOrderAllowed($candidate, $applied) !== $expected) {
         throw new RuntimeException("Migration ordering failed: {$candidate}");
     }
 }
