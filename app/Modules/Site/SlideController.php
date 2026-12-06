@@ -51,10 +51,11 @@ final class SlideController extends Controller
         $this->redirect('/home-slides');
     }
 
-    public function delete(string $id): void
+    public function delete(array $p): void
     {
-        SlideService::delete($this->cid(), (int) $id);
-        Audit::log('site.slide.delete', 'home_slide', (int) $id);
+        $id = (int) ($p['id'] ?? 0);
+        SlideService::delete($this->cid(), $id);
+        Audit::log('site.slide.delete', 'home_slide', $id);
         $this->flash('success', 'اسلاید حذف شد.');
         $this->redirect('/home-slides');
     }
