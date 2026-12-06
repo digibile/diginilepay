@@ -153,7 +153,7 @@ final class GithubSyncService
         $out = [];
         foreach (self::ROOT_FILES as $p) {
             $f = BASE_PATH . '/' . $p;
-            if (is_file($f) && is_readable($f)) {
+            if (is_file($f) && is_readable($f) && filesize($f) <= 2 * 1024 * 1024) {
                 $c = file_get_contents($f);
                 if (is_string($c) && self::allowed($p) && self::contentSafe($c)) $out[$p] = $c;
             }
