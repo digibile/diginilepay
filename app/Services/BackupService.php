@@ -27,7 +27,8 @@ final class BackupService
             throw new \RuntimeException('پوشه‌ی storage/backups قابل ساخت نیست.');
         }
         $file = $dir . '/backup-' . date('Ymd-His') . '.sql.gz';
-        $gz = gzopen($file, 'wb6');
+        $tmpFile = $file . '.tmp-' . bin2hex(random_bytes(6));
+        $gz = gzopen($tmpFile, 'wb6');
         if (!$gz) {
             throw new \RuntimeException('ساخت فایل پشتیبان ناموفق بود.');
         }
@@ -70,12 +71,50 @@ final class BackupService
             gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n");
         }
         gzwrite($gz, "-- پایان پشتیبان\n");
-        gzclose($gz);
+        if (!gzclose($gz)) {
+            @unlink($tmpFile);
+            throw new \RuntimeException('بستن فایل فشرده‌ی پشتیبان ناموفق بود.');
+        }
+        if (!is_file($tmpFile) || (int) filesize($tmpFile) < 32) {
+            @unlink($tmpFile);
+            throw new \RuntimeException('فایل پشتیبان خروجی خالی یا ناقص است.');
+        }
+        $verify = @gzopen($tmpFile, 'rb');
+        if (!$verify) {
+            @unlink($tmpFile);
+            throw new \RuntimeException('بازخوانی پشتیبان فشرده برای بررسی سلامت ناموفق بود.');
+        }
+        $readOk = true;
+        while (!gzeof($verify)) {
+            if (gzread($verify, 1024 * 1024) === false) {
+                $readOk = false;
+                break;
+            }
+        }
+        $gzipError = gzerror($verify);
+        gzclose($verify);
+        if (!$readOk || $gzipError !== '') {
+            @unlink($tmpFile);
+            throw new \RuntimeException('آزمون سلامت gzip پشتیبان ناموفق بود.');
+        }
+        if (!@rename($tmpFile, $file)) {
+            @unlink($tmpFile);
+            throw new \RuntimeException('انتقال پشتیبان تأییدشده به نام نهایی ناموفق بود.');
+        }
         @chmod($file, 0640);
+        $sha256 = (string) hash_file('sha256', $file);
+        $shaFile = $file . '.sha256';
+        $shaTmp = $shaFile . '.tmp';
+        if ($sha256 !== '' && @file_put_contents($shaTmp, $sha256 . '  ' . basename($file) . "\\n", LOCK_EX) !== false) {
+            @chmod($shaTmp, 0640);
+            @rename($shaTmp, $shaFile);
+        } else {
+            @unlink($shaTmp);
+        }
         if ($pruneOldBackups) {
             self::prune($keepDays);
         }
-        return ['file' => $file, 'tables' => count($tables), 'rows' => $rows, 'bytes' => (int) filesize($file)];
+        return ['file' => $file, 'tables' => count($tables), 'rows' => $rows, 'bytes' => (int) filesize($file), 'sha256' => $sha256];
     }
 
     public static function prune(int $keepDays): int
