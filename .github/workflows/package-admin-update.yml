@@ -46,7 +46,7 @@ jobs:
               raise SystemExit("Cannot read CURRENT version from app/Core/Version.php.")
           version = version_match.group(1)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"version={version}\\n")
+              output.write(f"version={version}\n")
           if not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
               raise SystemExit(f"Invalid application version: {version}")
 
