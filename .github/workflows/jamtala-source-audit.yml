@@ -3,6 +3,7 @@ name: Jamtala source compatibility audit
 on:
   push:
     branches:
+      - main
       - integration/jamtala-additive-compat-20261205
   pull_request:
     branches:
@@ -40,6 +41,74 @@ jobs:
           test ! -e jamtala_jamtalair_1796483918.sql.gz
           git check-ignore -q jamtala_jamtalair_1796483918.sql.gz
           echo "Jamtala source ZIP is valid; database backups are excluded and ignored."
+      - name: Reject secrets and operational backups inside source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          listing="$(unzip -Z1 jamtala.ir.zip)"
+          forbidden="$(printf '%s\n' "$listing" | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak)
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          unzip -q jamtala.ir.zip -d "$TMP"
+          BOOTSTRAP="$(find "$TMP" -type f -path '*/app/bootstrap.php' -not -path '*/vendor/*' -print -quit)"
+          if [ -z "$BOOTSTRAP" ]; then
+            echo "Could not locate app/bootstrap.php in Jamtala archive."
+            exit 1
+          fi
+          SOURCE_ROOT="$(dirname "$(dirname "$BOOTSTRAP")")"
+          echo "Detected source root: ${SOURCE_ROOT#"$TMP"/}"
+          count=0
+          while IFS= read -r -d '' file; do
+            php -l "$file" >/dev/null
+            count=$((count + 1))
+          done < <(find "$SOURCE_ROOT" -type f -name '*.php' -not -path '*/vendor/*' -not -path '*/storage/*' -print0)
+          echo "Jamtala PHP syntax OK: $count files"
+
+          SRC_MIGRATIONS="$SOURCE_ROOT/database/migrations"
+          DST_MIGRATIONS="$GITHUB_WORKSPACE/database/migrations"
+          if [ ! -d "$SRC_MIGRATIONS" ]; then
+            echo "Archive migrations directory not found at expected source root."
+            exit 1
+          fi
+          echo "=== Migrations present only in Jamtala archive ==="
+          comm -23 <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) <(find "$DST_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) || true
+          echo "=== Migrations present only in current integration tree ==="
+          comm -13 <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) <(find "$DST_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort) || true
+
+          echo "=== Same-name migration content differences ==="
+          while IFS= read -r file; do
+            if [ -f "$DST_MIGRATIONS/$file" ] && ! cmp -s "$SRC_MIGRATIONS/$file" "$DST_MIGRATIONS/$file"; then
+              echo "$file"
+            fi
+          done < <(find "$SRC_MIGRATIONS" -maxdepth 1 -type f -printf '%f\n' | sort)
+
+      - name: Lint integrated application PHP and JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          find app resources/views routes -type f -name '*.php' -print0 | xargs -0 -n1 php -l >/tmp/integrated-php-lint.txt
+          count="$(wc -l </tmp/integrated-php-lint.txt)"
+          echo "Integrated PHP syntax OK: $count files"
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find public/assets/js -type f -name '*.js' -print0)
+          echo "Integrated JavaScript syntax OK."
+          test -f database/migrations/095_slides_checklists.sql
+          test -f database/migrations/096_agent_business.sql
+          test -f database/migrations/097_exchange_menu.sql
+          test -f database/migrations/099_jamtala_additional_menu.sql
+          echo "All approved additive migrations are present; migration 098 is intentionally excluded."
+ || true)"
+          if [ -n "$forbidden" ]; then
+            echo "Forbidden secret or operational backup files found in Jamtala source archive:"
+            printf '%s\n' "$forbidden"
+            exit 1
+          fi
+          echo "No environment secrets, private keys, or operational database backups found in source archive."
+          
       - name: Lint extracted Jamtala PHP source and compare migrations
         shell: bash
         run: |
