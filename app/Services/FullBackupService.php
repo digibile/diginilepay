@@ -161,6 +161,7 @@ final class FullBackupService
         if ($path === '' || str_starts_with($path, '/') || str_contains($path, '\\') || str_contains($path, '..')) {
             return false;
         }
+        if (in_array($path, ['backup-manifest.json', 'database/database.sql.gz'], true)) return false;
         $base = basename($path);
         if ($path === '.env.example') {
             return true;
@@ -203,6 +204,26 @@ final class FullBackupService
             throw new \RuntimeException('آرشیو پشتیبان پس از ساخت بازخوانی نشد.');
         }
         try {
+            if ($zip->numFiles !== count($entries) + 1) {
+                throw new \\RuntimeException('تعداد ورودی‌های آرشیو با فهرست پشتیبان مطابقت ندارد.');
+            }
+            $manifestRaw = $zip->getFromName('backup-manifest.json');
+            $manifest = is_string($manifestRaw) ? json_decode($manifestRaw, true) : null;
+            if (!is_array($manifest) || !is_array($manifest['files'] ?? null)
+                || count($manifest['files']) !== count($entries)) {
+                throw new \\RuntimeException('فهرست backup-manifest.json داخل آرشیو معتبر نیست.');
+            }
+            $expected = [];
+            foreach ($entries as $entry) {
+                $expected[$entry['path']] = ['bytes' => (int) $entry['bytes'], 'sha256' => (string) $entry['sha256']];
+            }
+            foreach ($manifest['files'] as $entry) {
+                $path = (string) ($entry['path'] ?? '');
+                if (!isset($expected[$path]) || (int) ($entry['bytes'] ?? -1) !== $expected[$path]['bytes']
+                    || !hash_equals($expected[$path]['sha256'], (string) ($entry['sha256'] ?? ''))) {
+                    throw new \\RuntimeException('محتوای manifest با ورودی‌های آرشیو هم‌خوانی ندارد.');
+                }
+            }
             foreach ($entries as $entry) {
                 $stream = $zip->getStream($entry['path']);
                 if (!$stream) {
