@@ -145,6 +145,7 @@ final class BackupService
 
             $sha256 = hash_file('sha256', $file);
             if (!is_string($sha256) || !preg_match('/^[a-f0-9]{64}$/', $sha256)) {
+                @unlink($file);
                 throw new \RuntimeException('محاسبه‌ی SHA-256 پشتیبان ناموفق بود.');
             }
 
@@ -154,6 +155,7 @@ final class BackupService
             $written = @file_put_contents($shaTmp, $sidecar, LOCK_EX);
             if ($written !== strlen($sidecar) || !@rename($shaTmp, $shaFile)) {
                 @unlink($shaTmp);
+                @unlink($file);
                 throw new \RuntimeException('ثبت امن فایل checksum پشتیبان ناموفق بود.');
             }
             @chmod($shaFile, 0640);
