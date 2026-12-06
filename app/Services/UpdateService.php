@@ -357,7 +357,7 @@ final class UpdateService
             if ($name === '' || mb_strlen($name) > 80 || !preg_match('/^[0-9A-Za-z._\-]{1,30}$/', $ver)) {
                 $res['errors'][] = 'نام (حداکثر 80 نویسه) یا نسخه (حروف لاتین/عدد، حداکثر 30) نامعتبر است.';
             }
-            $res['manifest'] = ['name' => mb_substr($name, 0, 80), 'version' => $ver, 'description' => mb_substr((string) ($m['description'] ?? ''), 0, 500), 'created_at' => (string) ($m['created_at'] ?? ''), 'release_notes' => (is_array($m['release_notes'] ?? null) ? $m['release_notes'] : []), 'delete' => []];
+            $res['manifest'] = ['name' => mb_substr($name, 0, 80), 'version' => $ver, 'description' => mb_substr((string) ($m['description'] ?? ''), 0, 500), 'created_at' => (string) ($m['created_at'] ?? ''), 'source_commit' => (string) ($m['source_commit'] ?? ''), 'source_ref' => mb_substr((string) ($m['source_ref'] ?? ''), 0, 120), 'release_notes' => (is_array($m['release_notes'] ?? null) ? $m['release_notes'] : []), 'delete' => []];
             $formatVersion = (int) ($m['format_version'] ?? 1);
             if ($formatVersion >= 2 && !preg_match('/^[a-f0-9]{40}$/i', (string) ($m['source_commit'] ?? ''))) {
                 $res['errors'][] = 'بسته‌ی جدید فاقد شناسه‌ی معتبر commit منبع است؛ بسته قابل اعتماد نیست.';
@@ -589,6 +589,10 @@ final class UpdateService
             if (!@copy($zipPath, $archiveTemp) || !@rename($archiveTemp, $archivePath)) {
                 @unlink($archiveTemp);
                 throw new \RuntimeException('ذخیره‌ی دائمی بسته‌ی انتشار ناموفق بود؛ نصب تا رفع مشکل آرشیو آغاز نشد.');
+            }
+            if (!hash_equals($ins['sha256'], (string) @hash_file('sha256', $archivePath))) {
+                @unlink($archivePath);
+                throw new \RuntimeException('بررسی سلامت آرشیو دائمی ناموفق بود؛ نصب تا رفع مشکل ذخیره‌سازی متوقف شد.');
             }
             @chmod($archivePath, 0640);
             file_put_contents($releaseDir . '/manifest.json', json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), LOCK_EX);
