@@ -138,7 +138,11 @@ final class GithubSyncService
             }
         }
         if (!$asset) {
-            throw new \RuntimeException('در آخرین انتشار GitHub فایل نصب مستقیم diginilepay-*-update.zip پیدا نشد.');
+            throw new \\RuntimeException('در آخرین انتشار GitHub فایل نصب مستقیم diginilepay-*-update.zip پیدا نشد.');
+        }
+        $assetSize = (int) ($asset['size'] ?? 0);
+        if ($assetSize < 100 || $assetSize > 3 * 1024 * 1024 * 1024) {
+            throw new \\RuntimeException('اندازه‌ی اعلام‌شده‌ی بسته‌ی GitHub خارج از محدوده‌ی مجاز است.');
         }
         if (!function_exists('curl_init')) {
             throw new \RuntimeException('افزونه cURL در PHP فعال نیست.');
@@ -184,7 +188,9 @@ final class GithubSyncService
             $parts = parse_url($redirect);
             $host = strtolower((string) ($parts['host'] ?? ''));
             if (($parts['scheme'] ?? '') !== 'https'
-                || !in_array($host, ['release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
+                || !in_array($host, ['release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)
+                || (isset($parts['port']) && (int) $parts['port'] !== 443)
+                || isset($parts['user']) || isset($parts['pass'])) {
                 fclose($handle);
                 @unlink($file);
                 throw new \RuntimeException('مقصد تغییرمسیر دانلود GitHub معتبر نیست؛ درخواست برای حفاظت از توکن متوقف شد.');
@@ -214,7 +220,8 @@ final class GithubSyncService
             curl_close($download);
         }
         fclose($handle);
-        if ($ok === false || $status < 200 || $status >= 300 || !is_file($file) || filesize($file) < 100) {
+        if ($ok === false || $status < 200 || $status >= 300 || !is_file($file)
+            || (int) filesize($file) !== $assetSize) {
             @unlink($file);
             throw new \RuntimeException('دریافت بسته از GitHub ناموفق بود' . ($status ? ' (HTTP ' . $status . ')' : '') . ($error !== '' ? ': ' . $error : '.') );
         }
