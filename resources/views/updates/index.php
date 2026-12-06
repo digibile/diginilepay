@@ -42,14 +42,14 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
 <section class="card">
     <div class="card__head"><h2>تاریخچه</h2></div>
     <div class="table-wrap"><table class="table">
-        <thead><tr><th>#</th><th>نام</th><th>نسخه</th><th>وضعیت</th><th>فایل‌ها</th><th>امضا</th><th>زمان</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>نام</th><th>نسخه</th><th>خلاصه تغییرات</th><th>وضعیت</th><th>فایل‌ها</th><th>امضا</th><th>زمان</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($rows as $r): ?>
-            <tr><td><?= fa((int) $r['id']) ?></td><td><?= e($r['name']) ?></td><td class="ltr"><?= e($r['version']) ?></td><td><?= badge($status[$r['status']] ?? $r['status'], $tone[$r['status']] ?? 'muted') ?></td>
+            <tr><td><?= fa((int) $r['id']) ?></td><td><?= e($r['name']) ?></td><td class="ltr"><?= e($r['version']) ?></td><td><?php $meta = json_decode((string) ($r['release_notes_json'] ?? ''), true) ?: []; $summary = (string) ($meta['notes']['summary'] ?? $r['description'] ?? ''); ?><?= e($summary !== '' ? $summary : 'گزارش ساختاریافته ثبت نشده') ?></td><td><?= badge($status[$r['status']] ?? $r['status'], $tone[$r['status']] ?? 'muted') ?></td>
                 <td><?= fa((int) $r['files_count']) ?></td><td><?= (int) $r['signed'] === 1 ? 'دارد' : '—' ?></td><td><?= jdate($r['created_at'], true) ?></td>
                 <td><a class="btn btn--ghost btn--sm" href="/updates/<?= (int) $r['id'] ?>">لاگ</a></td></tr>
         <?php endforeach; ?>
-        <?php if (!$rows): ?><tr><td colspan="8" class="muted">هنوز بسته‌ای نصب نشده است.</td></tr><?php endif; ?>
+        <?php if (!$rows): ?><tr><td colspan="9" class="muted">هنوز بسته‌ای نصب نشده است.</td></tr><?php endif; ?>
         </tbody></table></div>
 </section>
 <section class="card" id="limits">
