@@ -205,13 +205,13 @@ final class FullBackupService
         }
         try {
             if ($zip->numFiles !== count($entries) + 1) {
-                throw new \\RuntimeException('تعداد ورودی‌های آرشیو با فهرست پشتیبان مطابقت ندارد.');
+                throw new \RuntimeException('تعداد ورودی‌های آرشیو با فهرست پشتیبان مطابقت ندارد.');
             }
             $manifestRaw = $zip->getFromName('backup-manifest.json');
             $manifest = is_string($manifestRaw) ? json_decode($manifestRaw, true) : null;
             if (!is_array($manifest) || !is_array($manifest['files'] ?? null)
                 || count($manifest['files']) !== count($entries)) {
-                throw new \\RuntimeException('فهرست backup-manifest.json داخل آرشیو معتبر نیست.');
+                throw new \RuntimeException('فهرست backup-manifest.json داخل آرشیو معتبر نیست.');
             }
             $expected = [];
             foreach ($entries as $entry) {
@@ -221,7 +221,7 @@ final class FullBackupService
                 $path = (string) ($entry['path'] ?? '');
                 if (!isset($expected[$path]) || (int) ($entry['bytes'] ?? -1) !== $expected[$path]['bytes']
                     || !hash_equals($expected[$path]['sha256'], (string) ($entry['sha256'] ?? ''))) {
-                    throw new \\RuntimeException('محتوای manifest با ورودی‌های آرشیو هم‌خوانی ندارد.');
+                    throw new \RuntimeException('محتوای manifest با ورودی‌های آرشیو هم‌خوانی ندارد.');
                 }
             }
             foreach ($entries as $entry) {
