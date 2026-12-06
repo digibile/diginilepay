@@ -1,0 +1,7 @@
+# Operational backups and database exports must never be committed.
+*.sql.gz
+*.sql.zip
+*.dump
+*.bak
+/backups/
+/storage/backups/
