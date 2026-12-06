@@ -1,0 +1,193 @@
+name: VamCity real backup inventory (isolated)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/vamcity-real-db-import]
+    paths:
+      - "database/legacy-vamcity-migration/**"
+      - ".github/workflows/vamcity-real-backup-inventory.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vamcity-real-backup-inventory
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check whether private backup inputs are configured
+        id: check
+        shell: bash
+        env:
+          VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 }}
+        run: |
+          if [ -z "$VAMCITY_BACKUP_URL" ] || [ -z "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "No backup was downloaded or restored. The restore job was intentionally skipped."
+              echo ""
+              echo "Configure both repository Actions inputs:"
+              echo "- Secret: `VAMCITY_BACKUP_URL` (private, direct HTTPS backup URL)"
+              echo "- Variable: `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64` (Base64-encoded RSA 3072-bit public PEM)"
+              echo ""
+              echo "Keep the matching private key only on the owner's device. Never upload it to GitHub."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: required private Actions inputs are missing."
+            exit 0
+          fi
+          if [[ "$VAMCITY_BACKUP_URL" != https://* ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "The configured backup URL is not HTTPS. No download or restore was attempted."
+              echo "Correct the repository Actions Secret `VAMCITY_BACKUP_URL`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: backup URL must use HTTPS."
+            exit 0
+          fi
+          key_file="$(mktemp)"
+          key_info="$(mktemp)"
+          trap 'rm -f "$key_file" "$key_info"' EXIT
+          if ! printf '%s' "$VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64" | base64 --decode > "$key_file" 2>/dev/null; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "The recipient public-key variable is not valid Base64. No backup was downloaded."
+              echo "Regenerate the public PEM Base64 and update `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: recipient key Base64 is invalid."
+            exit 0
+          fi
+          if ! grep -q "BEGIN PUBLIC KEY" "$key_file" ||
+             ! openssl pkey -pubin -in "$key_file" -noout >/dev/null 2>&1 ||
+             ! openssl rsa -pubin -in "$key_file" -text -noout > "$key_info" 2>/dev/null ||
+             ! grep -q "Public-Key: (3072 bit)" "$key_info"; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## VamCity real-backup restore: BLOCKED"
+              echo ""
+              echo "The recipient key is not a valid RSA 3072-bit public PEM. No backup was downloaded."
+              echo "Create a fresh 3072-bit recipient key pair and update `VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::VamCity restore blocked: RSA public key must be valid and 3072 bits."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "Private backup inputs and 3072-bit RSA recipient key are validated; isolated restore job may proceed."
+
+  restore-and-inventory:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout migration tooling
+        uses: actions/checkout@v4
+        with:
+          ref: feature/vamcity-real-db-import
+
+      - name: Install SQL Server PowerShell module
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module SqlServer -Scope CurrentUser -Force -AllowClobber
+          Import-Module SqlServer -ErrorAction Stop
+
+      - name: Download backup privately and verify pinned SHA256
+        shell: pwsh
+        env:
+          VAMCITY_BACKUP_URL: ${{ secrets.VAMCITY_BACKUP_URL }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Write-Output "::add-mask::$env:VAMCITY_BACKUP_URL"
+          $backup = Join-Path $env:RUNNER_TEMP "vamcityc_transferDb.bak"
+          Invoke-WebRequest -Uri $env:VAMCITY_BACKUP_URL -OutFile $backup -MaximumRedirection 3
+          $actual = (Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "c8476b9c1b9d29e707ece4b69d611758072764c2c6ed333ffb70e92e5a3b768f"
+          if ($actual -ne $expected) { throw "Backup SHA256 mismatch. No restore was attempted." }
+          "Backup downloaded to ephemeral runner storage; SHA256 verified."
+
+      - name: Create fresh isolated LocalDB instance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $instance = "VamCityInventory"
+          & sqllocaldb.exe create $instance
+          if ($LASTEXITCODE -ne 0) { throw "Could not create fresh LocalDB instance." }
+          & sqllocaldb.exe start $instance
+          if ($LASTEXITCODE -ne 0) { throw "Could not start isolated LocalDB instance." }
+          "Instance created: $instance"
+
+      - name: Restore backup and extract validated metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Import-Module SqlServer -ErrorAction Stop
+          $instance = "(localdb)\VamCityInventory"
+          $server = Invoke-Sqlcmd -ServerInstance $instance -Database master -Query "SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) AS server_name;" -ErrorAction Stop
+          $out = Join-Path $env:RUNNER_TEMP "vamcity-inventory"
+          $data = Join-Path $env:RUNNER_TEMP "vamcity-data"
+          ./database/legacy-vamcity-migration/restore-and-inventory.ps1 `
+            -BackupPath (Join-Path $env:RUNNER_TEMP "vamcityc_transferDb.bak") `
+            -SqlInstance $instance `
+            -ExpectedServerName ([string]$server.server_name) `
+            -ConfirmIsolatedInstance "I_CONFIRM_THIS_IS_AN_ISOLATED_NON_PRODUCTION_SQL_SERVER" `
+            -DataDirectory $data `
+            -OutputDirectory $out
+          $inventory = Get-ChildItem -LiteralPath $out -Filter "*.inventory.json" | Select-Object -First 1
+          $validation = Get-ChildItem -LiteralPath $out -Filter "*.validation.json" | Select-Object -First 1
+          if (-not $inventory -or -not $validation) { throw "Restore script did not produce both validated outputs." }
+          "Inventory and validation created on ephemeral runner."
+
+      - name: Encrypt inventory to the user's public key
+        shell: pwsh
+        env:
+          VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64: ${{ vars.VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64 }}
+        run: |
+          $pem = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:VAMCITY_INVENTORY_RSA_PUBLIC_KEY_B64))
+          $out = Join-Path $env:RUNNER_TEMP "vamcity-inventory"
+          $inventory = Get-ChildItem -LiteralPath $out -Filter "*.inventory.json" | Select-Object -First 1
+          $validation = Get-ChildItem -LiteralPath $out -Filter "*.validation.json" | Select-Object -First 1
+          $encrypted = Join-Path $env:RUNNER_TEMP "vamcity-inventory.encrypted.json"
+          ./database/legacy-vamcity-migration/encrypt-inventory.ps1 `
+            -InventoryPath $inventory.FullName `
+            -ValidationPath $validation.FullName `
+            -RsaPublicKeyPem $pem `
+            -OutputPath $encrypted
+          if (-not (Test-Path -LiteralPath $encrypted)) { throw "Encrypted bundle was not created." }
+          "Only the encrypted inventory bundle will be retained as a workflow artifact."
+
+      - name: Upload encrypted inventory only
+        uses: actions/upload-artifact@v4
+        with:
+          name: vamcity-encrypted-inventory
+          path: ${{ runner.temp }}/vamcity-inventory.encrypted.json
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Remove backup and plaintext metadata from runner
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          foreach ($path in @(
+            (Join-Path $env:RUNNER_TEMP "vamcityc_transferDb.bak"),
+            (Join-Path $env:RUNNER_TEMP "vamcity-inventory"),
+            (Join-Path $env:RUNNER_TEMP "vamcity-data")
+          )) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+          }
+          & sqllocaldb.exe stop VamCityInventory -k 2>$null
+          & sqllocaldb.exe delete VamCityInventory 2>$null
+          "Ephemeral backup, plaintext inventory and LocalDB instance cleanup attempted."
