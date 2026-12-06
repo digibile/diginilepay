@@ -182,7 +182,7 @@ final class UpdateController extends Controller
                 $expected = UpdateService::expectedChunkSize($size, $chunkBytes, $k);
                 $r = @fopen($p, 'rb');
                 if (!$r) {
-                    throw new \\RuntimeException('خواندن تکه‌ی شماره‌ی ' . $k . ' ناموفق بود.');
+                    throw new \RuntimeException('خواندن تکه‌ی شماره‌ی ' . $k . ' ناموفق بود.');
                 }
                 try {
                     $copied = stream_copy_to_stream($r, $w);
@@ -190,16 +190,16 @@ final class UpdateController extends Controller
                     fclose($r);
                 }
                 if (!is_int($copied) || $copied !== $expected) {
-                    throw new \\RuntimeException('کپی تکه‌ی شماره‌ی ' . $k . ' ناقص بود؛ تکه‌ها برای تلاش مجدد حفظ شدند.');
+                    throw new \RuntimeException('کپی تکه‌ی شماره‌ی ' . $k . ' ناقص بود؛ تکه‌ها برای تلاش مجدد حفظ شدند.');
                 }
                 $total += $copied;
             }
             if ($total !== $size || !fflush($w)) {
-                throw new \\RuntimeException('فایل نهایی کامل روی دیسک نوشته نشد؛ تکه‌ها حفظ شدند.');
+                throw new \RuntimeException('فایل نهایی کامل روی دیسک نوشته نشد؛ تکه‌ها حفظ شدند.');
             }
             if (!fclose($w)) {
                 $w = null;
-                throw new \\RuntimeException('بستن فایل موقت بسته ناموفق بود.');
+                throw new \RuntimeException('بستن فایل موقت بسته ناموفق بود.');
             }
             $w = null;
 
@@ -209,7 +209,7 @@ final class UpdateController extends Controller
             @rmdir($dir);
             Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors']), 'chunked' => true]);
             $r['ok'] ? $out(['ok' => true, 'redirect' => '/updates/review?t=' . $r['token']]) : $out(['ok' => false, 'error' => implode(' | ', array_slice($r['errors'], 0, 6))]);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if (is_resource($w)) {
                 @fclose($w);
             }
