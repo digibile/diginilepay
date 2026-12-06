@@ -170,6 +170,9 @@ final class FullBackupService
         foreach ([
             'storage/backups',
             'storage/logs',
+            'storage/cache',
+            'storage/sessions',
+            'storage/tmp',
             'storage/updates/pending',
             'storage/updates/incoming',
             'storage/updates/github',
@@ -178,7 +181,7 @@ final class FullBackupService
                 return false;
             }
         }
-        if (preg_match('/\.(?:pem|key|p12|pfx|crt|cer|log|sql\.gz|dump|bak)$/i', $base)) {
+        if (str_contains($base, '.tmp-') || preg_match('/\.(?:pem|key|p8|p12|pfx|crt|cer|der|jks|keystore|ppk|log|sql\.gz|dump|bak)$/i', $base)) {
             return false;
         }
         return true;
