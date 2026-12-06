@@ -300,7 +300,9 @@ final class UpdateService
     /** فقط مهاجرت‌های صریح همین بسته و ثبت‌نشده در schema_migrations اجرا می‌شوند. */
     public static function shouldRunMigrations(string $mode, string $packageVersion, string $installedVersion): bool
     {
-        return self::modeAllowed($mode, $packageVersion, $installedVersion);
+        // Reconcile only fills missing files from an older package; its migrations
+        // must never run against a newer installed database/application version.
+        return $mode !== 'reconcile' && self::modeAllowed($mode, $packageVersion, $installedVersion);
     }
 
     /**
