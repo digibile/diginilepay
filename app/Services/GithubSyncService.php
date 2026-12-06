@@ -142,6 +142,8 @@ final class GithubSyncService
             '/\bgithub_pat_[A-Za-z0-9_]{30,}\b/',
             '/\bAKIA[0-9A-Z]{16}\b/',
             '/\b(?:sk_live|rk_live)_[A-Za-z0-9]{16,}\b/',
+            '/(?:api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|private[_-]?key)\\s*(?:[\'\"])?\\s*(?:=>|=|:)\\s*[\'\"][^\'\"]{16,}[\'\"]/i',
+            '#https?://[^/\\s:@]+:[^/\\s@]+@#i',
         ];
         foreach ($patterns as $p) if (preg_match($p, $content)) return false;
         return true;
