@@ -105,6 +105,15 @@ final class Migrator
 
     private static function toSqlite(string $sql): string
     {
+        // SQLite does not implement MySQL's MODIFY COLUMN. VARCHAR length is not enforced by SQLite,
+        // so the length-only migration is a no-op in the SQLite test adapter.
+        if (preg_match('/^\s*ALTER\s+TABLE\s+\w+\s+MODIFY\s+COLUMN\s+\w+\s+.+$/is', trim($sql))) {
+            return 'SELECT 1';
+        }
+        // SQLite accepts ADD COLUMN but not MySQL's physical column-order clause.
+        $sql = preg_replace('/\s+AFTER\s+\w+\s*$/i', '', $sql) ?? $sql;
+        // MySQL IF(condition, yes, no) maps to SQLite IIF(condition, yes, no).
+        $sql = preg_replace('/\\bIF\\s*\\(/i', 'IIF(', $sql) ?? $sql;
         // MySQL's INSERT IGNORE has the same conflict-avoidance intent as SQLite's OR IGNORE.
         $sql = preg_replace('/^\\s*INSERT\\s+IGNORE\\s+INTO\\b/i', 'INSERT OR IGNORE INTO', $sql) ?? $sql;
         // SQLite does not accept MySQL's ADD COLUMN IF NOT EXISTS syntax.

@@ -7,6 +7,7 @@ on:
       - feature/update-installer-recovery-20261206
       - fix/remove-legacy-vamcity-template-20261206
       - feature/incremental-update-engine-20261206
+      - release/1.0.78-full-audit-20261206
   workflow_dispatch:
 
 permissions:
@@ -97,10 +98,11 @@ jobs:
               files[path] = source.read_bytes()
 
           required = {
-              "app/Core/Version.php", "app/bootstrap.php", "routes/web.php",
+              "app/Core/Version.php", "app/Core/Migrator.php", "app/bootstrap.php", "routes/web.php",
+              "database/migrations/105_persistent_update_release_archive.sql", "docs/releases/1.0.77.json", "docs/releases/1.0.78.json",
               "app/Services/UpdateService.php", "app/Modules/Site/UpdateController.php",
               "app/Core/App.php", "app/Core/helpers.php", "routes/parts/updates.php", "routes/web.php",
-              "resources/views/updates/index.php", "public/assets/css/pages/updates.css",
+              "resources/views/updates/index.php", "resources/views/updates/show.php", "public/assets/css/pages/updates.css",
               "app/Modules/Site/AssetServer.php", "app/Modules/Site/DpToolsController.php",
               "app/Modules/Site/LegacyModuleController.php", "app/Modules/Site/MaintenanceController.php",
               "app/Modules/Site/ModuleController.php", "app/Services/LegacyModules.php",
@@ -212,19 +214,19 @@ jobs:
             dist/diginilepay-*-update.zip
             dist/diginilepay-*-update.zip.sha256
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
 
       # Publish the actual installer ZIP as a Release asset. Actions artifacts
       # are downloaded as an outer ZIP and must never be uploaded to the updater.
       - name: Publish direct installer download
-        if: github.ref == 'refs/heads/feature/update-installer-recovery-20261206' || github.ref == 'refs/heads/fix/remove-legacy-vamcity-template-20261206' || github.ref == 'refs/heads/feature/incremental-update-engine-20261206'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/update-installer-recovery-20261206' || github.ref == 'refs/heads/fix/remove-legacy-vamcity-template-20261206' || github.ref == 'refs/heads/feature/incremental-update-engine-20261206' || github.ref == 'refs/heads/fix/persistent-update-release-archive-20261206' || github.ref == 'refs/heads/release/1.0.78-full-audit-20261206'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.build.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="diginilepay-v${VERSION}-r1"
+          tag="diginilepay-v${VERSION}-build-${GITHUB_RUN_NUMBER}"
           zip="dist/diginilepay-${VERSION}-update.zip"
           test -s "$zip"
           if gh release view "$tag" >/dev/null 2>&1; then

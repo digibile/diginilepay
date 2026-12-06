@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feature/sms-gateway-admin-enhancement
+      - release/1.0.78-full-audit-20261206
 
 permissions:
   contents: read
@@ -22,7 +23,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: curl, gd, mbstring, pdo_mysql, zip
+          extensions: curl, gd, mbstring, pdo_mysql, pdo_sqlite, sqlite3, zip
           coverage: none
       - name: Lint all PHP files
         shell: bash
@@ -37,3 +38,5 @@ jobs:
 
       - name: Test update version selection policy
         run: php tests/update-mode-unit.php
+      - name: Test updater install, archive retention, rollback and recovery
+        run: php tests/update_unit.php

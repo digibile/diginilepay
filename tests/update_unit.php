@@ -17,6 +17,15 @@ $total = 0;
 function check(string $n, bool $ok): void { global $fails, $total; $total++; if (!$ok) { $fails++; echo "FAIL  $n\n"; } }
 
 Migrator::run(BASE_PATH . '/database/migrations');
+$legacyUpdateId = DB::insert("INSERT INTO system_updates (name, version, description, status, files_count, migrations, package_sha256, signed, log, created_at) VALUES (?, ?, ?, 'applied', 0, '', ?, 0, '', ?)", ['legacy-release', '1.0.76', 'legacy', str_repeat('a', 64), date('Y-m-d H:i:s')]);
+$backfillSql = (string) file_get_contents(BASE_PATH . '/database/migrations/105_persistent_update_release_archive.sql');
+DB::exec("DELETE FROM schema_migrations WHERE version = ?", ['105_persistent_update_release_archive.sql']);
+Migrator::run(BASE_PATH . '/database/migrations', ['105_persistent_update_release_archive.sql']);
+$backfilledCommit = DB::scalar("SELECT json_extract(release_notes_json, '$.source_commit') FROM system_updates WHERE id = ?", [$legacyUpdateId]);
+check('migration 105: legacy 1.0.76 release source commit is backfilled', $backfilledCommit === '8e1175651018e900093455ddf42244cab8186a72');
+DB::exec("DELETE FROM schema_migrations WHERE version = ?", ['105_persistent_update_release_archive.sql']);
+Migrator::run(BASE_PATH . '/database/migrations', ['105_persistent_update_release_archive.sql']);
+check('migration 105: backfill is idempotent', DB::scalar("SELECT json_extract(release_notes_json, '$.source_commit') FROM system_updates WHERE id = ?", [$legacyUpdateId]) === $backfilledCommit);
 // مسیرهای مجاز
 check('path: app file ok', U::pathAllowed('app/Services/X.php'));
 check('path: traversal rejected', !U::pathAllowed('app/../.env') && !U::pathAllowed('../x.php') && !U::pathAllowed('app//x.php'));
@@ -27,7 +36,7 @@ check('path: migrations never deletable', U::pathAllowed('database/migrations/90
 
 function mkzip(array $files, array $opt = []): string
 {
-    $m = ['name' => $opt['name'] ?? 'تست', 'version' => $opt['version'] ?? '1.0.73', 'description' => 'd', 'files' => [], 'delete' => $opt['delete'] ?? []];
+    $m = ['name' => $opt['name'] ?? 'تست', 'version' => $opt['version'] ?? \App\Core\Version::CURRENT, 'description' => 'd', 'files' => [], 'delete' => $opt['delete'] ?? []];
     foreach ($files as $p => $c) { $m['files'][$p] = $opt['badhash'] ?? hash('sha256', $c); }
     $json = json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $f = tempnam(sys_get_temp_dir(), 'upd') ;
@@ -40,8 +49,11 @@ function mkzip(array $files, array $opt = []): string
     return $f;
 }
 $rel = 'app/Services/ZzUpdateProbe.php';
+$currentParts = array_map('intval', explode('.', \App\Core\Version::CURRENT));
+$currentParts[2]++;
+$upgradeVersion = implode('.', $currentParts);
 $good = ['<?php return 1;' . "\n", $rel];
-$z = mkzip([$rel => "<?php\nreturn 'v1';\n", 'database/migrations/990_probe.sql' => "CREATE TABLE zz_probe (id INTEGER PRIMARY KEY);\n"]);
+$z = mkzip([$rel => "<?php\nreturn 'v1';\n", 'database/migrations/990_probe.sql' => "CREATE TABLE zz_probe (id INTEGER PRIMARY KEY);\n"], ['version' => $upgradeVersion]);
 $r = U::inspect($z);
 check('inspect: valid signed package ok', $r['ok'] && $r['signed'] && count($r['files']) === 2 && $r['migrations'] === ['990_probe.sql']);
 check('inspect: pending copy stored', $r['token'] !== '' && U::pendingPath($r['token']) !== null);
@@ -56,19 +68,25 @@ check('inspect: not a zip rejected', !U::inspect(__FILE__)['ok']);
 $orig = file_exists(BASE_PATH . '/' . $rel);
 $res = U::install($r['token'], 1);
 check('install: success', $res['ok'] && is_file(BASE_PATH . '/' . $rel) && DB::scalar("SELECT status FROM system_updates WHERE id = " . (int) $res['id']) === 'applied');
+$releaseArchive = U::releasePackagePath((int) $res['id']);
+$releaseHash = (string) DB::scalar('SELECT package_sha256 FROM system_updates WHERE id = ?', [(int) $res['id']]);
+check('install: original ZIP is archived with matching SHA-256', is_file($releaseArchive) && hash_equals($releaseHash, (string) hash_file('sha256', $releaseArchive)));
 check('install: migration applied', (int) DB::scalar("SELECT COUNT(*) FROM schema_migrations WHERE version = '990_probe.sql'") === 1);
 check('install: log has entries', count($res['log']) >= 5 && str_contains(implode("\n", $res['log']), 'نصب با موفقیت'));
 check('install: duplicate upgrade blocked but explicit reinstall allowed', !U::inspect(mkzip([$rel => "<?php\nreturn 'v1';\n"]), null, 'upgrade')['ok'] && U::inspect(mkzip([$rel => "<?php\nreturn 'v1';\n"]), null, 'reinstall')['ok']);
 
 // نصب دوم: فایل موجود را تغییر می‌دهد، مهاجرت خراب → بازگردانی خودکار فایل
-$bad = mkzip([$rel => "<?php\nreturn 'v2';\n", 'database/migrations/991_bad.sql' => "CREATE TABLE zz_bad (id INTEGER); INSERT INTO nonexistent_table VALUES (1);\n"], ['version' => '1.0.74']);
+$bad = mkzip([$rel => "<?php\nreturn 'v2';\n", 'database/migrations/991_bad.sql' => "CREATE TABLE zz_bad (id INTEGER); INSERT INTO nonexistent_table VALUES (1);\n"], ['version' => implode('.', [$currentParts[0], $currentParts[1], $currentParts[2] + 1])]);
 $r2 = U::inspect($bad);
 $res2 = U::install($r2['token'], 1);
 check('install: bad migration fails', !$res2['ok'] && DB::scalar('SELECT status FROM system_updates WHERE id = ' . (int) $res2['id']) === 'failed');
+$failedArchive = U::releasePackagePath((int) $res2['id']);
+check('install: failed release ZIP is also retained', is_file($failedArchive) && hash_equals((string) DB::scalar('SELECT package_sha256 FROM system_updates WHERE id = ?', [(int) $res2['id']]), (string) hash_file('sha256', $failedArchive)));
 check('install: files rolled back automatically', trim((string) file_get_contents(BASE_PATH . '/' . $rel)) === "<?php\nreturn 'v1';" && !is_file(BASE_PATH . '/database/migrations/991_bad.sql'));
 // بازگردانی دستی آخرین نصب
 $rb = U::rollback((int) $res['id'], 1);
 check('rollback: removes new file, status rolled_back', $rb['ok'] && !is_file(BASE_PATH . '/' . $rel) && DB::scalar('SELECT status FROM system_updates WHERE id = ' . (int) $res['id']) === 'rolled_back');
+check('rollback: release ZIP remains downloadable after rollback', is_file($releaseArchive) && hash_equals($releaseHash, (string) hash_file('sha256', $releaseArchive)));
 // سقف آپلود
 check('limits: ini sizes parse (K/M/G/unlimited)', U::iniBytes('512K') === 524288 && U::iniBytes('64M') === 67108864 && U::iniBytes('1G') === 1073741824 && U::iniBytes('-1') === PHP_INT_MAX && U::iniBytes('0') === PHP_INT_MAX);
 check('limits: default app cap is 3000MB and effective limit never exceeds PHP or app cap', U::maxZip() === 3000 * 1024 * 1024 && U::effectiveLimit() <= U::maxZip() && U::effectiveLimit() <= U::phpLimit());
@@ -85,7 +103,12 @@ foreach ($bak as $f => $c) { if ($c === null) { @unlink($f); } else { file_put_c
 if ($lbak === null) { @unlink($lf); } else { file_put_contents($lf, $lbak); }
 check('routes: every handler exists', U::routeProblems() === []);
 check('version: constant is semver', (bool) preg_match('/^\d+\.\d+\.\d+$/', \App\Core\Version::CURRENT));
-// پاکسازی
+// پاکسازی فایل‌های آزمایشی پس از اثبات ماندگاری آرشیوها
+foreach ([(int) $res['id'], (int) $res2['id']] as $releaseId) {
+    $releaseDir = U::dir('releases/' . $releaseId);
+    foreach (glob($releaseDir . '/*') ?: [] as $releaseFile) { @unlink($releaseFile); }
+    @rmdir($releaseDir);
+}
 @unlink(BASE_PATH . '/database/migrations/990_probe.sql');
 foreach (glob(U::dir('pending') . '/*.zip') ?: [] as $f) { @unlink($f); }
 echo $fails === 0 ? "update_unit: all $total checks passed\n" : "update_unit: $fails of $total FAILED\n";
