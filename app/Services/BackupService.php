@@ -32,7 +32,6 @@ final class BackupService
             throw new \RuntimeException('ساخت فایل پشتیبان ناموفق بود.');
         }
 
-        $published = false;
         try {
             $pdo = DB::pdo();
             $sqlite = DB::isSqlite();
@@ -122,7 +121,6 @@ final class BackupService
             if (!@rename($tmpFile, $file)) {
                 throw new \RuntimeException('انتقال پشتیبان تأییدشده به نام نهایی ناموفق بود.');
             }
-            $published = true;
             @chmod($file, 0640);
 
             $sha256 = hash_file('sha256', $file);
@@ -151,8 +149,6 @@ final class BackupService
             if (is_file($tmpFile)) {
                 @unlink($tmpFile);
             }
-            // A published, gzip-verified backup is retained if checksum metadata writing fails.
-            unset($published);
         }
     }
 
