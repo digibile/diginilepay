@@ -239,6 +239,10 @@ final class UpdateService
     /** تصمیم مستقل برای هر فایل بر اساس وضعیت واقعی مقصد. */
     public static function fileAction(string $mode, string $packageVersion, string $installedVersion, string $status): string
     {
+        if ($mode === 'preview') {
+            $cmp = version_compare($packageVersion, $installedVersion);
+            $mode = $cmp > 0 ? 'upgrade' : ($cmp === 0 ? 'repair' : 'reconcile');
+        }
         if ($status === 'same') return 'skip';
         if (!self::modeAllowed($mode, $packageVersion, $installedVersion)) return 'protect';
         if ($mode === 'reconcile' || version_compare($packageVersion, $installedVersion) < 0) {
@@ -250,6 +254,10 @@ final class UpdateService
     /** بسته قدیمی هرگز اجازه حذف فایل‌های فعلی را ندارد. */
     public static function shouldDeleteFiles(string $mode, string $packageVersion, string $installedVersion): bool
     {
+        if ($mode === 'preview') {
+            $cmp = version_compare($packageVersion, $installedVersion);
+            $mode = $cmp > 0 ? 'upgrade' : ($cmp === 0 ? 'repair' : 'reconcile');
+        }
         return $mode !== 'reconcile'
             && version_compare($packageVersion, $installedVersion) >= 0
             && self::modeAllowed($mode, $packageVersion, $installedVersion);

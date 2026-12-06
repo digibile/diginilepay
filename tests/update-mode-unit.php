@@ -24,6 +24,20 @@ foreach ($modeCases as [$mode, $package, $installed, $expected]) {
     }
 }
 
+$previewCases = [
+    ['preview', '1.0.70', '1.0.75', 'new', 'apply'],
+    ['preview', '1.0.70', '1.0.75', 'changed', 'protect'],
+    ['preview', '1.0.76', '1.0.75', 'changed', 'apply'],
+];
+foreach ($previewCases as [$mode, $package, $installed, $status, $expected]) {
+    if (UpdateService::fileAction($mode, $package, $installed, $status) !== $expected) {
+        throw new RuntimeException("Preview policy failed: {$mode}/{$status}");
+    }
+}
+if (UpdateService::shouldDeleteFiles('preview', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('Preview of an old package must not delete current files.');
+}
+
 $fileCases = [
     ['reconcile', '1.0.70', '1.0.75', 'new', 'apply'],
     ['reconcile', '1.0.70', '1.0.75', 'same', 'skip'],
