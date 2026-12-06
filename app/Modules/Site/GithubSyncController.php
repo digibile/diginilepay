@@ -12,6 +12,13 @@ use App\Services\GithubSyncService;
 /** مرکز کنترل‌شده‌ی خروجی تغییرات سرور به مخزن GitHub؛ فقط مدیر ارشد. */
 final class GithubSyncController extends Controller
 {
+    private function guardSuperAdmin(): void
+    {
+        if (!Auth::can('companies.manage')) {
+            throw new \\App\\Core\\HttpException(403);
+        }
+    }
+
     private function passwordOk(): bool
     {
         $hash = (string) DB::scalar('SELECT password_hash FROM users WHERE id = ?', [Auth::id()]);
@@ -37,11 +44,13 @@ final class GithubSyncController extends Controller
 
     public function index(): void
     {
+        $this->guardSuperAdmin();
         $this->page();
     }
 
     public function save(): void
     {
+        $this->guardSuperAdmin();
         if (!$this->passwordOk()) $this->safeFail(['رمز عبور فعلی صحیح نیست.']);
         $repo = trim((string) ($_POST['repository'] ?? ''));
         $branch = trim((string) ($_POST['branch'] ?? 'main'));
@@ -61,6 +70,7 @@ final class GithubSyncController extends Controller
 
     public function test(): void
     {
+        $this->guardSuperAdmin();
         try {
             $r = GithubSyncService::probe();
             if (empty($r['permissions']['push'])) throw new \RuntimeException('اتصال برقرار است اما حساب/توکن مجوز نوشتن در مخزن را ندارد؛ Contents: Read and write لازم است.');
@@ -74,6 +84,7 @@ final class GithubSyncController extends Controller
 
     public function scan(): void
     {
+        $this->guardSuperAdmin();
         try {
             $scan = GithubSyncService::scan();
             Audit::log('github_sync.scan', 'system', null, ['repository' => $scan['repository'], 'branch' => $scan['branch'], 'different_files' => count($scan['items'])]);
@@ -85,6 +96,7 @@ final class GithubSyncController extends Controller
 
     public function publish(): void
     {
+        $this->guardSuperAdmin();
         if (!$this->passwordOk()) $this->safeFail(['رمز عبور فعلی صحیح نیست؛ ارسال انجام نشد.']);
         $paths = $_POST['paths'] ?? [];
         if (!is_array($paths)) $this->safeFail(['فهرست فایل‌های انتخابی معتبر نیست.']);
