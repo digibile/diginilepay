@@ -6,7 +6,45 @@ namespace App\Core;
 /** اجرای Migrationهای نسخه‌بندی‌شده. روی MySQL مستقیم؛ روی SQLite (فقط برای تست) با ترجمه ساده DDL. */
 final class Migrator
 {
-    public static function run(string $dir): array
+    public static function migrationOrderAllowed(string $candidate, array $applied): bool
+    {
+        if (!preg_match('/^(\\d+)/', basename($candidate), $candidateMatch)) return true;
+        $number = (int) $candidateMatch[1];
+        foreach ($applied as $name) {
+            if (preg_match('/^(\\d+)/', basename((string) $name), $appliedMatch)
+                && (int) $appliedMatch[1] > $number) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** نام‌های ثبت‌نشده‌ای که ترتیب اجرای آن‌ها با تاریخچه پایگاه داده سازگار است. */
+    public static function pendingNames(array $names): array
+    {
+        if (!$names) return [];
+        $pdo = Database::pdo();
+        $pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(100) NOT NULL PRIMARY KEY, applied_at DATETIME NOT NULL)');
+        $done = array_column(Database::all('SELECT version FROM schema_migrations'), 'version');
+        return array_values(array_filter(array_unique($names), static fn ($name) =>
+            !in_array($name, $done, true) && self::migrationOrderAllowed((string) $name, $done)
+        ));
+    }
+
+    /** مهاجرت‌های قدیمیِ ثبت‌نشده که به دلیل ثبت مهاجرت جدیدتر باید متوقف شوند. */
+    public static function blockedNames(array $names): array
+    {
+        if (!$names) return [];
+        $pdo = Database::pdo();
+        $pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(100) NOT NULL PRIMARY KEY, applied_at DATETIME NOT NULL)');
+        $done = array_column(Database::all('SELECT version FROM schema_migrations'), 'version');
+        return array_values(array_filter(array_unique($names), static fn ($name) =>
+            !in_array($name, $done, true) && !self::migrationOrderAllowed((string) $name, $done)
+        ));
+    }
+
+    /** اجرای همه مهاجرت‌ها یا فقط فهرست صریح همین بسته. */
+    public static function run(string $dir, ?array $only = null): array
     {
         $pdo = Database::pdo();
         $pdo->exec(
@@ -14,6 +52,10 @@ final class Migrator
         );
         $done = array_column(Database::all('SELECT version FROM schema_migrations'), 'version');
         $files = array_merge(glob(rtrim($dir, '/') . '/*.sql') ?: [], glob(rtrim($dir, '/') . '/*.php') ?: []);
+        if ($only !== null) {
+            $allowed = array_fill_keys($only, true);
+            $files = array_values(array_filter($files, static fn ($file) => isset($allowed[basename($file)])));
+        }
         usort($files, static fn ($a, $b) => strcmp(basename($a), basename($b)));
         $applied = [];
         foreach ($files as $file) {

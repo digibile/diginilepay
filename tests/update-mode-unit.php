@@ -2,48 +2,79 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/Services/UpdateService.php';
+require dirname(__DIR__) . '/app/Core/Migrator.php';
 
 use App\Services\UpdateService;
 
-$cases = [
-    ['downgrade', '1.0.68', '1.0.72', true],
-    ['reinstall', '1.0.68', '1.0.72', true],
-    ['upgrade', '1.0.68', '1.0.72', false],
-    ['repair', '1.0.68', '1.0.72', false],
-    ['repair', '1.0.72', '1.0.72', true],
-    ['reinstall', '1.0.72', '1.0.72', true],
-    ['upgrade', '1.0.72', '1.0.72', false],
-    ['downgrade', '1.0.72', '1.0.72', false],
-    ['upgrade', '1.0.73', '1.0.72', true],
-    ['reinstall', '1.0.73', '1.0.72', true],
-    ['downgrade', '1.0.73', '1.0.72', false],
-    ['unknown', '1.0.68', '1.0.72', false],
+$modeCases = [
+    ['upgrade', '1.0.76', '1.0.75', true],
+    ['upgrade', '1.0.75', '1.0.75', false],
+    ['repair', '1.0.75', '1.0.75', true],
+    ['reinstall', '1.0.75', '1.0.75', true],
+    ['repair', '1.0.70', '1.0.75', false],
+    ['reinstall', '1.0.70', '1.0.75', false],
+    ['reconcile', '1.0.70', '1.0.75', true],
+    ['reconcile', '1.0.75', '1.0.75', true],
+    ['reconcile', '1.0.76', '1.0.75', false],
+    ['downgrade', '1.0.70', '1.0.75', false],
+    ['unknown', '1.0.70', '1.0.75', false],
 ];
-
-foreach ($cases as [$mode, $package, $installed, $expected]) {
-    $actual = UpdateService::modeAllowed($mode, $package, $installed);
-    if ($actual !== $expected) {
-        fwrite(STDERR, "FAIL: {$mode} {$package} vs {$installed}; expected " . ($expected ? 'true' : 'false') . ", got " . ($actual ? 'true' : 'false') . PHP_EOL);
-        exit(1);
+foreach ($modeCases as [$mode, $package, $installed, $expected]) {
+    if (UpdateService::modeAllowed($mode, $package, $installed) !== $expected) {
+        throw new RuntimeException("Mode policy failed: {$mode} {$package} vs {$installed}");
     }
 }
 
-$migrationCases = [
-    ['downgrade', '1.0.68', '1.0.72', false],
-    ['reinstall', '1.0.68', '1.0.72', false],
-    ['reinstall', '1.0.72', '1.0.72', true],
-    ['reinstall', '1.0.73', '1.0.72', true],
-    ['upgrade', '1.0.73', '1.0.72', true],
-    ['repair', '1.0.72', '1.0.72', true],
+$previewCases = [
+    ['preview', '1.0.70', '1.0.75', 'new', 'apply'],
+    ['preview', '1.0.70', '1.0.75', 'changed', 'protect'],
+    ['preview', '1.0.76', '1.0.75', 'changed', 'apply'],
 ];
-
-foreach ($migrationCases as [$mode, $package, $installed, $expected]) {
-    $actual = UpdateService::shouldRunMigrations($mode, $package, $installed);
-    if ($actual !== $expected) {
-        fwrite(STDERR, "FAIL migration policy: {$mode} {$package} vs {$installed}; expected " . ($expected ? 'true' : 'false') . ", got " . ($actual ? 'true' : 'false') . PHP_EOL);
-        exit(1);
+foreach ($previewCases as [$mode, $package, $installed, $status, $expected]) {
+    if (UpdateService::fileAction($mode, $package, $installed, $status) !== $expected) {
+        throw new RuntimeException("Preview policy failed: {$mode}/{$status}");
     }
 }
+if (UpdateService::shouldDeleteFiles('preview', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('Preview of an old package must not delete current files.');
+}
+
+$fileCases = [
+    ['reconcile', '1.0.70', '1.0.75', 'new', 'apply'],
+    ['reconcile', '1.0.70', '1.0.75', 'same', 'skip'],
+    ['reconcile', '1.0.70', '1.0.75', 'changed', 'protect'],
+    ['repair', '1.0.75', '1.0.75', 'changed', 'apply'],
+    ['repair', '1.0.75', '1.0.75', 'new', 'apply'],
+    ['upgrade', '1.0.76', '1.0.75', 'changed', 'apply'],
+    ['upgrade', '1.0.76', '1.0.75', 'same', 'skip'],
+];
+foreach ($fileCases as [$mode, $package, $installed, $status, $expected]) {
+    $actual = UpdateService::fileAction($mode, $package, $installed, $status);
+    if ($actual !== $expected) throw new RuntimeException("File policy failed: {$mode}/{$status}; expected {$expected}, got {$actual}");
+}
+
+if (UpdateService::shouldDeleteFiles('reconcile', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('An old package must never delete current files.');
+}
+if (!UpdateService::shouldDeleteFiles('upgrade', '1.0.76', '1.0.75')) {
+    throw new RuntimeException('A validated newer release may apply explicit deletions.');
+}
+if (!UpdateService::shouldRunMigrations('reconcile', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('Pending migrations in an old package must be eligible for selected execution.');
+}
+
+$orderCases = [
+    ['090_old.sql', ['100_new.sql'], false],
+    ['100_new.sql', ['090_old.sql'], true],
+    ['090_old.sql', ['080_prior.sql'], true],
+    ['legacy_name.sql', ['100_new.sql'], true],
+];
+foreach ($orderCases as [$candidate, $applied, $expected]) {
+    if (\App\Core\Migrator::migrationOrderAllowed($candidate, $applied) !== $expected) {
+        throw new RuntimeException("Migration ordering failed: {$candidate}");
+    }
+}
+
 
 $safetyCases = [
     ['database/migrations/101.sql', 'DROP TABLE customers', false],
@@ -55,13 +86,9 @@ $safetyCases = [
     ['database/migrations/107.sql', 'ALTER TABLE customers ADD COLUMN note TEXT', true],
     ['app/Services/CustomerService.php', 'DELETE FROM customers', true],
 ];
-
 foreach ($safetyCases as [$path, $contents, $expected]) {
-    $actual = UpdateService::migrationIsSafe($path, $contents);
-    if ($actual !== $expected) {
-        fwrite(STDERR, "FAIL migration safety: {$path}; expected " . ($expected ? 'safe' : 'blocked') . ", got " . ($actual ? 'safe' : 'blocked') . PHP_EOL);
-        exit(1);
+    if (UpdateService::migrationIsSafe($path, $contents) !== $expected) {
+        throw new RuntimeException("Migration safety failed: {$path}");
     }
 }
-
-echo 'Update version mode policy OK: ' . count($cases) . ' mode cases; migration policy OK: ' . count($migrationCases) . ' cases; migration safety OK: ' . count($safetyCases) . " cases\n";
+echo 'Incremental updater policy OK: ' . count($modeCases) . ' mode cases, ' . count($fileCases) . ' file cases, ' . count($safetyCases) . " SQL safety cases.\n";

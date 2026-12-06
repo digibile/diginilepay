@@ -223,17 +223,44 @@ final class UpdateService
         return is_link($target) ? null : $target;
     }
 
-    /** سیاست نسخه: نصب مجدد مستقل از شماره نسخه است؛ بازگشت فقط برای نسخه قدیمی‌تر مجاز است. */
+    /** سیاست نسخه: بسته قدیمی فقط برای تکمیل فایل‌های غایب مجاز است. */
     public static function modeAllowed(string $mode, string $packageVersion, string $installedVersion): bool
     {
         $cmp = version_compare($packageVersion, $installedVersion);
         return match ($mode) {
             'upgrade' => $cmp > 0,
-            'repair' => $cmp === 0,
-            'reinstall' => true,
-            'downgrade' => $cmp < 0,
+            'repair', 'reinstall' => $cmp === 0,
+            'reconcile' => $cmp <= 0,
+            'downgrade' => false,
             default => false,
         };
+    }
+
+    /** تصمیم مستقل برای هر فایل بر اساس وضعیت واقعی مقصد. */
+    public static function fileAction(string $mode, string $packageVersion, string $installedVersion, string $status): string
+    {
+        if ($mode === 'preview') {
+            $cmp = version_compare($packageVersion, $installedVersion);
+            $mode = $cmp > 0 ? 'upgrade' : ($cmp === 0 ? 'repair' : 'reconcile');
+        }
+        if ($status === 'same') return 'skip';
+        if (!self::modeAllowed($mode, $packageVersion, $installedVersion)) return 'protect';
+        if ($mode === 'reconcile' || version_compare($packageVersion, $installedVersion) < 0) {
+            return $status === 'new' ? 'apply' : 'protect';
+        }
+        return in_array($mode, ['upgrade', 'repair', 'reinstall'], true) ? 'apply' : 'protect';
+    }
+
+    /** بسته قدیمی هرگز اجازه حذف فایل‌های فعلی را ندارد. */
+    public static function shouldDeleteFiles(string $mode, string $packageVersion, string $installedVersion): bool
+    {
+        if ($mode === 'preview') {
+            $cmp = version_compare($packageVersion, $installedVersion);
+            $mode = $cmp > 0 ? 'upgrade' : ($cmp === 0 ? 'repair' : 'reconcile');
+        }
+        return $mode !== 'reconcile'
+            && version_compare($packageVersion, $installedVersion) >= 0
+            && self::modeAllowed($mode, $packageVersion, $installedVersion);
     }
 
     /** دستورهای حذف صریح داده/ساختار در migration جدید را پیش از نصب رد می‌کند. */
@@ -245,11 +272,10 @@ final class UpdateService
         return !preg_match('/\\b(?:DROP\\s+TABLE|TRUNCATE(?:\\s+TABLE)?|DELETE\\s+FROM|DROP\\s+COLUMN|DROP\\s+DATABASE)\\b/i', $contents);
     }
 
-    /** مهاجرت دیتابیس در بازگشت کد یا نصب مجدد بسته‌ی قدیمی هرگز اجرا نمی‌شود. */
+    /** فقط مهاجرت‌های صریح همین بسته و ثبت‌نشده در schema_migrations اجرا می‌شوند. */
     public static function shouldRunMigrations(string $mode, string $packageVersion, string $installedVersion): bool
     {
-        return !($mode === 'downgrade'
-            || ($mode === 'reinstall' && version_compare($packageVersion, $installedVersion) < 0));
+        return self::modeAllowed($mode, $packageVersion, $installedVersion);
     }
 
     /**
@@ -258,7 +284,7 @@ final class UpdateService
      */
     public static function inspect(string $zipFile, ?string $token = null, string $mode = 'preview'): array
     {
-        if (!in_array($mode, ['preview', 'upgrade', 'repair', 'reinstall', 'downgrade'], true)) $mode = 'preview';
+        if (!in_array($mode, ['preview', 'upgrade', 'repair', 'reinstall', 'reconcile'], true)) $mode = 'preview';
         $res = ['ok' => false, 'errors' => [], 'warnings' => [], 'token' => '', 'manifest' => [], 'files' => [], 'migrations' => [], 'sha256' => '', 'signed' => false, 'mode' => $mode];
         $err = static function (string $m) use (&$res): array {
             $res['errors'][] = $m;
@@ -404,8 +430,10 @@ final class UpdateService
                     continue;
                 }
                 $status = !is_file($dest) ? 'new' : (hash_file('sha256', $dest) === hash('sha256', $data) ? 'same' : 'changed');
-                $res['files'][] = ['path' => $p, 'status' => $status, 'php' => str_ends_with($p, '.php')];
-                if (str_starts_with($p, 'database/migrations/') && $status === 'new') {
+                $action = self::fileAction($mode, $ver, \App\Core\Version::CURRENT, $status);
+                $displayStatus = $action === 'protect' ? 'protected' : $status;
+                $res['files'][] = ['path' => $p, 'status' => $displayStatus, 'source_status' => $status, 'action' => $action, 'php' => str_ends_with($p, '.php')];
+                if (str_starts_with($p, 'database/migrations/') && $action !== 'protect') {
                     $res['migrations'][] = basename($p);
                 }
             }
@@ -414,27 +442,39 @@ final class UpdateService
                     $res['errors'][] = 'فایل اضافه‌ی بدون ثبت در manifest: ' . self::safe($p);
                 }
             }
-            foreach ((array) ($m['delete'] ?? []) as $d) {
-                $d = (string) $d;
-                if (!self::pathAllowed($d, true)) {
-                    $res['errors'][] = 'مسیر حذف غیرمجاز: ' . self::safe($d);
-                } else {
-                    $target = self::safeTarget($d);
-                    if ($target === null) {
-                        $res['errors'][] = 'مسیر حذف از ریشه‌ی برنامه خارج است یا پیوند نمادین دارد: ' . self::safe($d);
-                    } elseif (is_file($target)) {
-                        $res['manifest']['delete'][] = $d;
+            $allowDeletes = self::shouldDeleteFiles($mode, $ver, \App\Core\Version::CURRENT);
+            if (!$allowDeletes && !empty($m['delete'])) {
+                $res['warnings'][] = 'فرمان‌های حذف بسته قدیمی نادیده گرفته شدند؛ فایل‌های فعلی سامانه حفظ می‌شوند.';
+            }
+            if ($allowDeletes) {
+                foreach ((array) ($m['delete'] ?? []) as $d) {
+                    $d = (string) $d;
+                    if (!self::pathAllowed($d, true)) {
+                        $res['errors'][] = 'مسیر حذف غیرمجاز: ' . self::safe($d);
+                    } else {
+                        $target = self::safeTarget($d);
+                        if ($target === null) {
+                            $res['errors'][] = 'مسیر حذف از ریشه‌ی برنامه خارج است یا پیوند نمادین دارد: ' . self::safe($d);
+                        } elseif (is_file($target)) {
+                            $res['manifest']['delete'][] = $d;
+                        }
                     }
                 }
             }
+            $blockedMigrations = \App\Core\Migrator::blockedNames($res['migrations']);
+            if ($blockedMigrations) {
+                $res['warnings'][] = 'مهاجرت‌های قدیمی‌تر به دلیل ثبت مهاجرت جدیدتر اجرا نشدند تا ترتیب پایگاه داده به‌هم نخورد: ' . implode('، ', $blockedMigrations);
+            }
+            $res['migrations'] = \App\Core\Migrator::pendingNames($res['migrations']);
             if ($res['errors'] === [] && $mode !== 'preview') {
                 $valid = self::modeAllowed($mode, $ver, \App\Core\Version::CURRENT);
                 if (!$valid) {
                     $res['errors'][] = match ($mode) {
                         'upgrade' => 'برای ارتقا، نسخه‌ی بسته باید از نسخه‌ی نصب‌شده جدیدتر باشد.',
                         'repair' => 'تعمیر فقط برای همان نسخه‌ی نصب‌شده مجاز است.',
-                        'reinstall' => 'نصب مجدد بسته‌ی انتخابی مجاز نیست.',
-                        'downgrade' => 'برای بازگشت نسخه، باید نسخه‌ی بسته قدیمی‌تر از نسخه‌ی نصب‌شده باشد.',
+                        'reinstall' => 'تعمیر/نصب مجدد فقط برای همان نسخه مجاز است.',
+                        'reconcile' => 'بسته قدیمی فقط برای تکمیل موارد نصب‌نشده قابل استفاده است.',
+                        'downgrade' => 'بازگرداندن کد به نسخه قدیمی مسدود است.',
                         default => 'حالت نصب نامعتبر است.',
                     };
                 }
@@ -447,8 +487,8 @@ final class UpdateService
                 if ($cmp === 0) $res['warnings'][] = 'این بسته هم‌نسخه‌ی نصب‌شده است؛ تعمیر یا نصب مجدد آن مجاز است.';
                 if ($cmp < 0) $res['warnings'][] = 'این بسته قدیمی‌تر است؛ می‌توانید بازگشت نسخه یا نصب مجدد صریح را انتخاب کنید. مهاجرت‌های دیتابیس به عقب برنمی‌گردند.';
             }
-            if ($res['errors'] === [] && !array_filter($res['files'], static fn ($f) => $f['status'] !== 'same') && !$res['manifest']['delete']) {
-                $res['warnings'][] = 'همه‌ی فایل‌ها با نسخه‌ی فعلی یکی است؛ تغییری اعمال نمی‌شود.';
+            if ($res['errors'] === [] && !array_filter($res['files'], static fn ($f) => ($f['action'] ?? '') === 'apply') && !$res['manifest']['delete'] && !$res['migrations']) {
+                $res['warnings'][] = 'هیچ فایل یا مهاجرت نصب‌نشده‌ای برای اعمال وجود ندارد؛ وضعیت فعلی حفظ می‌شود.';
             }
         } finally {
             $zip->close();
@@ -487,7 +527,7 @@ final class UpdateService
     /** @return array{ok:bool,id:int,log:list<string>,error:string} */
     public static function install(string $token, int $userId, string $mode = 'upgrade'): array
     {
-        if (!in_array($mode, ['upgrade', 'repair', 'reinstall', 'downgrade'], true)) return ['ok' => false, 'id' => 0, 'log' => [], 'error' => 'حالت نصب نامعتبر است.'];
+        if (!in_array($mode, ['upgrade', 'repair', 'reinstall', 'reconcile'], true)) return ['ok' => false, 'id' => 0, 'log' => [], 'error' => 'حالت نصب نامعتبر است.'];
         $out = ['ok' => false, 'id' => 0, 'log' => [], 'error' => ''];
         if (!self::enabled()) {
             $out['error'] = 'به‌روزرسانی از پنل غیرفعال است (UPDATE_ENABLED=1 در .env).';
@@ -528,7 +568,9 @@ final class UpdateService
             $zip->open($zipPath);
             $backup = self::dir('backup') . '/' . $id;
             @mkdir($backup, 0750, true);
-            $changes = array_values(array_filter($ins['files'], static fn ($f) => $f['status'] !== 'same'));
+            $changes = array_values(array_filter($ins['files'], static fn ($f) => ($f['action'] ?? '') === 'apply'));
+            $protected = count(array_filter($ins['files'], static fn ($f) => ($f['action'] ?? '') === 'protect'));
+            if ($protected) $say($protected . ' فایل موجود به‌دلیل قدیمی‌بودن بسته حفظ شد و بازنویسی نشد.');
             // پشتیبان از فایل‌های موجود (و ثبت فهرست فایل‌های تازه)
             foreach ($changes as $f) {
                 $touched[$f['path']] = is_file(BASE_PATH . '/' . $f['path']);
@@ -593,13 +635,9 @@ final class UpdateService
             if (function_exists('opcache_reset')) {
                 @opcache_reset();
             }
-            if (!self::shouldRunMigrations($mode, (string) $m['version'], \App\Core\Version::CURRENT)) {
-                // A code downgrade must never replay pending migrations left by a newer release.
-                // Database schema and user data remain forward-only; no reverse migration is attempted.
-                $say('به‌دلیل انتخاب نسخه‌ی قدیمی‌تر، مهاجرت دیتابیس اجرا نشد و هیچ جدول یا داده‌ای حذف/معکوس نشد.');
-            } else {
-                $applied = Migrator::run(BASE_PATH . '/database/migrations');
-                $say($applied ? 'مهاجرت‌های اجراشده: ' . implode(', ', $applied) : 'مهاجرت تازه‌ای لازم نبود.');
+            if (self::shouldRunMigrations($mode, (string) $m['version'], \App\Core\Version::CURRENT)) {
+                $applied = Migrator::run(BASE_PATH . '/database/migrations', $ins['migrations']);
+                $say($applied ? 'مهاجرت‌های همین بسته اجرا شد: ' . implode(', ', $applied) : 'مهاجرت نصب‌نشده‌ای در این بسته باقی نمانده بود.');
             }
             // بازبینی نهایی: همه‌ی PHPهای نصب‌شده همچنان قابل‌تجزیه‌اند
             foreach ($changes as $f) {

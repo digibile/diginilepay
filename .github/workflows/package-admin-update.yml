@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - feature/update-installer-recovery-20261206
+      - fix/remove-legacy-vamcity-template-20261206
+      - feature/incremental-update-engine-20261206
   workflow_dispatch:
 
 permissions:
@@ -107,6 +109,7 @@ jobs:
               "database/migrations/098_digipay_menus.sql",
               "database/migrations/099_dp_modules.sql",
               "database/migrations/101_dp_perms.php",
+              "database/migrations/102_remove_obsolete_preview_menu.sql",
               "routes/parts/legacy-modules.php", "docs/IMPORT-DIGITALPAY.md",
               "public/assets/css/components/footer-dark.css", "public/assets/css/pages/dp.css",
               "resources/views/dp/backups.php", "resources/views/dp/command.php",
@@ -117,7 +120,7 @@ jobs:
               "tests/builder_unit.php", "tests/dp_modules_unit.php", "tests/exchange_unit.php",
               "tests/gateway_new_unit.php", "tests/legacy_menu_unit.php", "tests/parts/zz_smsvars.php",
               "tests/sms_core.php", "tests/update_unit.php", "tests/update-mode-unit.php",
-              "tests/mock-http.php", "tests/v1048_unit.php"
+              "tests/mock-http.php", "tests/v1048_unit.php", "tests/update-mode-unit.php"
           }
           missing = sorted(required - set(files))
           if missing:
@@ -128,6 +131,8 @@ jobs:
               if result.returncode:
                   raise SystemExit(f"PHP syntax check failed for {path}: {result.stderr or result.stdout}")
           print(f"PHP_LINT_OK={len(php_files)}")
+          subprocess.run(["php", "tests/update-mode-unit.php"], check=True)
+          print("INCREMENTAL_UPDATE_POLICY_TESTS=OK")
           if not files or len(files) > 2000:
               raise SystemExit(f"Invalid payload file count: {len(files)}")
           if any("vamcity" in p.lower() or "/legacy/" in p.lower() for p in files):
@@ -146,7 +151,10 @@ jobs:
               "description": f"بسته کامل به‌روزرسانی DigiBilePay نسخه {version}؛ بدون تنظیمات محرمانه و داده‌های اجرایی.",
               "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "files": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
-              "delete": []
+              "delete": [
+                  "app/Modules/Legacy/VamCitySourcePreviewController.php",
+                  "resources/views/legacy-vamcity/index.html"
+              ]
           }
           manifest_bytes = json.dumps(
               manifest, ensure_ascii=False, separators=(",", ":")
@@ -209,7 +217,7 @@ jobs:
       # Publish the actual installer ZIP as a Release asset. Actions artifacts
       # are downloaded as an outer ZIP and must never be uploaded to the updater.
       - name: Publish direct installer download
-        if: github.ref == 'refs/heads/feature/update-installer-recovery-20261206'
+        if: github.ref == 'refs/heads/feature/update-installer-recovery-20261206' || github.ref == 'refs/heads/fix/remove-legacy-vamcity-template-20261206' || github.ref == 'refs/heads/feature/incremental-update-engine-20261206'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.build.outputs.version }}
