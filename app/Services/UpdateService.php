@@ -527,7 +527,7 @@ final class UpdateService
     /** مسیر قطعی آرشیو هر انتشار؛ این پوشه‌ها در پاکسازی موقت‌ها دخیل نیستند. */
     public static function releasePackagePath(int $id): string
     {
-        return self::dir('releases/' . max(0, $id)) . '/package.zip';
+        return BASE_PATH . '/storage/updates/releases/' . max(0, $id) . '/package.zip';
     }
 
     /** @return array{ok:bool,id:int,log:list<string>,error:string} */
@@ -585,7 +585,9 @@ final class UpdateService
                 throw new \RuntimeException('ساخت پوشه‌ی آرشیو انتشار ممکن نشد؛ نصب برای جلوگیری از انتشار بدون آرشیو متوقف شد.');
             }
             $archivePath = $releaseDir . '/package.zip';
-            if (!@copy($zipPath, $archivePath)) {
+            $archiveTemp = $archivePath . '.tmp-' . bin2hex(random_bytes(4));
+            if (!@copy($zipPath, $archiveTemp) || !@rename($archiveTemp, $archivePath)) {
+                @unlink($archiveTemp);
                 throw new \RuntimeException('ذخیره‌ی دائمی بسته‌ی انتشار ناموفق بود؛ نصب تا رفع مشکل آرشیو آغاز نشد.');
             }
             @chmod($archivePath, 0640);
