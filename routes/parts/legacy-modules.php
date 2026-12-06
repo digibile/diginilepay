@@ -11,6 +11,8 @@ return static function (\App\Core\Router $r): void {
     $r->get('/m/backups', [$t, 'backups'], 'dp.view');
     $r->post('/m/backups/run', [$t, 'backupRun'], 'dp.manage');
     $r->get('/m/backups/download', [$t, 'backupDownload'], 'dp.manage');
+    $r->post('/m/backups/full/run', [$t, 'backupFullRun'], 'dp.manage');
+    $r->get('/m/backups/full/download', [$t, 'backupFullDownload'], 'dp.manage');
     $r->get('/m/role-dashboards', [$t, 'roles'], 'dp.view');
     $r->get('/m/erp', [$t, 'erp'], 'dp.view');
 
