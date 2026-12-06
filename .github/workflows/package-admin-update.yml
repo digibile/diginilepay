@@ -73,9 +73,15 @@ jobs:
                   return False
               return path in exact or path.startswith(roots)
 
+          # Generate the integrity index from the checked-out source before packaging.
+          # The generated file may be new/untracked, so include it explicitly below.
+          if (ROOT / "bin/make-manifest.php").is_file():
+              subprocess.run(["php", "bin/make-manifest.php"], check=True)
           tracked = subprocess.check_output(
               ["git", "ls-files"], text=True
           ).splitlines()
+          if (ROOT / "app/Core/files.json").is_file():
+              tracked.append("app/Core/files.json")
           files = {}
           for path in sorted(set(filter(None, tracked))):
               if not allowed(path):
