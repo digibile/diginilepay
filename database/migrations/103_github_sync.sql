@@ -20,10 +20,8 @@ CREATE TABLE IF NOT EXISTS system_github_sync_runs (
   summary VARCHAR(500) NULL,
   actor_id BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL,
-  PRIMARY KEY (id),
-  KEY ix_github_sync_created (created_at)
+  PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO menu_items (menu_key, title, icon, url, permission, sort_order, section)
-VALUES ('github_sync', 'همگام‌سازی سرور و GitHub', 'github', '/github-sync', 'system.update', 91, 'تنظیمات')
-ON DUPLICATE KEY UPDATE title = VALUES(title), url = VALUES(url), permission = VALUES(permission), is_active = 1;
+INSERT IGNORE INTO menu_items (menu_key, title, icon, url, permission, sort_order, section)
+VALUES ('github_sync', 'همگام‌سازی سرور و GitHub', 'github', '/github-sync', 'system.update', 91, 'تنظیمات');
