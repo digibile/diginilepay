@@ -180,6 +180,7 @@ final class DpToolsController extends Controller
         usort($files, static fn ($a, $b) => $b['time'] <=> $a['time']);
         $fullFiles = [];
         foreach (glob(FullBackupService::dir() . '/full-*.zip') ?: [] as $f) {
+            if (is_link($f) || !is_file($f)) continue;
             $sidecar = $f . '.sha256';
             $digest = '';
             if (is_file($sidecar) && is_readable($sidecar)) {
@@ -242,7 +243,7 @@ final class DpToolsController extends Controller
         }
         $file = FullBackupService::dir() . '/' . $name;
         $sidecar = $file . '.sha256';
-        if (!is_file($file) || !is_readable($file) || !is_file($sidecar)) {
+        if (is_link($file) || is_link($sidecar) || !is_file($file) || !is_readable($file) || !is_file($sidecar)) {
             throw new HttpException(404);
         }
         $parts = preg_split('/\\s+/', trim((string) file_get_contents($sidecar)), 2);
