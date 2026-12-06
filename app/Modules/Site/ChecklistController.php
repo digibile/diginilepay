@@ -55,10 +55,11 @@ final class ChecklistController extends Controller
         $this->redirect('/checklists');
     }
 
-    public function delete(string $id): void
+    public function delete(array $p): void
     {
-        CS::delete($this->cid(), (int) $id);
-        Audit::log('checklist.delete', 'checklist', (int) $id);
+        $id = (int) ($p['id'] ?? 0);
+        CS::delete($this->cid(), $id);
+        Audit::log('checklist.delete', 'checklist', $id);
         $this->flash('success', 'چک‌لیست حذف شد.');
         $this->redirect('/checklists');
     }
