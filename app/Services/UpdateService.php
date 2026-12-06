@@ -502,7 +502,7 @@ final class UpdateService
             $say("شروع عملیات «{$m['name']}» نسخه‌ی {$m['version']} با حالت {$mode} (بسته {$ins['sha256']})");
             $say($ins['signed'] ? 'امضای بسته تأیید شد.' : 'هشدار: بسته بدون امضا نصب می‌شود.');
             $say('بررسی هش و نحو PHP: همه‌ی ' . count($ins['files']) . ' فایل سالم است.');
-            $dbBackup = BackupService::run(30);
+            $dbBackup = BackupService::run(30, false);
             $say('پشتیبان دیتابیس پیش از تغییر ساخته شد: ' . basename($dbBackup['file']) . '؛ جدول‌ها: ' . $dbBackup['tables'] . '؛ ردیف‌ها: ' . $dbBackup['rows'] . '؛ حجم: ' . $dbBackup['bytes'] . ' بایت.');
             $zip = new \ZipArchive();
             $zip->open($zipPath);
