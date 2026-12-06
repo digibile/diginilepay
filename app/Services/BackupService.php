@@ -98,6 +98,7 @@ final class BackupService
                 throw new \RuntimeException('بازخوانی پشتیبان فشرده برای بررسی سلامت ناموفق بود.');
             }
             $readOk = true;
+            $closeOk = false;
             try {
                 while (!gzeof($verify)) {
                     $chunk = gzread($verify, 1024 * 1024);
@@ -110,11 +111,10 @@ final class BackupService
                         break;
                     }
                 }
-                $gzipError = gzerror($verify);
             } finally {
-                gzclose($verify);
+                $closeOk = gzclose($verify);
             }
-            if (!$readOk || $gzipError !== '') {
+            if (!$readOk || !$closeOk) {
                 throw new \RuntimeException('آزمون سلامت gzip پشتیبان ناموفق بود.');
             }
 
