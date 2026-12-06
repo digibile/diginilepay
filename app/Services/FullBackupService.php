@@ -108,7 +108,7 @@ final class FullBackupService
                 'created_at' => date(DATE_ATOM),
                 'application_version' => Version::CURRENT,
                 'database' => ['path' => 'database/database.sql.gz', 'sha256' => $dbSha],
-                'excluded' => ['.env and .env.* secrets except .env.example', 'storage/backups', 'storage/logs', 'temporary update uploads', 'symlinks', 'private key and certificate files'],
+                'excluded' => ['.env and .env.* secrets except .env.example', 'storage/backups', 'storage/logs', 'temporary update uploads', 'symlinks', 'private key and certificate files', 'SSH/GNUPG/AWS/config directories and package-manager credential files'],
                 'files' => $entries,
             ];
             $json = json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
