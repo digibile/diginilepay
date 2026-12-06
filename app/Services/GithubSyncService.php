@@ -182,7 +182,7 @@ final class GithubSyncService
         if ($head['sha'] === '') throw new \RuntimeException('شاخه مقصد SHA معتبر ندارد.');
         $commitMeta = self::request('GET', self::repoPath() . '/git/commits/' . $head['sha']);
         $baseTree = (string) ($commitMeta['tree']['sha'] ?? '');
-        if ($baseTree === '') throw new \\RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
+        if ($baseTree === '') throw new \RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
         $tree = self::request('GET', self::repoPath() . '/git/trees/' . $baseTree . '?recursive=1');
         if (!empty($tree['truncated'])) throw new \RuntimeException('درخت مخزن GitHub ناقص برگشته است؛ اسکن متوقف شد تا مقایسه اشتباه انجام نشود.');
         $remote = [];
@@ -211,7 +211,7 @@ final class GithubSyncService
         $local = self::inventory();
         $commitMeta = self::request('GET', self::repoPath() . '/git/commits/' . $head['sha']);
         $baseTree = (string) ($commitMeta['tree']['sha'] ?? '');
-        if ($baseTree === '') throw new \\RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
+        if ($baseTree === '') throw new \RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
         $scan = self::scan();
         $diff = [];
         foreach ($scan['items'] as $item) $diff[$item['path']] = $item;
