@@ -1,5 +1,5 @@
 <?php /** @var array $r @var string $t */
-$st = ['new' => ['تازه', 'ok'], 'changed' => ['تغییر', 'warn'], 'same' => ['بدون تغییر', 'muted']];
+$st = ['new' => ['تازه، نصب می‌شود', 'ok'], 'changed' => ['به‌روزرسانی می‌شود', 'warn'], 'same' => ['قبلاً نصب شده', 'muted'], 'protected' => ['نسخه فعلی حفظ می‌شود', 'muted']];
 $m = $r['manifest'];
 ?>
 <section class="card">
@@ -27,11 +27,10 @@ $m = $r['manifest'];
         <div class="field"><label for="upd_mode">نوع عملیات</label><select class="input" id="upd_mode" name="mode" required>
             <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') > 0): ?><option value="upgrade" selected>ارتقا به نسخه‌ی جدیدتر</option>
             <?php elseif (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="repair" selected>تعمیر نصب ناقص</option>
-            <?php else: ?><option value="downgrade" selected>بازگشت آگاهانه به نسخه‌ی قدیمی‌تر</option><?php endif; ?>
-            <option value="reinstall">نصب مجدد صریح بسته‌ی انتخابی (هر شماره نسخه)</option>
+            <?php else: ?><option value="reconcile" selected>تکمیل موارد نصب‌نشده بدون بازنویسی نسخه فعلی</option><?php endif; ?>
+            <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') === 0): ?><option value="reinstall">نصب مجدد صریح همین نسخه</option><?php endif; ?>
         </select></div>
-        <div class="notice notice--warning">گزینه‌ی «نصب مجدد صریح» محدودیت جدیدتر بودن و سابقه‌ی نصب نسخه را نادیده می‌گیرد. فایل‌های برنامه جایگزین می‌شوند؛ مهاجرت‌های دیتابیس معکوس یا حذف نمی‌شوند. پیش از اجرا، پشتیبان دیتابیس و فایل‌ها بررسی شود.</div>
-        <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') < 0): ?><div class="notice notice--warning">این عملیات کد برنامه را به نسخه‌ی قدیمی‌تر برمی‌گرداند. مهاجرت‌های دیتابیس معکوس نمی‌شوند؛ پیش از ادامه پشتیبان دیتابیس بررسی شود.</div><?php endif; ?>
+        <?php if (version_compare($m['version'], $curVersion ?? '0.0.0') < 0): ?><div class="notice notice--warning">این بسته قدیمی است: فقط فایل‌های غایب و مهاجرت‌های ثبت‌نشده‌ی موجود در همین بسته بررسی و اعمال می‌شوند. فایل‌های فعلی، نسخه برنامه و فایل‌های حذف‌شده توسط بسته حفظ می‌شوند؛ هیچ بازگشت نسخه‌ای انجام نمی‌شود.</div><?php else: ?><div class="notice notice--warning">فقط فایل‌های تغییرکرده و مهاجرت‌های ثبت‌نشده‌ی همین بسته اعمال می‌شوند. پیش از نصب از دیتابیس و فایل‌ها پشتیبان تهیه می‌شود.</div><?php endif; ?>
         <div class="field"><label for="upd_pw">رمز عبور فعلی شما (برای تأیید)</label><input class="input input--ltr" id="upd_pw" name="current_password" type="password" autocomplete="current-password" required></div>
         <button class="btn btn--primary" type="submit" data-keep-label>اجرای عملیات انتخاب‌شده</button>
     </form>

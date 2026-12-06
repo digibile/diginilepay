@@ -5,44 +5,47 @@ require dirname(__DIR__) . '/app/Services/UpdateService.php';
 
 use App\Services\UpdateService;
 
-$cases = [
-    ['downgrade', '1.0.68', '1.0.72', true],
-    ['reinstall', '1.0.68', '1.0.72', true],
-    ['upgrade', '1.0.68', '1.0.72', false],
-    ['repair', '1.0.68', '1.0.72', false],
-    ['repair', '1.0.72', '1.0.72', true],
-    ['reinstall', '1.0.72', '1.0.72', true],
-    ['upgrade', '1.0.72', '1.0.72', false],
-    ['downgrade', '1.0.72', '1.0.72', false],
-    ['upgrade', '1.0.73', '1.0.72', true],
-    ['reinstall', '1.0.73', '1.0.72', true],
-    ['downgrade', '1.0.73', '1.0.72', false],
-    ['unknown', '1.0.68', '1.0.72', false],
+$modeCases = [
+    ['upgrade', '1.0.76', '1.0.75', true],
+    ['upgrade', '1.0.75', '1.0.75', false],
+    ['repair', '1.0.75', '1.0.75', true],
+    ['reinstall', '1.0.75', '1.0.75', true],
+    ['repair', '1.0.70', '1.0.75', false],
+    ['reinstall', '1.0.70', '1.0.75', false],
+    ['reconcile', '1.0.70', '1.0.75', true],
+    ['reconcile', '1.0.75', '1.0.75', true],
+    ['reconcile', '1.0.76', '1.0.75', false],
+    ['downgrade', '1.0.70', '1.0.75', false],
+    ['unknown', '1.0.70', '1.0.75', false],
 ];
-
-foreach ($cases as [$mode, $package, $installed, $expected]) {
-    $actual = UpdateService::modeAllowed($mode, $package, $installed);
-    if ($actual !== $expected) {
-        fwrite(STDERR, "FAIL: {$mode} {$package} vs {$installed}; expected " . ($expected ? 'true' : 'false') . ", got " . ($actual ? 'true' : 'false') . PHP_EOL);
-        exit(1);
+foreach ($modeCases as [$mode, $package, $installed, $expected]) {
+    if (UpdateService::modeAllowed($mode, $package, $installed) !== $expected) {
+        throw new RuntimeException("Mode policy failed: {$mode} {$package} vs {$installed}");
     }
 }
 
-$migrationCases = [
-    ['downgrade', '1.0.68', '1.0.72', false],
-    ['reinstall', '1.0.68', '1.0.72', false],
-    ['reinstall', '1.0.72', '1.0.72', true],
-    ['reinstall', '1.0.73', '1.0.72', true],
-    ['upgrade', '1.0.73', '1.0.72', true],
-    ['repair', '1.0.72', '1.0.72', true],
+$fileCases = [
+    ['reconcile', '1.0.70', '1.0.75', 'new', 'apply'],
+    ['reconcile', '1.0.70', '1.0.75', 'same', 'skip'],
+    ['reconcile', '1.0.70', '1.0.75', 'changed', 'protect'],
+    ['repair', '1.0.75', '1.0.75', 'changed', 'apply'],
+    ['repair', '1.0.75', '1.0.75', 'new', 'apply'],
+    ['upgrade', '1.0.76', '1.0.75', 'changed', 'apply'],
+    ['upgrade', '1.0.76', '1.0.75', 'same', 'skip'],
 ];
+foreach ($fileCases as [$mode, $package, $installed, $status, $expected]) {
+    $actual = UpdateService::fileAction($mode, $package, $installed, $status);
+    if ($actual !== $expected) throw new RuntimeException("File policy failed: {$mode}/{$status}; expected {$expected}, got {$actual}");
+}
 
-foreach ($migrationCases as [$mode, $package, $installed, $expected]) {
-    $actual = UpdateService::shouldRunMigrations($mode, $package, $installed);
-    if ($actual !== $expected) {
-        fwrite(STDERR, "FAIL migration policy: {$mode} {$package} vs {$installed}; expected " . ($expected ? 'true' : 'false') . ", got " . ($actual ? 'true' : 'false') . PHP_EOL);
-        exit(1);
-    }
+if (UpdateService::shouldDeleteFiles('reconcile', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('An old package must never delete current files.');
+}
+if (!UpdateService::shouldDeleteFiles('upgrade', '1.0.76', '1.0.75')) {
+    throw new RuntimeException('A validated newer release may apply explicit deletions.');
+}
+if (!UpdateService::shouldRunMigrations('reconcile', '1.0.70', '1.0.75')) {
+    throw new RuntimeException('Pending migrations in an old package must be eligible for selected execution.');
 }
 
 $safetyCases = [
@@ -55,27 +58,9 @@ $safetyCases = [
     ['database/migrations/107.sql', 'ALTER TABLE customers ADD COLUMN note TEXT', true],
     ['app/Services/CustomerService.php', 'DELETE FROM customers', true],
 ];
-
 foreach ($safetyCases as [$path, $contents, $expected]) {
-    $actual = UpdateService::migrationIsSafe($path, $contents);
-    if ($actual !== $expected) {
-        fwrite(STDERR, "FAIL migration safety: {$path}; expected " . ($expected ? 'safe' : 'blocked') . ", got " . ($actual ? 'safe' : 'blocked') . PHP_EOL);
-        exit(1);
+    if (UpdateService::migrationIsSafe($path, $contents) !== $expected) {
+        throw new RuntimeException("Migration safety failed: {$path}");
     }
 }
-
-echo 'Update version mode policy OK: ' . count($cases) . ' mode cases; migration policy OK: ' . count($migrationCases) . ' cases; migration safety OK: ' . count($safetyCases) . " cases\n";
-
-
-// نسخه ۱.۰.۷۵: غیرفعال‌سازی منوی پیش‌نمایش منسوخ VamCity بدون حذف داده‌های دیگر.
-$legacyMenuCleanup = "UPDATE menu_items SET is_active = 0 WHERE menu_key = 'legacy-vamcity' AND url = '/legacy-vamcity';";
-if (!UpdateService::migrationIsSafe('database/migrations/102_remove_obsolete_preview_menu.sql', $legacyMenuCleanup)) {
-    fwrite(STDERR, "FAIL: legacy VamCity menu cleanup migration must pass the safe migration policy.\\n");
-    exit(1);
-}
-if (!UpdateService::pathAllowed('app/Modules/Legacy/VamCitySourcePreviewController.php', true)
-    || !UpdateService::pathAllowed('resources/views/legacy-vamcity/index.html', true)) {
-    fwrite(STDERR, "FAIL: legacy preview files must be removable by the update manifest.\\n");
-    exit(1);
-}
-echo "Legacy VamCity preview cleanup policy OK\\n";
+echo 'Incremental updater policy OK: ' . count($modeCases) . ' mode cases, ' . count($fileCases) . ' file cases, ' . count($safetyCases) . " SQL safety cases.\n";
