@@ -26,7 +26,7 @@ final class BuilderTemplateController extends Controller
     {
         $cid = $this->cid();
         $ref = $this->input('template', '');
-        $kind = str_starts_with($ref, 'form:') || $this->input('kind') === 'form' ? 'form' : 'page';
+        $kind = str_starts_with($ref, 'form:') ? 'form' : 'page';
         if (str_starts_with($ref, 'form:')) {
             $ref = substr($ref, 5);
         }
