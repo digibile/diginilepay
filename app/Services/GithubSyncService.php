@@ -180,7 +180,10 @@ final class GithubSyncService
         if (!$cfg['enabled']) throw new \RuntimeException('همگام‌سازی در تنظیمات غیرفعال است.');
         $head = self::branchHead();
         if ($head['sha'] === '') throw new \RuntimeException('شاخه مقصد SHA معتبر ندارد.');
-        $tree = self::request('GET', self::repoPath() . '/git/trees/' . $head['sha'] . '?recursive=1');
+        $commitMeta = self::request('GET', self::repoPath() . '/git/commits/' . $head['sha']);
+        $baseTree = (string) ($commitMeta['tree']['sha'] ?? '');
+        if ($baseTree === '') throw new \\RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
+        $tree = self::request('GET', self::repoPath() . '/git/trees/' . $baseTree . '?recursive=1');
         if (!empty($tree['truncated'])) throw new \RuntimeException('درخت مخزن GitHub ناقص برگشته است؛ اسکن متوقف شد تا مقایسه اشتباه انجام نشود.');
         $remote = [];
         foreach (($tree['tree'] ?? []) as $node) {
@@ -194,7 +197,7 @@ final class GithubSyncService
             $status = $remoteSha === null ? 'new' : ($remoteSha === $sha ? 'same' : 'changed');
             if ($status !== 'same') $items[] = ['path' => $path, 'status' => $status, 'bytes' => strlen($content), 'sha' => $sha];
         }
-        return ['repository' => $cfg['repository'], 'branch' => $cfg['branch'], 'base_sha' => $head['sha'], 'items' => $items, 'local_count' => count($local), 'remote_count' => count($remote), 'skipped_remote_deletions' => true];
+        return ['repository' => $cfg['repository'], 'branch' => $cfg['branch'], 'base_sha' => $head['sha'], 'base_tree' => $baseTree, 'items' => $items, 'local_count' => count($local), 'remote_count' => count($remote), 'skipped_remote_deletions' => true];
     }
 
     public static function publish(array $selected, string $expectedHead, string $message): array
@@ -206,6 +209,9 @@ final class GithubSyncService
         $head = self::branchHead();
         if (!hash_equals($expectedHead, $head['sha'])) throw new \RuntimeException('شاخه GitHub پس از اسکن تغییر کرده است؛ برای جلوگیری از بازنویسی، دوباره اسکن کنید.');
         $local = self::inventory();
+        $commitMeta = self::request('GET', self::repoPath() . '/git/commits/' . $head['sha']);
+        $baseTree = (string) ($commitMeta['tree']['sha'] ?? '');
+        if ($baseTree === '') throw new \\RuntimeException('درخت commit شاخه مقصد قابل خواندن نیست.');
         $scan = self::scan();
         $diff = [];
         foreach ($scan['items'] as $item) $diff[$item['path']] = $item;
@@ -217,7 +223,7 @@ final class GithubSyncService
             $blob = self::request('POST', self::repoPath() . '/git/blobs', ['content' => $local[$path], 'encoding' => 'utf-8']);
             $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'sha' => (string) $blob['sha']];
         }
-        $newTree = self::request('POST', self::repoPath() . '/git/trees', ['base_tree' => $head['sha'], 'tree' => $tree]);
+        $newTree = self::request('POST', self::repoPath() . '/git/trees', ['base_tree' => $baseTree, 'tree' => $tree]);
         $msg = trim($message);
         if ($msg === '') $msg = 'Sync selected server files';
         $msg = mb_substr($msg, 0, 120);
