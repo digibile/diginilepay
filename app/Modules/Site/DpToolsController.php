@@ -86,7 +86,21 @@ final class DpToolsController extends Controller
             $files[] = ['name' => basename($f), 'size' => (int) filesize($f), 'time' => (int) filemtime($f), 'sha256' => $digest];
         }
         usort($files, static fn ($a, $b) => $b['time'] <=> $a['time']);
-        $this->view('dp/backups', ['title' => 'پشتیبان‌گیری', 'files' => $files, 'canManage' => Auth::can('dp.backup.manage')], 'dp');
+        $fullFiles = [];
+        foreach (glob(FullBackupService::dir() . '/full-*.zip') ?: [] as $f) {
+            $sidecar = $f . '.sha256';
+            $digest = '';
+            if (is_file($sidecar) && is_readable($sidecar)) {
+                $parts = preg_split('/\\s+/', trim((string) file_get_contents($sidecar)), 2);
+                $candidate = (string) ($parts[0] ?? '');
+                if (preg_match('/^[a-f0-9]{64}$/i', $candidate)) {
+                    $digest = strtolower($candidate);
+                }
+            }
+            $fullFiles[] = ['name' => basename($f), 'size' => (int) filesize($f), 'time' => (int) filemtime($f), 'sha256' => $digest];
+        }
+        usort($fullFiles, static fn ($a, $b) => $b['time'] <=> $a['time']);
+        $this->view('dp/backups', ['title' => 'پشتیبان‌گیری', 'files' => $files, 'fullFiles' => $fullFiles, 'canManage' => Auth::can('dp.backup.manage')], 'dp');
     }
 
     public function backupRun(): void
@@ -102,6 +116,57 @@ final class DpToolsController extends Controller
             $this->flash('error', 'پشتیبان‌گیری ناموفق بود: ' . $e->getMessage());
         }
         $this->redirect('/m/backups');
+    }
+
+    public function backupFullRun(): void
+    {
+        if (!Auth::can('dp.backup.manage')) {
+            throw new HttpException(403);
+        }
+        try {
+            $r = FullBackupService::run();
+            Audit::log('backup.full_create', 'backup', null, [
+                'file' => basename($r['file']),
+                'files' => $r['files'],
+                'bytes' => $r['bytes'],
+                'sha256' => $r['sha256'],
+                'database_sha256' => $r['database_sha256'],
+            ]);
+            $this->flash('success', 'پشتیبان کامل ساخته و همه‌ی فایل‌های آرشیو بررسی شد: ' . basename($r['file']) . ' (' . number_format($r['files']) . ' فایل، ' . number_format($r['bytes']) . ' بایت، SHA-256: ' . substr($r['sha256'], 0, 16) . '…).');
+        } catch (\\Throwable $e) {
+            $this->flash('error', 'ساخت پشتیبان کامل ناموفق بود: ' . $e->getMessage());
+        }
+        $this->redirect('/m/backups');
+    }
+
+    public function backupFullDownload(): void
+    {
+        if (!Auth::can('dp.backup.manage')) {
+            throw new HttpException(403);
+        }
+        $name = (string) ($_GET['f'] ?? '');
+        if (!preg_match('/^full-\\d{8}-\\d{6}-[a-f0-9]{6}\\.zip$/', $name)) {
+            throw new HttpException(404);
+        }
+        $file = FullBackupService::dir() . '/' . $name;
+        $sidecar = $file . '.sha256';
+        if (!is_file($file) || !is_readable($file) || !is_file($sidecar)) {
+            throw new HttpException(404);
+        }
+        $parts = preg_split('/\\s+/', trim((string) file_get_contents($sidecar)), 2);
+        $expected = (string) ($parts[0] ?? '');
+        $actual = (string) @hash_file('sha256', $file);
+        if (!preg_match('/^[a-f0-9]{64}$/i', $expected) || $actual === '' || !hash_equals(strtolower($expected), strtolower($actual))) {
+            throw new HttpException(404);
+        }
+        Audit::log('backup.full_download', 'backup', null, ['file' => $name, 'sha256' => $actual]);
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        header('Content-Length: ' . filesize($file));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($file);
+        exit;
     }
 
     public function backupDownload(): void
