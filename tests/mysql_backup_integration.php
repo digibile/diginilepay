@@ -87,7 +87,7 @@ try {
         $fullRows = $fullRestore->query('SELECT label, notes FROM backup_probe ORDER BY id')->fetchAll();
         if (count($fullRows) !== 2 || $fullRows[0]['label'] !== "O'Reilly / فارسی"
             || $fullRows[0]['notes'] !== "line one\\nline two" || $fullRows[1]['notes'] !== null) {
-            throw new RuntimeException('Database embedded in full ZIP did not restore to the isolated MariaDB database.');
+            throw new RuntimeException('Database embedded in full ZIP did not restore to the isolated MariaDB database: ' . json_encode($fullRows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
     } finally {
         $zip->close();
