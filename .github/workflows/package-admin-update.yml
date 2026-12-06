@@ -133,8 +133,11 @@ jobs:
           if any("vamcity" in p.lower() or "/legacy/" in p.lower() for p in files):
               raise SystemExit("Legacy/VamCity file detected in DigiBilePay package.")
 
+          notes_path = ROOT / "docs/releases" / f"{version}.json"
+          release_notes = json.loads(notes_path.read_text(encoding="utf-8")) if notes_path.is_file() else {}
           manifest = {
               "name": "DigiBilePay",
+              "release_notes": release_notes,
               "version": version,
               "package_type": "admin-update",
               "format_version": 2,
