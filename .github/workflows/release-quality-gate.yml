@@ -1,0 +1,81 @@
+name: Release 1.0.78 full quality gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - release/1.0.78-full-audit-20261206
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, gd, mbstring, pdo_mysql, pdo_sqlite, sqlite3, zip
+          coverage: none
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Lint every PHP source file
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            php -l "$file" >/dev/null
+            count=$((count + 1))
+          done < <(find . -type f -name '*.php' -not -path './vendor/*' -not -path './storage/*' -print0)
+          echo "PHP_LINT_OK=$count"
+      - name: Check every JavaScript source file
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+            count=$((count + 1))
+          done < <(find public/assets/js -type f -name '*.js' -print0)
+          echo "JS_SYNTAX_OK=$count"
+      - name: Run isolated application and updater test suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in \
+            tests/update-mode-unit.php \
+            tests/update_unit.php \
+            tests/builder_unit.php \
+            tests/dp_modules_unit.php \
+            tests/exchange_unit.php \
+            tests/gateway_new_unit.php \
+            tests/legacy_menu_unit.php \
+            tests/sms_core.php \
+            tests/v1048_unit.php
+          do
+            echo "===== $test ====="
+            php "$test"
+          done
+      - name: Verify release version and release notes are aligned
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q "CURRENT = '1.0.78'" app/Core/Version.php
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("docs/releases/1.0.78.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          required = ("summary", "added", "changed", "fixed", "security", "database", "areas")
+          missing = [key for key in required if not data.get(key)]
+          if missing:
+              raise SystemExit("Release notes missing: " + ", ".join(missing))
+          print("RELEASE_METADATA_OK")
+          PY

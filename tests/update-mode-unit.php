@@ -8,12 +8,15 @@ use App\Services\UpdateService;
 
 $modeCases = [
     ['upgrade', '1.0.76', '1.0.75', true],
+    ['upgrade', '1.0.78', '1.0.77', true],
+    ['upgrade', '1.0.77', '1.0.78', false],
     ['upgrade', '1.0.75', '1.0.75', false],
     ['repair', '1.0.75', '1.0.75', true],
     ['reinstall', '1.0.75', '1.0.75', true],
     ['repair', '1.0.70', '1.0.75', false],
     ['reinstall', '1.0.70', '1.0.75', false],
     ['reconcile', '1.0.70', '1.0.75', true],
+    ['reconcile', '1.0.77', '1.0.78', true],
     ['reconcile', '1.0.75', '1.0.75', true],
     ['reconcile', '1.0.76', '1.0.75', false],
     ['downgrade', '1.0.70', '1.0.75', false],
@@ -43,9 +46,11 @@ $fileCases = [
     ['reconcile', '1.0.70', '1.0.75', 'new', 'apply'],
     ['reconcile', '1.0.70', '1.0.75', 'same', 'skip'],
     ['reconcile', '1.0.70', '1.0.75', 'changed', 'protect'],
+    ['reconcile', '1.0.77', '1.0.78', 'changed', 'protect'],
     ['repair', '1.0.75', '1.0.75', 'changed', 'apply'],
     ['repair', '1.0.75', '1.0.75', 'new', 'apply'],
     ['upgrade', '1.0.76', '1.0.75', 'changed', 'apply'],
+    ['upgrade', '1.0.78', '1.0.77', 'changed', 'apply'],
     ['upgrade', '1.0.76', '1.0.75', 'same', 'skip'],
 ];
 foreach ($fileCases as [$mode, $package, $installed, $status, $expected]) {
