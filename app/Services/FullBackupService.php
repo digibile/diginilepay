@@ -30,6 +30,8 @@ final class FullBackupService
             throw new \RuntimeException('پوشه‌ی پشتیبان کامل قابل ساخت نیست.');
         }
 
+        @chmod($dir, 0750);
+
         $freeBefore = @disk_free_space(BASE_PATH);
         if (is_numeric($freeBefore) && $freeBefore < 67108864) {
             throw new \RuntimeException('فضای آزاد دیسک برای شروع پشتیبان کامل کمتر از ۶۴ مگابایت است.');
