@@ -5,6 +5,7 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
     <div class="card__head"><h2>نصب بسته‌ی به‌روزرسانی (ZIP)</h2></div>
     <div class="card__head"><a class="btn btn--primary btn--sm" href="#upload">بارگذاری به‌روزرسانی جدید</a></div>
     <div class="upd-tools">
+        <a class="btn btn--secondary btn--sm" href="/system-health">وضعیت سرور و سلامت سامانه</a>
         <form method="post" action="/maintenance/clear-cache"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>پاک‌کردن کش</button></form>
         <form method="post" action="/maintenance/sync-assets"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>همگام‌سازی فایل‌های ظاهر</button></form>
         <form method="post" action="/maintenance/verify"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>بررسی سلامت فایل‌های نصب‌شده</button></form>
