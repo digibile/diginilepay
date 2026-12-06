@@ -73,7 +73,9 @@ final class DpToolsController extends Controller
     {
         $files = [];
         foreach (glob(BackupService::dir() . '/backup-*.sql.gz') ?: [] as $f) {
-            $files[] = ['name' => basename($f), 'size' => (int) filesize($f), 'time' => (int) filemtime($f)];
+            $sidecar = $f . '.sha256';
+            $digest = is_file($sidecar) ? trim((string) strtok((string) file_get_contents($sidecar), " \\t")) : '';
+            $files[] = ['name' => basename($f), 'size' => (int) filesize($f), 'time' => (int) filemtime($f), 'sha256' => $digest];
         }
         usort($files, static fn ($a, $b) => $b['time'] <=> $a['time']);
         $this->view('dp/backups', ['title' => 'پشتیبان‌گیری', 'files' => $files, 'canManage' => Auth::can('dp.backup.manage')], 'dp');
@@ -87,7 +89,7 @@ final class DpToolsController extends Controller
         try {
             $r = BackupService::run();
             Audit::log('backup.create', 'backup', null, ['file' => basename($r['file']), 'rows' => $r['rows']]);
-            $this->flash('success', 'پشتیبان ساخته شد: ' . basename($r['file']) . ' (' . $r['tables'] . ' جدول، ' . number_format($r['rows']) . ' ردیف).');
+            $this->flash('success', 'پشتیبان ساخته و آزمون gzip آن تأیید شد: ' . basename($r['file']) . ' (' . $r['tables'] . ' جدول، ' . number_format($r['rows']) . ' ردیف، SHA-256: ' . substr((string) ($r['sha256'] ?? ''), 0, 16) . '…).');
         } catch (\Throwable $e) {
             $this->flash('error', 'پشتیبان‌گیری ناموفق بود: ' . $e->getMessage());
         }
