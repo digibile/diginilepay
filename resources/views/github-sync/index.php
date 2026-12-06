@@ -30,7 +30,7 @@
 <?php if ($scan): ?>
 <section class="card" id="gsync-results">
   <div class="card__head"><div><h2>گزارش اختلاف فایل‌ها</h2><p class="hint"><?= e($scan['repository']) ?> · شاخه <code class="ltr"><?= e($scan['branch']) ?></code></p></div><?= badge(count($scan['items']) . ' فایل نیازمند بررسی', count($scan['items']) ? 'warn' : 'ok') ?></div>
-  <div class="gsync-stats"><div><strong><?= fa(count($scan['items'])) ?></strong><span>فایل جدید یا تغییرکرده</span></div><div><strong><?= fa((int) $scan['local_count']) ?></strong><span>فایل مجاز روی سرور</span></div><div><strong><?= fa((int) $scan['remote_count']) ?></strong><span>فایل در GitHub</span></div></div>
+  <div class="gsync-stats"><div><strong><?= fa(count($scan['items'])) ?></strong><span>جدید یا تغییرکرده روی سرور</span></div><div><strong><?= fa(count($scan['remote_only'] ?? [])) ?></strong><span>فقط در GitHub، بدون حذف</span></div><div><strong><?= fa((int) $scan['local_count']) ?></strong><span>فایل مجاز روی سرور</span></div><div><strong><?= fa((int) $scan['remote_count']) ?></strong><span>فایل در GitHub</span></div></div>
   <?php if (!$scan['items']): ?><div class="notice">اختلافی برای ارسال پیدا نشد؛ فایل‌های مجاز سرور با GitHub یکسان هستند.</div><?php else: ?>
   <form class="form" method="post" action="/github-sync/publish" id="gsync-publish">
     <?= csrf_field() ?><input type="hidden" name="base_sha" value="<?= e($scan['base_sha']) ?>">
@@ -45,6 +45,9 @@
       <button class="btn btn--primary" type="submit" data-keep-label>ارسال فایل‌های انتخاب‌شده به GitHub</button>
     </div>
   </form>
+  <?php endif; ?>
+  <?php if (!empty($scan['remote_only'])): ?>
+    <details class="gsync-remote-only"><summary>فایل‌های مجاز موجود فقط در GitHub (<?= fa(count($scan['remote_only'])) ?>)؛ بدون تغییر باقی می‌مانند</summary><ul><?php foreach ($scan['remote_only'] as $remotePath): ?><li class="ltr"><?= e($remotePath) ?></li><?php endforeach; ?></ul></details>
   <?php endif; ?>
 </section>
 <?php endif; ?>
