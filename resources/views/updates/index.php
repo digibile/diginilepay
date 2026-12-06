@@ -3,6 +3,7 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
 ?>
 <section class="card">
     <div class="card__head"><h2>نصب بسته‌ی به‌روزرسانی (ZIP)</h2></div>
+    <div class="card__head"><a class="btn btn--primary btn--sm" href="#upload">بارگذاری به‌روزرسانی جدید</a></div>
     <div class="upd-tools">
         <form method="post" action="/maintenance/clear-cache"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>پاک‌کردن کش</button></form>
         <form method="post" action="/maintenance/sync-assets"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>همگام‌سازی فایل‌های ظاهر</button></form>
@@ -16,7 +17,7 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
         <li><?= $zipOk ? '✔' : '✖' ?> افزونه‌ی zip در PHP</li>
         <li><?= $writable ? '✔' : '✖' ?> دسترسی نوشتن روی پوشه‌ی <code class="ltr">app</code> و <code class="ltr">storage/updates</code> برای کاربر وب‌سرور</li>
     </ul>
-    <form class="form" method="post" action="/updates/upload" enctype="multipart/form-data" data-upd-chunk="<?= (int) $chunk ?>" data-upd-max="<?= (int) $appMb ?>"><?= csrf_field() ?>
+    <form class="form" id="upload" method="post" action="/updates/upload" enctype="multipart/form-data" data-upd-chunk="<?= (int) $chunk ?>" data-upd-max="<?= (int) $appMb ?>"><?= csrf_field() ?>
         <div class="field"><label for="upd_zip">فایل بسته (حداکثر <?= fa($maxMb) ?> مگابایت)</label><input class="input" id="upd_zip" type="file" name="package" accept=".zip,application/zip" required></div>
         <button class="btn btn--primary" type="submit"<?= $enabled && $zipOk ? '' : ' disabled' ?> data-keep-label>بررسی بسته</button>
         <?php if (!$enabled || !$zipOk): ?><p class="notice notice--warning">دکمه غیرفعال است چون: <?= !$enabled ? 'قابلیت به‌روزرسانی روشن نیست — در فایل <code class="ltr">.env</code> (ریشه‌ی پروژه، با File Manager) خط <code class="ltr">UPDATE_ENABLED=1</code> را بگذارید و ذخیره کنید. ' : '' ?><?= !$zipOk ? 'افزونه‌ی zip در PHP فعال نیست (cPanel ← Select PHP Version). ' : '' ?></p><?php endif; ?>
