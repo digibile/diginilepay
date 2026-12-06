@@ -70,22 +70,48 @@ final class ChecklistService
         if (count($items) > self::MAX_ITEMS) {
             throw new UserError('حداکثر ' . self::MAX_ITEMS . ' مورد مجاز است.');
         }
-        $json = json_encode($items, JSON_UNESCAPED_UNICODE);
         $now = date('Y-m-d H:i:s');
         if ($id > 0) {
-            if (!DB::scalar('SELECT id FROM checklists WHERE id = ? AND company_id = ?', [$id, $cid])) {
+            $existing = DB::one('SELECT scope, items_json FROM checklists WHERE id = ? AND company_id = ?', [$id, $cid]);
+            if (!$existing) {
                 throw new UserError('چک‌لیست یافت نشد.');
             }
+
+            // شناسه‌ی موارد بدون تغییر را حفظ می‌کنیم تا جابه‌جایی/درج یک سطر
+            // وضعیت انجام‌شده‌ی موارد دیگر را به اشتباه منتقل نکند.
+            $oldItems = json_decode((string) $existing['items_json'], true) ?: [];
+            $oldByText = [];
+            foreach ($oldItems as $oldItem) {
+                $text = trim((string) ($oldItem['t'] ?? ''));
+                $oldByText[$text][] = (string) ($oldItem['k'] ?? '');
+            }
+            $seen = [];
+            foreach ($items as &$item) {
+                $text = (string) $item['t'];
+                $occurrence = $seen[$text] ?? 0;
+                $seen[$text] = $occurrence + 1;
+                $previousKey = $oldByText[$text][$occurrence] ?? '';
+                $item['k'] = $previousKey !== '' ? $previousKey : 'n' . bin2hex(random_bytes(8));
+            }
+            unset($item);
+
+            $json = json_encode($items, JSON_UNESCAPED_UNICODE);
             DB::exec('UPDATE checklists SET name=?, scope=?, items_json=?, is_active=?, updated_at=? WHERE id=? AND company_id=?', [$name, $scope, $json, $active ? 1 : 0, $now, $id, $cid]);
-            // موردهایی که دیگر وجود ندارند: پیشرفتشان پاک می‌شود
-            $keys = array_column($items, 'k');
-            foreach (DB::all('SELECT DISTINCT item_key FROM checklist_progress WHERE checklist_id = ?', [$id]) as $p) {
-                if (!in_array($p['item_key'], $keys, true)) {
-                    DB::exec('DELETE FROM checklist_progress WHERE checklist_id = ? AND item_key = ?', [$id, $p['item_key']]);
+
+            // تغییر نوع چک‌لیست مرجع پیشرفت را عوض می‌کند؛ پیشرفت قبلی نباید منتقل شود.
+            if ((string) $existing['scope'] !== $scope) {
+                DB::exec('DELETE FROM checklist_progress WHERE checklist_id = ? AND company_id = ?', [$id, $cid]);
+            } else {
+                $keys = array_column($items, 'k');
+                foreach (DB::all('SELECT DISTINCT item_key FROM checklist_progress WHERE checklist_id = ? AND company_id = ?', [$id, $cid]) as $p) {
+                    if (!in_array($p['item_key'], $keys, true)) {
+                        DB::exec('DELETE FROM checklist_progress WHERE checklist_id = ? AND company_id = ? AND item_key = ?', [$id, $cid, $p['item_key']]);
+                    }
                 }
             }
             return $id;
         }
+        $json = json_encode($items, JSON_UNESCAPED_UNICODE);
         if ((int) DB::scalar('SELECT COUNT(*) FROM checklists WHERE company_id = ?', [$cid]) >= self::MAX_LISTS) {
             throw new UserError('سقف ' . self::MAX_LISTS . ' چک‌لیست پر است.');
         }
