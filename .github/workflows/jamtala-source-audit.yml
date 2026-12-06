@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forbidden="$(git ls-files | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging|development)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?|updates/backup)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak|\.backup)$|\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\.env\.example$|^storage/([^/]+/)*\.htaccess$' || true)"
+          forbidden="$(git ls-files | grep -Ei '(^|/)\.env($|/)|(^|/)\.env\.(local|production|prod|staging|development)($|/)|(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$|(^|/)(backups?|storage/backups?|updates/backup)(/|$)|(\.sql\.(gz|zip)|\.dump|\.bak|\.backup)$|(^|/)[^/]*(backup|dump|export|transfer)[^/]*\.sql$|(^|/)jamtala_[^/]*\.sql$|\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\.env\.example$|^storage/([^/]+/)*\.htaccess$' || true)"
           if [ -n "$forbidden" ]; then
             echo "Forbidden tracked secret or operational archive files found:"
             printf '%s\n' "$forbidden"
