@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   update-package:
@@ -202,3 +202,26 @@ jobs:
             dist/diginilepay-*-update.zip.sha256
           if-no-files-found: error
           retention-days: 30
+
+      # Publish the actual installer ZIP as a Release asset. Actions artifacts
+      # are downloaded as an outer ZIP and must never be uploaded to the updater.
+      - name: Publish direct installer download
+        if: github.ref == 'refs/heads/feature/update-installer-recovery-20261206'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="diginilepay-v${VERSION}-r1"
+          zip="dist/diginilepay-${VERSION}-update.zip"
+          test -s "$zip"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$zip" "$zip.sha256" --clobber
+          else
+            gh release create "$tag" "$zip" "$zip.sha256" \
+              --target "$GITHUB_SHA" \
+              --title "DigiBilePay ${VERSION} - بسته نصب مستقیم" \
+              --notes "فایل ZIP اصلی نصب‌کننده است. همین فایل با پسوند .zip را مستقیماً در پنل به‌روزرسانی بارگذاری کنید؛ فایل ZIP مربوط به Actions artifact را بارگذاری نکنید."
+          fi
+          echo "Direct installer: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/diginilepay-${VERSION}-update.zip"
