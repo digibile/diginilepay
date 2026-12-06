@@ -37,8 +37,8 @@
                         if (!r.ok && !data.error) { data.error = 'خطای HTTP ' + r.status + ' در ' + url; }
                         return data;
                     } catch (e) {
-                        var snippet = String(body || '').replace(/\\s+/g, ' ').replace(/<[^>]*>/g, ' ').trim().slice(0, 180);
-                        var hint = (type.indexOf('text/html') !== -1 || /<\\s*!doctype|<\\s*html/i.test(body))
+                        var snippet = String(body || '').replace(/\s+/g, ' ').replace(/<[^>]*>/g, ' ').trim().slice(0, 180);
+                        var hint = (type.indexOf('text/html') !== -1 || /<\s*!doctype|<\s*html/i.test(body))
                             ? 'سرور به‌جای JSON صفحه HTML برگرداند؛ معمولاً نشست ورود، خطای PHP یا محافظت هاست است.'
                             : 'پاسخ سرور JSON معتبر نیست.';
                         return { ok: false, retryable: r.status === 408 || r.status === 425 || r.status === 429 || r.status >= 500, httpStatus: r.status, error: hint + ' HTTP ' + r.status + '، مسیر: ' + url + (snippet ? '، پاسخ: ' + snippet : '') };
@@ -48,7 +48,7 @@
             .catch(function () { return { ok: false, error: 'ارتباط با سرور قطع شد؛ اتصال اینترنت را بررسی کنید.', net: true }; })
             .then(function (j) {
                 if (!j.ok && (j.net || j.retryable) && tries > 1) {
-                    var attempt = 4 - tries;
+                    var attempt = 3 - tries;
                     var wait = Math.min(8000, 1000 * Math.pow(2, attempt));
                     say('پاسخ موقت سرور دریافت نشد؛ تلاش مجدد ' + (attempt + 1) + ' از 3…', false);
                     return new Promise(function (res) { setTimeout(res, wait); }).then(function () { return post(url, fd, tries - 1); });
