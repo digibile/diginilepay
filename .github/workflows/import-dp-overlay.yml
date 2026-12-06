@@ -42,8 +42,8 @@ jobs:
           # The first four pieces are in stream order. The five tail chunks were
           # staged independently; identify their correct order by the XZ CRC.
           found = None
-          for tail in itertools.permutations(parts[4:]):
-              candidate = "".join(parts[:4]) + "".join(tail)
+          for tail in itertools.permutations(parts[1:]):
+              candidate = parts[0] + "".join(tail)
               try:
                   raw = base64.b64decode(candidate, validate=True)
                   lzma.decompress(raw)
