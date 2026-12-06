@@ -153,31 +153,62 @@ final class GithubSyncService
             throw new \RuntimeException('فایل موقت دریافت بسته ساخته نشد.');
         }
         $url = self::API . self::repoPath() . '/releases/assets/' . (int) $asset['id'];
-        $ch = curl_init($url);
         $headers = [
             'Accept: application/octet-stream',
             'Authorization: Bearer ' . $cfg['token'],
             'X-GitHub-Api-Version: 2022-11-28',
             'User-Agent: DigiNilePay-Release-Downloader',
         ];
+        $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_FILE => $handle,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_CONNECTTIMEOUT => 15,
-            CURLOPT_TIMEOUT => 600,
+            CURLOPT_TIMEOUT => 60,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 5,
-            CURLOPT_NOPROGRESS => false,
-            CURLOPT_XFERINFOFUNCTION => static function ($curl, $downloadTotal, $downloaded, $uploadTotal, $uploaded): int {
-                return $downloaded > 3 * 1024 * 1024 * 1024 ? 1 : 0;
-            },
+            CURLOPT_FOLLOWLOCATION => false,
         ]);
         $ok = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $redirect = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
         $error = curl_error($ch);
         curl_close($ch);
+
+        // توکن فقط به api.github.com ارسال می‌شود؛ URL امضاشده‌ی CDN بدون Authorization دریافت می‌شود.
+        if (in_array($status, [301, 302, 303, 307, 308], true) && $redirect !== '') {
+            $parts = parse_url($redirect);
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            if (($parts['scheme'] ?? '') !== 'https'
+                || !in_array($host, ['release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
+                fclose($handle);
+                @unlink($file);
+                throw new \RuntimeException('مقصد تغییرمسیر دانلود GitHub معتبر نیست؛ درخواست برای حفاظت از توکن متوقف شد.');
+            }
+            fclose($handle);
+            $handle = @fopen($file, 'wb');
+            if (!$handle) {
+                @unlink($file);
+                throw new \RuntimeException('فایل مقصد برای دریافت بسته باز نشد.');
+            }
+            $download = curl_init($redirect);
+            curl_setopt_array($download, [
+                CURLOPT_FILE => $handle,
+                CURLOPT_CONNECTTIMEOUT => 15,
+                CURLOPT_TIMEOUT => 600,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_NOPROGRESS => false,
+                CURLOPT_XFERINFOFUNCTION => static function ($curl, $downloadTotal, $downloaded, $uploadTotal, $uploaded): int {
+                    return $downloaded > 3 * 1024 * 1024 * 1024 ? 1 : 0;
+                },
+            ]);
+            $ok = curl_exec($download);
+            $status = (int) curl_getinfo($download, CURLINFO_HTTP_CODE);
+            $error = curl_error($download);
+            curl_close($download);
+        }
         fclose($handle);
         if ($ok === false || $status < 200 || $status >= 300 || !is_file($file) || filesize($file) < 100) {
             @unlink($file);
