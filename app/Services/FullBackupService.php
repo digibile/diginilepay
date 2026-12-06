@@ -86,7 +86,7 @@ final class FullBackupService
                 throw new \RuntimeException('افزودن پشتیبان دیتابیس به آرشیو کامل ناموفق بود.');
             }
             if (!$zip->setCompressionName('database/database.sql.gz', ZipArchive::CM_STORE)) {
-                throw new \\RuntimeException('تنظیم حالت ذخیره‌ی پشتیبان دیتابیس در ZIP ناموفق بود.');
+                throw new \RuntimeException('تنظیم حالت ذخیره‌ی پشتیبان دیتابیس در ZIP ناموفق بود.');
             }
             $entries[] = ['path' => 'database/database.sql.gz', 'bytes' => (int) filesize($database['file']), 'sha256' => $dbSha];
             $totalBytes += (int) filesize($database['file']);
