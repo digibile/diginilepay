@@ -23,3 +23,13 @@
 .upd-review-confirm{display:grid;grid-template-columns:auto minmax(170px,1fr) auto minmax(190px,1.2fr);align-items:center;gap:8px 12px}.upd-review-confirm label{font-size:.82rem;font-weight:700}.upd-review-confirm .input{min-width:0;width:100%}
 .upd-review-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}.upd-review-actions .btn{min-height:42px}
 @media(max-width:680px){.upd-review-backdrop{padding:0;align-items:end}.upd-review-modal{max-height:96dvh;border-radius:18px 18px 0 0}.upd-review-head,.upd-review-body{padding-inline:16px}.upd-review-footer{padding-inline:16px}.upd-review-confirm{grid-template-columns:1fr;gap:6px}.upd-review-confirm label:not(:first-child){margin-top:5px}.upd-review-actions{display:grid;grid-template-columns:1fr 1.5fr}.upd-review-actions .btn{justify-content:center}}
+
+
+/* مرکز سلامت سرور */
+.pg-updates .health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.pg-updates .health-meter{padding:14px;border:1px solid var(--c-line);border-radius:14px;background:var(--c-card-2,var(--c-primary-l));min-width:0}
+.pg-updates .health-meter strong{display:block;margin-bottom:6px}
+.pg-updates .health-meter p{margin:4px 0;font-weight:700}
+.pg-updates .health-meter progress{width:100%;height:9px;margin-top:8px}
+.pg-updates .health-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pg-updates .health-status .badge{white-space:nowrap}
