@@ -69,6 +69,7 @@ final class Permissions
             'سیاست اعتباری' => ['credit.policy' => 'تعیین سیاست اعتباری (سقف تعداد، تأخیر مجاز، ضامن)', 'credit.approve' => 'تأیید یا رد افزایش سقف اعتبار (تأییدکننده‌ی دوم)', 'approvals.decide' => 'تأیید یا رد مسدودسازی مشتری و تسویه‌ی بزرگ (تأییدکننده‌ی دوم)', 'documents.review' => 'بررسی، تأیید یا رد مدارک مشتری', 'contracts.manage' => 'مدیریت قالب نسخه‌دار قرارداد تسهیلات'],
             'پشتیبانی' => ['tickets.view' => 'مشاهده تیکت‌ها', 'tickets.manage' => 'ایجاد، پاسخ و بستن تیکت'],
             'مرجوعی' => ['orders.refund' => 'لغو و بازپرداخت سفارش'],
+            'ماژول‌های دیجی‌پی' => ['dp.view' => 'مشاهده‌ی واریزها، استعلام‌ها، انتقال‌ها، کارت‌ها و ماژول‌های عملیات سازمانی', 'dp.manage' => 'ثبت، ویرایش و تغییر وضعیت در ماژول‌های دیجی‌پی و عملیات سازمانی', 'dp.backup.manage' => 'ساخت و دریافت نسخه‌ی پشتیبان کامل پایگاه داده (فقط مدیر ارشد)'],
             'وصول' => ['collections.view' => 'مشاهده میز وصول', 'collections.manage' => 'ثبت پیگیری، قول پرداخت و بستن پرونده', 'collections.assign' => 'تخصیص پرونده به کارشناس'],
         ];
     }
@@ -89,7 +90,7 @@ final class Permissions
     {
         $all = self::all();
         return [
-            'company_admin' => ['مدیر شرکت', array_values(array_diff($all, ['companies.manage', 'system.update']))],
+            'company_admin' => ['مدیر شرکت', array_values(array_diff($all, ['companies.manage', 'system.update', 'dp.backup.manage']))],
             'lending_manager' => ['مدیر تسهیلات', [
                 'dashboard.view', 'ai.use', 'customers.view', 'customers.manage', 'wallet.topup', 'wallet.withdraw', 'wallet.lock', 'plans.view', 'plans.manage',
                 'loans.view', 'loans.create', 'loans.decide', 'documents.review', 'installments.view', 'merchants.view', 'products.view',
@@ -100,12 +101,12 @@ final class Permissions
             ]],
             'accountant' => ['حسابدار', [
                 'dashboard.view', 'ai.use', 'customers.view', 'merchants.view', 'orders.view', 'loans.view', 'installments.view',
-                'settlements.manage', 'accounting.view', 'accounting.post', 'reports.view',
+                'settlements.manage', 'accounting.view', 'accounting.post', 'reports.view', 'dp.view', 'dp.manage',
             ]],
             'auditor' => ['حسابرس', [
                 'dashboard.view', 'companies.view', 'users.view', 'roles.view', 'customers.view', 'plans.view',
                 'loans.view', 'installments.view', 'merchants.view', 'products.view', 'orders.view',
-                'accounting.view', 'reports.view', 'audit.view',
+                'accounting.view', 'reports.view', 'audit.view', 'dp.view',
             ]],
         ];
     }

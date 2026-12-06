@@ -22,6 +22,12 @@ final class DataExchange
     /** @return array<string,array{label:string,perm:string,key:string,cols:list<array{0:string,1:string,2:bool,3:string,4:list<string>,5:string}>}> ستون: [کلید، عنوان، اجباری، نوع، نمونه‌ها، راهنما] */
     public static function entities(): array
     {
+        return self::core() + ModuleDefs::exchangeEntities();
+    }
+
+    /** @return array<string,array<string,mixed>> */
+    private static function core(): array
+    {
         return [
             'customers' => ['label' => 'مشتریان', 'perm' => 'customers.manage', 'key' => 'کد ملی', 'cols' => [
                 ['national_code', 'کد ملی', true, 'text', ['0012345678', '0499370899'], '۱۰ رقم؛ صفر ابتدایی حفظ می‌شود'],
@@ -86,6 +92,10 @@ final class DataExchange
     /** خروجی کامل داده‌ها (همان ستون‌های فایل نمونه؛ قابل درون‌ریزی دوباره). صفحه‌صفحه از دیتابیس خوانده می‌شود تا حافظه پر نشود. @return \Generator<int,list<string>> */
     public static function export(string $entity, int $cid): \Generator
     {
+        if (isset(self::entities()[$entity]['module'])) {
+            yield from ModuleDefs::exportRows(ModuleDefs::get(self::entities()[$entity]['module']) ?? [], $cid);
+            return;
+        }
         $last = 0;
         $st = static fn ($v, $on = 'active') => (string) $v === $on ? 'فعال' : 'غیرفعال';
         while (true) {
@@ -224,6 +234,10 @@ final class DataExchange
     private static function state(string $entity, int $cid): array
     {
         $st = ['seen' => []];
+        if (isset(self::entities()[$entity]['module'])) {
+            $def = ModuleDefs::get(self::entities()[$entity]['module']) ?? [];
+            return ['seen' => [], 'mod' => $def, 'cache' => [], 'db' => ModuleDefs::existingKeys($def, $cid)];
+        }
         match ($entity) {
             'customers' => $st['db'] = array_flip(array_column(DB::all('SELECT national_code FROM customers WHERE company_id = ?', [$cid]), 'national_code')),
             'loan-plans' => $st['db'] = array_flip(array_map(static fn ($r) => mb_strtolower($r['name']) . '|' . $r['months'], DB::all('SELECT name, months FROM loan_plans WHERE company_id = ?', [$cid]))),
@@ -280,6 +294,20 @@ final class DataExchange
     /** @return array{0:?array,1:list<string>,2:bool} [داده، خطاها، از قبل موجود] */
     private static function validate(string $entity, \Closure $get, array &$st, int $cid, int $line): array
     {
+        if (isset($st['mod'])) {
+            [$d, $errs] = ModuleDefs::clean($st['mod'], $get, $cid, $st['cache']);
+            if ($errs) {
+                return [null, $errs, false];
+            }
+            if (!empty($st['mod']['unique'])) {
+                $k = mb_strtolower((string) $d[$st['mod']['unique']]);
+                if (isset($st['db'][$k]) || isset($st['seen'][$k])) {
+                    return [null, [], true];
+                }
+                $st['seen'][$k] = true;
+            }
+            return [$d, [], false];
+        }
         $errs = [];
         $ok = true;
         $name = static fn (string $v): string => trim((string) preg_replace('/\s+/u', ' ', str_replace(['ي', 'ك'], ['ی', 'ک'], $v)));
@@ -457,6 +485,10 @@ final class DataExchange
         return (int) DB::tx(static function () use ($entity, $cid, $batch): int {
             $now = date('Y-m-d H:i:s');
             foreach ($batch as $d) {
+                if (isset(self::entities()[$entity]['module'])) {
+                    ModuleDefs::insertRow(ModuleDefs::get(self::entities()[$entity]['module']) ?? [], $cid, $d, \App\Core\Auth::id());
+                    continue;
+                }
                 switch ($entity) {
                     case 'customers':
                         $pending = $d['credit_limit'] > 0 && LimitRequestService::needsApproval($cid, 0, (int) $d['credit_limit']);
