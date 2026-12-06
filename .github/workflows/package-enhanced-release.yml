@@ -20,12 +20,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forbidden="$(git ls-files | grep -Ei '(^|/)\\.env($|/)|(^|/)\\.env\\.(local|production|prod|staging|development)($|/)|(^|/)(id_rsa|id_ed25519|.*\\.(pem|key|p12|pfx))$|(^|/)(backups?|backup|updates/backup)(/|$)|(\\.sql\\.(gz|zip)|\\.dump|\\.bak|\\.backup)$|(^|/)[^/]*(backup|dump|export|transfer)[^/]*\\.sql$|(^|/)jamtala_[^/]*\\.sql$|\\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\\.env\\.example$|^storage/([^/]+/)*\\.htaccess$' || true)"
-          if [ -n "$forbidden" ]; then
-            echo "Refusing to package tracked secrets or operational archives:"
-            printf '%s\\n' "$forbidden"
-            exit 1
-          fi
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          patterns = [
+              re.compile(r"(^|/)\.env($|/)", re.I),
+              re.compile(r"(^|/)\.env\.(local|production|prod|staging|development)($|/)", re.I),
+              re.compile(r"(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$", re.I),
+              re.compile(r"(^|/)(backups?|backup|updates/backup)(/|$)", re.I),
+              re.compile(r"(^|/)[^/]*(backup|dump|export|transfer)[^/]*\.sql$", re.I),
+              re.compile(r"(^|/)jamtala_[^/]*\.sql$", re.I),
+          ]
+          suffixes = (".sql.gz", ".sql.zip", ".dump", ".bak", ".backup",
+                      ".zip", ".7z", ".rar", ".tar", ".tar.gz", ".tgz", ".gz")
+          forbidden = []
+          for path in filter(None, tracked):
+              if path.endswith("/.htaccess") and path.startswith("storage/"):
+                  continue
+              if path.endswith(".env.example"):
+                  continue
+              if any(p.search(path) for p in patterns) or path.lower().endswith(suffixes):
+                  forbidden.append(path)
+          if forbidden:
+              print("Refusing to package tracked secrets or operational archives:")
+              print("\n".join(forbidden))
+              sys.exit(1)
+          print("Tracked-file security preflight passed.")
+          PY
       - name: Prepare clean deployment tree
         shell: bash
         run: |
@@ -35,7 +56,7 @@ jobs:
           git archive HEAD | tar -x -C "$STAGE"
 
           # Never package runtime secrets or user-generated data.
-          find "$STAGE" -type f \\( -name '.env' -o -name '.env.*' \\) ! -name '.env.example' -delete
+          find "$STAGE" -type f -name '.env*' ! -name '.env.example' -delete
           rm -rf "$STAGE/storage/logs" "$STAGE/storage/uploads" "$STAGE/storage/backups" "$STAGE/storage/updates" "$STAGE/storage/voice"
 
           # Keep the application files at the ZIP root for cPanel extraction.
@@ -50,12 +71,28 @@ jobs:
           fi
           unzip -Z1 "$OUT" | grep -Eq '(^|/)index.php$'
 
-          packaged_forbidden="$(unzip -Z1 "$OUT" | grep -Ei '(^|/)\\.env($|/)|(^|/)\\.env\\.(local|production|prod|staging|development)($|/)|(^|/)(backups?|backup|updates/backup)(/|$)|(\\.sql\\.(gz|zip)|\\.dump|\\.bak|\\.backup)$|(^|/)[^/]*(backup|dump|export|transfer)[^/]*\\.sql$|(^|/)jamtala_[^/]*\\.sql$|\\.(zip|7z|rar|tar|tgz|gz)$' | grep -Ev '(^|/)\\.env\\.example$' || true)"
-          if [ -n "$packaged_forbidden" ]; then
-            echo "Deployment ZIP contains forbidden entries:"
-            printf '%s\\n' "$packaged_forbidden"
-            exit 1
-          fi
+          python3 - "$OUT" <<'PY'
+          import pathlib, re, sys, zipfile
+          archive = zipfile.ZipFile(sys.argv[1])
+          patterns = [
+              re.compile(r"(^|/)\.env($|/)", re.I),
+              re.compile(r"(^|/)\.env\.(local|production|prod|staging|development)($|/)", re.I),
+              re.compile(r"(^|/)(backups?|backup|updates/backup)(/|$)", re.I),
+              re.compile(r"(^|/)[^/]*(backup|dump|export|transfer)[^/]*\.sql$", re.I),
+              re.compile(r"(^|/)jamtala_[^/]*\.sql$", re.I),
+          ]
+          suffixes = (".sql.gz", ".sql.zip", ".dump", ".bak", ".backup",
+                      ".zip", ".7z", ".rar", ".tar", ".tar.gz", ".tgz", ".gz")
+          forbidden = []
+          for name in archive.namelist():
+              if name.endswith(".env.example"):
+                  continue
+              if any(p.search(name) for p in patterns) or name.lower().endswith(suffixes):
+                  forbidden.append(name)
+          if forbidden:
+              raise SystemExit("Deployment ZIP contains forbidden entries:\n" + "\n".join(forbidden))
+          print("Final deployment ZIP security validation passed.")
+          PY
           echo "Packaged $FILE_COUNT verified entries:"
           ls -lh "$OUT"
       - name: Upload deployment ZIP
