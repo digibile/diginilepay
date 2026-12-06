@@ -24,6 +24,11 @@ id_ed25519
 **/updates/backup/
 
 # Database exports and backup formats
+*backup*.sql
+*dump*.sql
+*export*.sql
+*transfer*.sql
+jamtala_*.sql
 *.sql.gz
 *.sql.zip
 *.dump
