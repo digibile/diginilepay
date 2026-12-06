@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - release/1.0.79-full-audit-20261206
+      - feat/1.0.80-complete-admin-update-center
   workflow_dispatch:
 
 permissions:
