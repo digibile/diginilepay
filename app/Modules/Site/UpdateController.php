@@ -36,6 +36,41 @@ final class UpdateController extends Controller
         ], 'updates');
     }
 
+    /**
+     * دریافت آخرین بسته رسمی، کنترل امضا و هش، سپس نمایش پیش‌نمایش.
+     * اجرای فایل‌ها و مهاجرت‌های پایگاه داده فقط پس از تأیید جداگانه در صفحه بازبینی انجام می‌شود.
+     */
+    public function latest(): void
+    {
+        $this->guard();
+        try {
+            $r = UpdateService::fetchLatestRelease();
+            $pendingMigrations = count($r['inspection']['migrations'] ?? []);
+            Audit::log('update.latest.fetch', 'system', null, [
+                'ok' => true,
+                'version' => $r['version'],
+                'tag' => $r['tag'],
+                'source_commit' => $r['source_commit'],
+                'sha256' => $r['sha256'],
+                'asset_size' => $r['asset_size'],
+                'pending_migrations' => $pendingMigrations,
+            ]);
+            $this->flash(
+                'success',
+                'انتشار رسمی نسخه ' . $r['version'] . ' دریافت شد؛ SHA-256 و امضای بسته تأیید شدند. '
+                . 'مهاجرت‌های پایگاه داده در انتظار: ' . $pendingMigrations . '. تغییرات را بازبینی و سپس جداگانه تأیید کنید.'
+            );
+            $this->redirect('/updates/review?t=' . rawurlencode($r['token']));
+        } catch (\Throwable $e) {
+            Audit::log('update.latest.fetch', 'system', null, [
+                'ok' => false,
+                'error' => mb_substr($e->getMessage(), 0, 300),
+            ]);
+            $this->flash('error', 'دریافت یا بررسی آخرین انتشار انجام نشد: ' . $e->getMessage());
+            $this->redirect('/updates');
+        }
+    }
+
     public function upload(): void
     {
         $this->guard();
