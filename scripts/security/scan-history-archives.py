@@ -56,6 +56,12 @@ def safe_relative(name: str) -> pathlib.PurePosixPath:
     return p
 
 
+def scan_relative(name: str) -> pathlib.PurePosixPath:
+    rel = safe_relative(name)
+    parts = ["dotfile_" + part[1:] if part.startswith(".") else part for part in rel.parts]
+    return pathlib.PurePosixPath(*parts)
+
+
 def inside(base: pathlib.Path, target: pathlib.Path) -> pathlib.Path:
     base_real = base.resolve()
     target_real = target.resolve()
@@ -111,7 +117,7 @@ def expand_file(src: pathlib.Path, dest: pathlib.Path, budget: Budget, depth: in
                 if mode == 0o120000:
                     budget.skipped_links += 1
                     continue
-                rel = safe_relative(info.filename)
+                rel = scan_relative(info.filename)
                 if rel in seen:
                     raise ScanError("Duplicate archive path rejected")
                 seen.add(rel)
@@ -133,7 +139,7 @@ def expand_file(src: pathlib.Path, dest: pathlib.Path, budget: Budget, depth: in
                 if not member.isfile():
                     budget.skipped_links += 1
                     continue
-                rel = safe_relative(member.name)
+                rel = scan_relative(member.name)
                 if rel in seen:
                     raise ScanError("Duplicate archive path rejected")
                 seen.add(rel)
