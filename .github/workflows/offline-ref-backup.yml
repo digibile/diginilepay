@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --force --prune origin \
-            '+refs/heads/*:refs/heads/*' \
+            '+refs/heads/*:refs/remotes/backup/*' \
             '+refs/tags/*:refs/tags/*'
 
       - name: Create and verify complete Git bundle
@@ -33,7 +33,7 @@ jobs:
           EXPECTED_TAGS: '25'
         run: |
           set -euo pipefail
-          actual_branches="$(git for-each-ref --format='%(refname)' refs/heads | wc -l | tr -d ' ')"
+          actual_branches="$(git for-each-ref --format='%(refname)' refs/remotes/backup | wc -l | tr -d ' ')"
           actual_tags="$(git for-each-ref --format='%(refname)' refs/tags | wc -l | tr -d ' ')"
           printf 'branches=%s expected=%s\ntags=%s expected=%s\n' \
             "$actual_branches" "$EXPECTED_BRANCHES" "$actual_tags" "$EXPECTED_TAGS"
@@ -41,7 +41,7 @@ jobs:
           test "$actual_tags" = "$EXPECTED_TAGS"
 
           mkdir -p backup-output
-          git for-each-ref --format='%(refname) %(objectname)' refs/heads refs/tags \
+          git for-each-ref --format='%(refname) %(objectname)' refs/remotes/backup refs/tags \
             | sort > backup-output/refs-manifest.txt
           git rev-parse HEAD > backup-output/checked-out-commit.txt
 
