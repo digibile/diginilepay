@@ -161,6 +161,10 @@ final class UpdateService
             throw new \RuntimeException('افزونه cURL برای دریافت انتشار رسمی فعال نیست.');
         }
 
+        if (!self::signingRequired()) {
+            throw new \RuntimeException('برای دریافت خودکار انتشار رسمی، ابتدا UPDATE_SIGNING_KEY معتبر با حداقل ۳۲ نویسه در تنظیمات سرور لازم است.');
+        }
+
         $api = 'https://api.github.com/repos/digibile/diginilepay/releases/latest';
         $ch = curl_init($api);
         curl_setopt_array($ch, [
@@ -194,6 +198,9 @@ final class UpdateService
             throw new \RuntimeException('برچسب آخرین انتشار با الگوی نسخه رسمی DigiNilePay مطابقت ندارد.');
         }
         $version = $vm[1];
+        if (version_compare($version, \App\Core\Version::CURRENT) < 0) {
+            throw new \RuntimeException('آخرین انتشار GitHub از نسخه نصب‌شده قدیمی‌تر است؛ برای جلوگیری از بازگشت ناخواسته متوقف شد.');
+        }
         $assets = is_array($release['assets'] ?? null) ? $release['assets'] : [];
         $zipName = 'diginilepay-' . $version . '-update.zip';
         $sumName = $zipName . '.sha256';
