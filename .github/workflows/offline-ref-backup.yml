@@ -1,0 +1,70 @@
+name: Offline Git ref backup
+
+on:
+  push:
+    branches:
+      - security/history-audit-v1.0.81
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout and fetch complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch every branch and tag explicitly
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --force --prune origin \
+            '+refs/heads/*:refs/remotes/backup/*' \
+            '+refs/tags/*:refs/tags/*'
+
+      - name: Create and verify complete Git bundle
+        shell: bash
+        env:
+          EXPECTED_BRANCHES: '31'
+          EXPECTED_TAGS: '25'
+        run: |
+          set -euo pipefail
+          actual_branches="$(git for-each-ref --format='%(refname)' refs/remotes/backup | wc -l | tr -d ' ')"
+          actual_tags="$(git for-each-ref --format='%(refname)' refs/tags | wc -l | tr -d ' ')"
+          printf 'branches=%s expected=%s\ntags=%s expected=%s\n' \
+            "$actual_branches" "$EXPECTED_BRANCHES" "$actual_tags" "$EXPECTED_TAGS"
+          test "$actual_branches" = "$EXPECTED_BRANCHES"
+          test "$actual_tags" = "$EXPECTED_TAGS"
+
+          mkdir -p backup-output
+          git for-each-ref --format='%(refname) %(objectname)' refs/remotes/backup refs/tags \
+            | sort > backup-output/refs-manifest.txt
+          git rev-parse HEAD > backup-output/checked-out-commit.txt
+
+          git bundle create backup-output/diginilepay-all-refs.bundle --all
+          git bundle verify backup-output/diginilepay-all-refs.bundle
+          git bundle list-heads backup-output/diginilepay-all-refs.bundle \
+            > backup-output/bundle-heads.txt
+
+          git fsck --full --no-reflogs --strict
+          (
+            cd backup-output
+            sha256sum diginilepay-all-refs.bundle refs-manifest.txt \
+              checked-out-commit.txt bundle-heads.txt > SHA256SUMS
+          )
+          cat backup-output/SHA256SUMS
+          printf 'Verified branch refs: %s\nVerified tag refs: %s\n' \
+            "$actual_branches" "$actual_tags" > backup-output/VERIFICATION.txt
+          echo 'Bundle verification completed. Store a downloaded copy outside GitHub before any history rewrite.'
+
+      - name: Upload verified offline-backup bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: diginilepay-offline-all-refs-backup
+          path: backup-output/
+          if-no-files-found: error
+          retention-days: 30

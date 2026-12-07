@@ -67,9 +67,11 @@ jobs:
           (cd "$STAGE" && zip -qr "$OUT" .)
           unzip -tq "$OUT"
 
-          FILE_COUNT="$(unzip -Z1 "$OUT" | wc -l)"
+          ENTRY_COUNT="$(unzip -Z1 "$OUT" | wc -l)"
+          FILE_COUNT="$(unzip -Z1 "$OUT" | awk '! /\/$/ { count++ } END { print count+0 }')"
+          DIR_COUNT="$((ENTRY_COUNT - FILE_COUNT))"
           if [ "$FILE_COUNT" -lt 100 ]; then
-            echo "Archive is unexpectedly small ($FILE_COUNT entries)." >&2
+            echo "Archive is unexpectedly small ($FILE_COUNT files; $DIR_COUNT directories; $ENTRY_COUNT total entries)." >&2
             exit 1
           fi
           unzip -Z1 "$OUT" | grep -Eq '(^|/)index.php$'
@@ -96,7 +98,7 @@ jobs:
               raise SystemExit("Deployment ZIP contains forbidden entries:\n" + "\n".join(forbidden))
           print("Final deployment ZIP security validation passed.")
           PY
-          echo "Packaged $FILE_COUNT verified entries:"
+          echo "Packaged $FILE_COUNT files and $DIR_COUNT directories ($ENTRY_COUNT total entries):"
           ls -lh "$OUT"
       - name: Upload deployment ZIP
         uses: actions/upload-artifact@v4
