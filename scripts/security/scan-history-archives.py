@@ -49,7 +49,7 @@ class Budget:
 
 def safe_relative(name: str) -> pathlib.PurePosixPath:
     p = pathlib.PurePosixPath(name.replace("\\", "/"))
-    if "\\x00" in name or p.is_absolute() or not p.parts or any(x in ("", ".", "..") for x in p.parts):
+    if "\x00" in name or p.is_absolute() or not p.parts or any(x in ("", ".", "..") for x in p.parts):
         raise ScanError("Unsafe archive path rejected")
     if p.parts[0].endswith(":"):
         raise ScanError("Drive-qualified archive path rejected")
@@ -89,7 +89,7 @@ def is_archive(path: pathlib.Path) -> bool:
         if zipfile.is_zipfile(path) or tarfile.is_tarfile(path):
             return True
         with path.open("rb") as stream:
-            return stream.read(2) == b"\\x1f\\x8b"
+            return stream.read(2) == b"\x1f\x8b"
     except (OSError, tarfile.TarError):
         return False
 
@@ -149,7 +149,7 @@ def expand_file(src: pathlib.Path, dest: pathlib.Path, budget: Budget, depth: in
 
     with src.open("rb") as probe:
         magic = probe.read(2)
-    if magic == b"\\x1f\\x8b":
+    if magic == b"\x1f\x8b":
         budget.archives += 1
         name = src.name[:-3] if src.name.lower().endswith(".gz") else src.name + ".decompressed"
         target = inside(dest, dest / name)
