@@ -10,6 +10,17 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
         <form method="post" action="/maintenance/verify"><?= csrf_field() ?><button class="btn btn--ghost btn--sm" type="submit" data-keep-label>بررسی سلامت فایل‌های نصب‌شده</button></form>
     </div>
     <p class="notice">نسخه‌ی نصب‌شده: <strong class="ltr"><?= e($curVersion ?? '') ?></strong> — بسته پس از بررسی برای ارتقا، تعمیر، نصب مجدد یا بازگشت کنترل‌شده قابل اجراست.</p>
+    <div class="notice notice--info">
+        <strong>انتشار رسمی و به‌روزرسانی پایگاه داده</strong>
+        <p>آخرین انتشار پایدار مخزن رسمی دریافت می‌شود؛ امضای دیجیتال، SHA-256، نسخه و فایل‌های بسته بررسی می‌شوند. سپس فهرست فایل‌ها و مهاجرت‌های ثبت‌نشده پایگاه داده نمایش داده می‌شود. هیچ تغییری تا تأیید نهایی شما اعمال نخواهد شد.</p>
+        <form method="post" action="/updates/latest">
+            <?= csrf_field() ?>
+            <button class="btn btn--primary" type="submit"<?= $enabled && $zipOk && $signed ? '' : ' disabled' ?> data-keep-label>به‌روزرسانی پایگاه داده و اعمال آخرین نسخه</button>
+        </form>
+        <?php if (!$signed): ?><p class="hint">برای فعال‌شدن این عملیات، UPDATE_SIGNING_KEY معتبر با حداقل ۳۲ نویسه باید در تنظیمات امن سرور تنظیم شود؛ دریافت بسته بدون امضای معتبر مجاز نیست.</p><?php endif; ?>
+        <?php if (!$enabled): ?><p class="hint">قابلیت به‌روزرسانی پنل خاموش است؛ UPDATE_ENABLED=1 لازم است.</p><?php endif; ?>
+        <?php if (!$zipOk): ?><p class="hint">افزونه ZIP در PHP فعال نیست.</p><?php endif; ?>
+    </div>
     <p>هر قابلیت یا اصلاح تازه‌ای که ساخته شود به‌صورت یک فایل ZIP تحویل می‌شود. آن را اینجا آپلود می‌کنید؛ سامانه ابتدا بسته را بررسی می‌کند (امضا، هش، نحو PHP، مسیرهای مجاز)، فهرست تغییرات را نشان می‌دهد و نوع عملیات را از شما می‌گیرد. پیش از تغییر، از فایل‌ها و دیتابیس پشتیبان گرفته می‌شود؛ مهاجرت‌های جدید اجرا می‌شوند و در صورت خطا فایل‌های برنامه خودکار بازگردانی می‌شوند. لاگ کامل هر نصب پایین همین صفحه می‌ماند.</p>
     <ul class="upd-check">
         <li><?= $enabled ? '✔' : '✖' ?> فعال‌سازی: <code class="ltr">UPDATE_ENABLED=1</code> در فایل <code class="ltr">.env</code></li>

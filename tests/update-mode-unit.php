@@ -96,4 +96,21 @@ foreach ($safetyCases as [$path, $contents, $expected]) {
         throw new RuntimeException("Migration safety failed: {$path}");
     }
 }
-echo 'Incremental updater policy OK: ' . count($modeCases) . ' mode cases, ' . count($fileCases) . ' file cases, ' . count($safetyCases) . " SQL safety cases.\n";
+$releaseHash = str_repeat('a', 64);
+$releaseCases = [
+    ['tag: official version parsed', \App\Services\UpdateService::releaseVersionFromTag('diginilepay-v1.0.80-build-230') === '1.0.80'],
+    ['tag: malformed tag rejected', \App\Services\UpdateService::releaseVersionFromTag('v1.0.80') === null],
+    ['tag: unexpected repository prefix rejected', \App\Services\UpdateService::releaseVersionFromTag('other-v1.0.80-build-230') === null],
+    ['checksum: standard sha256sum format parsed', \App\Services\UpdateService::checksumFromText($releaseHash . '  diginilepay-1.0.80-update.zip') === $releaseHash],
+    ['checksum: bare hash parsed', \App\Services\UpdateService::checksumFromText($releaseHash) === $releaseHash],
+    ['checksum: malformed hash rejected', \App\Services\UpdateService::checksumFromText('not-a-checksum') === null],
+    ['asset URL: official release ZIP accepted', \App\Services\UpdateService::isOfficialReleaseAssetUrl('https://github.com/digibile/diginilepay/releases/download/diginilepay-v1.0.80-build-230/diginilepay-1.0.80-update.zip')],
+    ['asset URL: official checksum accepted', \App\Services\UpdateService::isOfficialReleaseAssetUrl('https://github.com/digibile/diginilepay/releases/download/diginilepay-v1.0.80-build-230/diginilepay-1.0.80-update.zip.sha256')],
+    ['asset URL: external host rejected', !\App\Services\UpdateService::isOfficialReleaseAssetUrl('https://evil.example/digibile/diginilepay/releases/download/diginilepay-v1.0.80-build-230/diginilepay-1.0.80-update.zip')],
+    ['asset URL: userinfo spoof rejected', !\App\Services\UpdateService::isOfficialReleaseAssetUrl('https://github.com@evil.example/digibile/diginilepay/releases/download/diginilepay-v1.0.80-build-230/diginilepay-1.0.80-update.zip')],
+    ['asset URL: query string rejected', !\App\Services\UpdateService::isOfficialReleaseAssetUrl('https://github.com/digibile/diginilepay/releases/download/diginilepay-v1.0.80-build-230/diginilepay-1.0.80-update.zip?x=1')],
+];
+foreach ($releaseCases as [$name, $ok]) {
+    if (!$ok) throw new RuntimeException("Official release validation failed: {$name}");
+}
+echo 'Incremental updater policy OK: ' . count($modeCases) . ' mode cases, ' . count($fileCases) . ' file cases, ' . count($safetyCases) . ' SQL safety cases, ' . count($releaseCases) . " official release cases.\n";
