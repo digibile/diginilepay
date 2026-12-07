@@ -43,7 +43,7 @@ jobs:
           ]
           suffixes = (".sql.gz", ".sql.zip", ".dump", ".bak", ".backup", ".zip", ".7z", ".rar", ".tar", ".tgz", ".gz")
           bad = sorted(p for p in paths if not p.endswith(".env.example") and not (p.startswith("storage/") and p.endswith("/.htaccess")) and (any(rx.search(p) for rx in patterns) or p.lower().endswith(suffixes)))
-          with open("/tmp/sensitive-path-audit.txt", "w", encoding="utf-8") as report:
+          with open("sensitive-path-audit.txt", "w", encoding="utf-8") as report:
               report.write("Historical sensitive/operational path findings\n")
               report.write(f"Distinct paths scanned: {len(paths)}\n")
               report.write(f"Findings: {len(bad)}\n\n")
@@ -79,11 +79,11 @@ jobs:
           gitleaks git --redact --exit-code 2 --report-format sarif --report-path gitleaks-results.sarif --log-opts="--all"
 
       - name: Upload restricted historical filename findings
-        if: always() && steps.checkout.outcome == 'success' && hashFiles('/tmp/sensitive-path-audit.txt') != ''
+        if: always() && steps.checkout.outcome == 'success' && hashFiles('sensitive-path-audit.txt') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: restricted-sensitive-path-audit
-          path: /tmp/sensitive-path-audit.txt
+          name: sensitive-path-audit
+          path: sensitive-path-audit.txt
           if-no-files-found: ignore
           retention-days: 3
 
