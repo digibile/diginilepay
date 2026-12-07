@@ -22,6 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Audit sensitive filenames across every fetched Git ref
         id: filename_audit
         continue-on-error: true
@@ -29,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import re, subprocess, sys
+          import hashlib, re, subprocess, sys
           raw = subprocess.check_output(["git", "log", "--all", "--format=", "--name-only", "-z"])
           paths = {p.decode("utf-8", "replace") for p in raw.split(b"\0") if p}
           patterns = [
@@ -41,22 +42,60 @@ jobs:
               re.compile(r"(^|/)jamtala_[^/]*\.sql$", re.I),
           ]
           suffixes = (".sql.gz", ".sql.zip", ".dump", ".bak", ".backup", ".zip", ".7z", ".rar", ".tar", ".tgz", ".gz")
-          bad = [p for p in paths if not p.endswith(".env.example") and not (p.startswith("storage/") and p.endswith("/.htaccess")) and (any(rx.search(p) for rx in patterns) or p.lower().endswith(suffixes))]
+          bad = sorted(p for p in paths if not p.endswith(".env.example") and not (p.startswith("storage/") and p.endswith("/.htaccess")) and (any(rx.search(p) for rx in patterns) or p.lower().endswith(suffixes)))
+          with open("/tmp/sensitive-path-audit.txt", "w", encoding="utf-8") as report:
+              report.write("Historical sensitive/operational path findings\n")
+              report.write(f"Distinct paths scanned: {len(paths)}\n")
+              report.write(f"Findings: {len(bad)}\n\n")
+              for item in bad:
+                  report.write(item + "\n")
           if bad:
-              print(f"Historical sensitive/operational filenames found in Git history: {len(bad)} path(s).")
-              print("Path names are intentionally suppressed; inspect the protected audit artifact before remediation.")
+              print(f"Historical sensitive/operational filenames found: {len(bad)} path(s).")
+              print("Exact paths are available only in the restricted workflow artifact.")
               sys.exit(1)
           print(f"Historical filename audit passed across {len(paths)} distinct paths.")
           PY
-      - name: Scan all Git history for leaked credentials (redacted)
+
+      - name: Install pinned Gitleaks
         if: always() && steps.checkout.outcome == 'success'
+        id: install_gitleaks
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="8.24.3"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan every fetched Git ref for leaked credentials
+        if: always() && steps.checkout.outcome == 'success' && steps.install_gitleaks.outcome == 'success'
         id: gitleaks
         continue-on-error: true
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_REDACT: "true"
-          GITLEAKS_LOG_OPTS: "--all"
+        shell: bash
+        run: |
+          set -euo pipefail
+          gitleaks git --redact --exit-code 2 --report-format sarif --report-path gitleaks-results.sarif --log-opts="--all"
+
+      - name: Upload restricted historical filename findings
+        if: always() && steps.checkout.outcome == 'success' && hashFiles('/tmp/sensitive-path-audit.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: restricted-sensitive-path-audit
+          path: /tmp/sensitive-path-audit.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload redacted Gitleaks report
+        if: always() && hashFiles('gitleaks-results.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-full-history-results
+          path: gitleaks-results.sarif
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Set up PHP
         if: always() && steps.checkout.outcome == 'success'
         id: setup_php
@@ -66,6 +105,7 @@ jobs:
           php-version: '8.3'
           extensions: curl, gd, mbstring, pdo_mysql, zip
           coverage: none
+
       - name: Reject tracked secrets, database exports and archives
         if: always() && steps.checkout.outcome == 'success'
         id: tracked_audit
@@ -85,6 +125,7 @@ jobs:
           git check-ignore -q --no-index .env.production
           git check-ignore -q --no-index storage/backups/example.sql.gz
           echo "Tracked-file and ignore-policy security checks passed."
+
       - name: Lint integrated application PHP and JavaScript
         if: always() && steps.checkout.outcome == 'success' && steps.setup_php.outcome == 'success'
         id: app_lint
@@ -113,15 +154,15 @@ jobs:
           CHECKOUT: ${{ steps.checkout.outcome }}
           FILENAMES: ${{ steps.filename_audit.outcome }}
           GITLEAKS: ${{ steps.gitleaks.outcome }}
+          GITLEAKS_INSTALL: ${{ steps.install_gitleaks.outcome }}
           PHP_SETUP: ${{ steps.setup_php.outcome }}
           TRACKED_FILES: ${{ steps.tracked_audit.outcome }}
           APP_LINT: ${{ steps.app_lint.outcome }}
         shell: bash
         run: |
           set -euo pipefail
-          printf 'checkout=%s filenames=%s gitleaks=%s php_setup=%s tracked_files=%s app_lint=%s\\n' \\
-            "$CHECKOUT" "$FILENAMES" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"
-          for result in "$CHECKOUT" "$FILENAMES" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"; do
+          printf 'checkout=%s filenames=%s gitleaks_install=%s gitleaks=%s php_setup=%s tracked_files=%s app_lint=%s\n' "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"
+          for result in "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"; do
             if [ "$result" != "success" ]; then
               echo "Security audit failed: at least one independent check did not pass."
               exit 1
