@@ -146,6 +146,37 @@ final class UpdateService
         return strlen(self::key()) >= 32;
     }
 
+    /** استخراج نسخه فقط از برچسب رسمی انتشار. */
+    public static function releaseVersionFromTag(string $tag): ?string
+    {
+        return preg_match('/^diginilepay-v(\d+\.\d+\.\d+)-build-\d+$/', $tag, $m) ? $m[1] : null;
+    }
+
+    /** خواندن SHA-256 از فایل checksum با یا بدون نام فایل. */
+    public static function checksumFromText(string $text): ?string
+    {
+        return preg_match('/^([a-f0-9]{64})(?:\s+[* ]?.*)?$/i', trim($text), $m)
+            ? strtolower($m[1])
+            : null;
+    }
+
+    /** فقط URL مستقیم asset از صفحه انتشار رسمی همین مخزن مجاز است. */
+    public static function isOfficialReleaseAssetUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts)
+            || ($parts['scheme'] ?? '') !== 'https'
+            || strtolower((string) ($parts['host'] ?? '')) !== 'github.com'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['query']) || isset($parts['fragment'])) {
+            return false;
+        }
+        return (bool) preg_match(
+            '#^/digibile/diginilepay/releases/download/diginilepay-v\d+\.\d+\.\d+-build-\d+/diginilepay-\d+\.\d+\.\d+-update\.zip(?:\.sha256)?$#',
+            (string) ($parts['path'] ?? '')
+        );
+    }
+
     /**
      * دریافت آخرین انتشار رسمی GitHub، کنترل SHA-256 و بررسی بسته بدون نصب.
      * این متد فقط بسته را به pending منتقل می‌کند؛ نصب همچنان به تأیید جداگانه مدیر نیاز دارد.
@@ -194,10 +225,10 @@ final class UpdateService
         }
 
         $tag = (string) ($release['tag_name'] ?? '');
-        if (!preg_match('/^diginilepay-v(\d+\.\d+\.\d+)-build-\d+$/', $tag, $vm)) {
+        $version = self::releaseVersionFromTag($tag);
+        if ($version === null) {
             throw new \RuntimeException('برچسب آخرین انتشار با الگوی نسخه رسمی DigiNilePay مطابقت ندارد.');
         }
-        $version = $vm[1];
         if (version_compare($version, \App\Core\Version::CURRENT) < 0) {
             throw new \RuntimeException('آخرین انتشار GitHub از نسخه نصب‌شده قدیمی‌تر است؛ برای جلوگیری از بازگشت ناخواسته متوقف شد.');
         }
@@ -216,10 +247,7 @@ final class UpdateService
         $assetUrl = (string) ($zipAsset['browser_download_url'] ?? '');
         $sumUrl = (string) ($sumAsset['browser_download_url'] ?? '');
         foreach ([$assetUrl, $sumUrl] as $url) {
-            $parts = parse_url($url);
-            if (($parts['scheme'] ?? '') !== 'https'
-                || strtolower((string) ($parts['host'] ?? '')) !== 'github.com'
-                || !str_starts_with((string) ($parts['path'] ?? ''), '/digibile/diginilepay/releases/download/')) {
+            if (!self::isOfficialReleaseAssetUrl($url)) {
                 throw new \RuntimeException('نشانی فایل انتشار خارج از مخزن رسمی است؛ دریافت متوقف شد.');
             }
         }
@@ -278,11 +306,11 @@ final class UpdateService
 
         try {
             $download($sumUrl, $sumPath, 2048);
-            $sumText = trim((string) @file_get_contents($sumPath));
-            if (!preg_match('/^([a-f0-9]{64})(?:\s+[* ]?.*)?$/i', $sumText, $sm)) {
+            $sumText = (string) @file_get_contents($sumPath);
+            $expected = self::checksumFromText($sumText);
+            if ($expected === null) {
                 throw new \RuntimeException('فایل SHA-256 انتشار قالب معتبر ندارد.');
             }
-            $expected = strtolower($sm[1]);
             if ($expectedDigest !== '' && !hash_equals(substr($expectedDigest, 7), $expected)) {
                 throw new \RuntimeException('هش فایل checksum با متادیتای GitHub یکسان نیست.');
             }
