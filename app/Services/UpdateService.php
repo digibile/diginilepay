@@ -146,6 +146,182 @@ final class UpdateService
         return strlen(self::key()) >= 32;
     }
 
+    /**
+     * دریافت آخرین انتشار رسمی GitHub، کنترل SHA-256 و بررسی بسته بدون نصب.
+     * این متد فقط بسته را به pending منتقل می‌کند؛ نصب همچنان به تأیید جداگانه مدیر نیاز دارد.
+     *
+     * @return array{ok:bool,token:string,version:string,tag:string,source_commit:string,sha256:string,asset_size:int,inspection:array}
+     */
+    public static function fetchLatestRelease(): array
+    {
+        if (!self::enabled()) {
+            throw new \RuntimeException('به‌روزرسانی از پنل غیرفعال است (UPDATE_ENABLED=1).');
+        }
+        if (!function_exists('curl_init')) {
+            throw new \RuntimeException('افزونه cURL برای دریافت انتشار رسمی فعال نیست.');
+        }
+
+        $api = 'https://api.github.com/repos/digibile/diginilepay/releases/latest';
+        $ch = curl_init($api);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPGET => true,
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/vnd.github+json',
+                'X-GitHub-Api-Version: 2022-11-28',
+                'User-Agent: DigiNilePay-Official-Updater',
+            ],
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_FOLLOWLOCATION => false,
+        ]);
+        $body = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if (!is_string($body) || $status !== 200 || strlen($body) > 2 * 1024 * 1024) {
+            throw new \RuntimeException('دریافت اطلاعات آخرین انتشار GitHub ناموفق بود (HTTP ' . $status . '). ' . ($error !== '' ? $error : ''));
+        }
+        $release = json_decode($body, true);
+        if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+            throw new \RuntimeException('پاسخ انتشار رسمی نامعتبر است یا انتشار آزمایشی/پیش‌نویس است.');
+        }
+
+        $tag = (string) ($release['tag_name'] ?? '');
+        if (!preg_match('/^diginilepay-v(\d+\.\d+\.\d+)-build-\d+$/', $tag, $vm)) {
+            throw new \RuntimeException('برچسب آخرین انتشار با الگوی نسخه رسمی DigiNilePay مطابقت ندارد.');
+        }
+        $version = $vm[1];
+        $assets = is_array($release['assets'] ?? null) ? $release['assets'] : [];
+        $zipName = 'diginilepay-' . $version . '-update.zip';
+        $sumName = $zipName . '.sha256';
+        $zipAsset = null;
+        $sumAsset = null;
+        foreach ($assets as $asset) {
+            if (($asset['name'] ?? '') === $zipName) $zipAsset = $asset;
+            if (($asset['name'] ?? '') === $sumName) $sumAsset = $asset;
+        }
+        if (!is_array($zipAsset) || !is_array($sumAsset)) {
+            throw new \RuntimeException('بسته نصب مستقیم یا فایل SHA-256 در آخرین انتشار پیدا نشد.');
+        }
+        $assetUrl = (string) ($zipAsset['browser_download_url'] ?? '');
+        $sumUrl = (string) ($sumAsset['browser_download_url'] ?? '');
+        foreach ([$assetUrl, $sumUrl] as $url) {
+            $parts = parse_url($url);
+            if (($parts['scheme'] ?? '') !== 'https'
+                || strtolower((string) ($parts['host'] ?? '')) !== 'github.com'
+                || !str_starts_with((string) ($parts['path'] ?? ''), '/digibile/diginilepay/releases/download/')) {
+                throw new \RuntimeException('نشانی فایل انتشار خارج از مخزن رسمی است؛ دریافت متوقف شد.');
+            }
+        }
+
+        $size = (int) ($zipAsset['size'] ?? 0);
+        if ($size < 100 || $size > self::maxZip()) {
+            throw new \RuntimeException('حجم بسته انتشار از سقف مجاز این سرور بیشتر است.');
+        }
+        $expectedDigest = strtolower((string) ($zipAsset['digest'] ?? ''));
+        if ($expectedDigest !== '' && !preg_match('/^sha256:[a-f0-9]{64}$/', $expectedDigest)) {
+            throw new \RuntimeException('قالب هش ثبت‌شده برای فایل انتشار معتبر نیست.');
+        }
+
+        $id = bin2hex(random_bytes(12));
+        $zipPath = self::dir('pending') . '/latest-' . $id . '.zip';
+        $sumPath = self::dir('pending') . '/latest-' . $id . '.sha256';
+        $download = static function (string $url, string $path, int $limit): int {
+            $fp = @fopen($path, 'wb');
+            if (!$fp) throw new \RuntimeException('ساخت فایل موقت دریافت انتشار ممکن نشد.');
+            $written = 0;
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_FILE => $fp,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 4,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_CONNECTTIMEOUT => 20,
+                CURLOPT_TIMEOUT => 300,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_USERAGENT => 'DigiNilePay-Official-Updater',
+                CURLOPT_WRITEFUNCTION => static function ($curl, string $data) use ($fp, &$written, $limit): int {
+                    $length = strlen($data);
+                    if ($written + $length > $limit) return 0;
+                    $n = fwrite($fp, $data);
+                    if ($n === false) return 0;
+                    $written += $n;
+                    return $n;
+                },
+            ]);
+            $ok = curl_exec($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $effective = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+            $host = strtolower((string) parse_url($effective, PHP_URL_HOST));
+            $error = curl_error($ch);
+            curl_close($ch);
+            fclose($fp);
+            if ($ok !== true || $status !== 200
+                || !in_array($host, ['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
+                @unlink($path);
+                throw new \RuntimeException('دریافت امن فایل انتشار ناموفق بود (HTTP ' . $status . '). ' . ($error !== '' ? $error : ''));
+            }
+            return $written;
+        };
+
+        try {
+            $download($sumUrl, $sumPath, 2048);
+            $sumText = trim((string) @file_get_contents($sumPath));
+            if (!preg_match('/^([a-f0-9]{64})(?:\s+[* ]?.*)?$/i', $sumText, $sm)) {
+                throw new \RuntimeException('فایل SHA-256 انتشار قالب معتبر ندارد.');
+            }
+            $expected = strtolower($sm[1]);
+            if ($expectedDigest !== '' && !hash_equals(substr($expectedDigest, 7), $expected)) {
+                throw new \RuntimeException('هش فایل checksum با متادیتای GitHub یکسان نیست.');
+            }
+
+            $downloaded = $download($assetUrl, $zipPath, self::maxZip());
+            if ($downloaded !== $size || (int) @filesize($zipPath) !== $size) {
+                throw new \RuntimeException('اندازه بسته دریافت‌شده با اندازه ثبت‌شده در GitHub مطابقت ندارد.');
+            }
+            $actual = strtolower((string) @hash_file('sha256', $zipPath));
+            if ($actual === '' || !hash_equals($expected, $actual)) {
+                throw new \RuntimeException('SHA-256 بسته با فایل checksum انتشار مطابقت ندارد.');
+            }
+
+            $inspection = self::inspect($zipPath);
+            if (empty($inspection['ok'])) {
+                throw new \RuntimeException('اعتبارسنجی بسته آخرین انتشار ناموفق بود: ' . implode(' | ', array_slice($inspection['errors'] ?? [], 0, 8)));
+            }
+            $manifestVersion = (string) ($inspection['manifest']['version'] ?? '');
+            $sourceCommit = strtolower((string) ($inspection['manifest']['source_commit'] ?? ''));
+            $targetCommit = strtolower((string) ($release['target_commitish'] ?? ''));
+            if ($manifestVersion !== $version || !preg_match('/^[a-f0-9]{40}$/', $sourceCommit)) {
+                $pending = self::pendingPath((string) ($inspection['token'] ?? ''));
+                if ($pending) @unlink($pending);
+                throw new \RuntimeException('نسخه یا شناسه commit داخل بسته با انتشار رسمی قابل تطبیق نیست.');
+            }
+            if (preg_match('/^[a-f0-9]{40}$/', $targetCommit) && !hash_equals($targetCommit, $sourceCommit)) {
+                $pending = self::pendingPath((string) ($inspection['token'] ?? ''));
+                if ($pending) @unlink($pending);
+                throw new \RuntimeException('commit داخل بسته با commit مقصد انتشار GitHub یکسان نیست.');
+            }
+            return [
+                'ok' => true,
+                'token' => (string) $inspection['token'],
+                'version' => $version,
+                'tag' => $tag,
+                'source_commit' => $sourceCommit,
+                'sha256' => $actual,
+                'asset_size' => $size,
+                'inspection' => $inspection,
+            ];
+        } finally {
+            @unlink($zipPath);
+            @unlink($sumPath);
+        }
+    }
+
     public static function dir(string $sub = ''): string
     {
         $d = BASE_PATH . '/storage/updates' . ($sub !== '' ? '/' . $sub : '');
