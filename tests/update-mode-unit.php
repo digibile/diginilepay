@@ -113,4 +113,4 @@ $releaseCases = [
 foreach ($releaseCases as [$name, $ok]) {
     if (!$ok) throw new RuntimeException("Official release validation failed: {$name}");
 }
-echo 'Incremental updater policy OK: ' . count($modeCases) . ' mode cases, ' . count($fileCases) . ' file cases, ' . count($safetyCases) . " SQL safety cases, ' . count($releaseCases) . ' official release cases.\n";
+echo 'Incremental updater policy OK: ' . count($modeCases) . ' mode cases, ' . count($fileCases) . ' file cases, ' . count($safetyCases) . ' SQL safety cases, ' . count($releaseCases) . " official release cases.\n";
