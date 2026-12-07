@@ -78,6 +78,26 @@ jobs:
           set -euo pipefail
           gitleaks git --redact --exit-code 2 --report-format sarif --report-path gitleaks-results.sarif --log-opts="--all"
 
+      - name: Safely expand historical archives and scan embedded files
+        if: always() && steps.checkout.outcome == 'success' && steps.install_gitleaks.outcome == 'success'
+        id: archive_scan
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/security/scan-history-archives.py
+          python3 scripts/security/scan-history-archives.py --output-dir /tmp/diginilepay-archive-scan
+          gitleaks dir --redact --exit-code 2 --report-format sarif --report-path gitleaks-archive-results.sarif /tmp/diginilepay-archive-scan
+
+      - name: Upload redacted embedded-archive Gitleaks report
+        if: always() && hashFiles('gitleaks-archive-results.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-embedded-archive-results
+          path: gitleaks-archive-results.sarif
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Upload restricted historical filename findings
         if: always() && steps.checkout.outcome == 'success' && hashFiles('sensitive-path-audit.txt') != ''
         uses: actions/upload-artifact@v4
@@ -158,11 +178,12 @@ jobs:
           PHP_SETUP: ${{ steps.setup_php.outcome }}
           TRACKED_FILES: ${{ steps.tracked_audit.outcome }}
           APP_LINT: ${{ steps.app_lint.outcome }}
+          ARCHIVE_SCAN: ${{ steps.archive_scan.outcome }}
         shell: bash
         run: |
           set -euo pipefail
           printf 'checkout=%s filenames=%s gitleaks_install=%s gitleaks=%s php_setup=%s tracked_files=%s app_lint=%s\n' "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"
-          for result in "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"; do
+          for result in "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT" "$ARCHIVE_SCAN"; do
             if [ "$result" != "success" ]; then
               echo "Security audit failed: at least one independent check did not pass."
               exit 1
