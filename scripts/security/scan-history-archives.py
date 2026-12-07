@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import pathlib
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -58,7 +59,13 @@ def safe_relative(name: str) -> pathlib.PurePosixPath:
 
 def scan_relative(name: str) -> pathlib.PurePosixPath:
     rel = safe_relative(name)
-    parts = ["dotfile_" + part[1:] if part.startswith(".") else part for part in rel.parts]
+    parts = []
+    for part in rel.parts:
+        if part.startswith("."):
+            part = "dotfile_" + part[1:]
+            if "." not in part:
+                part += ".txt"
+        parts.append(part)
     return pathlib.PurePosixPath(*parts)
 
 
@@ -205,11 +212,32 @@ def main() -> int:
             dest = output / (oid + "-" + pathlib.Path(name).name.replace("/", "_"))
             expand_file(raw_path, dest, budget)
 
+    env_findings = []
+    sensitive_key = re.compile(r"(?:^APP_KEY$|PASS(?:WORD)?|TOKEN|SECRET|API_KEY|PRIVATE_KEY|SIGNING_KEY|MERCHANT_ID|AUTH)", re.I)
+    for env_file in output.rglob("dotfile_env.txt"):
+        try:
+            env_text = env_file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise ScanError("Unable to read extracted environment file")
+        for line in env_text.splitlines():
+            value = line.strip()
+            if not value or value.startswith(("#", ";")) or "=" not in value:
+                continue
+            key, secret_value = value.split("=", 1)
+            key = key.strip()
+            secret_value = secret_value.strip().strip(chr(34) + chr(39))
+            if key and secret_value and sensitive_key.search(key):
+                env_findings.append((str(env_file.relative_to(output)), key))
+    if env_findings:
+        report = output / "embedded-env-findings.txt"
+        report.write_text("\\n".join(f"archive_file={p} key={k}" for p, k in env_findings) + "\\n", encoding="utf-8")
+
     print(f"Historical archives discovered: {len(archive_blobs)}")
     print(f"Nested archives expanded: {budget.archives}")
     print(f"Files made available for secret scanning: {budget.files}")
     print(f"Total expanded bytes: {budget.bytes}")
     print(f"Links/special entries safely skipped: {budget.skipped_links}")
+    print(f"Non-empty sensitive environment assignments found: {len(env_findings)} (values withheld)")
     return 0
 
 
