@@ -27,7 +27,7 @@ DB::exec("DELETE FROM schema_migrations WHERE version = ?", ['105_persistent_upd
 Migrator::run(BASE_PATH . '/database/migrations', ['105_persistent_update_release_archive.sql']);
 check('migration 105: backfill is idempotent', DB::scalar("SELECT json_extract(release_notes_json, '$.source_commit') FROM system_updates WHERE id = ?", [$legacyUpdateId]) === $backfilledCommit);
 // سیاست reconcile: فقط فایل‌های غایب، هرگز migration بسته‌ی قدیمی را اجرا نکن.
-const $policyVersion = \\App\\Core\\Version::CURRENT;
+$policyVersion = \\App\\Core\\Version::CURRENT;
 check('version policy: reconcile never runs migrations from an older package', !U::shouldRunMigrations('reconcile', '1.0.0', $policyVersion));
 check('version policy: newer upgrade still runs migrations', U::shouldRunMigrations('upgrade', '999.0.0', $policyVersion));
 // مسیرهای مجاز
