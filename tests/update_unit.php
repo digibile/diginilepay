@@ -97,7 +97,8 @@ check('rollback: removes new file, status rolled_back', $rb['ok'] && !is_file(BA
 check('rollback: release ZIP remains downloadable after rollback', is_file($releaseArchive) && hash_equals($releaseHash, (string) hash_file('sha256', $releaseArchive)));
 // سقف آپلود
 check('limits: ini sizes parse (K/M/G/unlimited)', U::iniBytes('512K') === 524288 && U::iniBytes('64M') === 67108864 && U::iniBytes('1G') === 1073741824 && U::iniBytes('-1') === PHP_INT_MAX && U::iniBytes('0') === PHP_INT_MAX);
-check('limits: default app cap is 3000MB and effective limit never exceeds PHP or app cap', U::maxZip() === 3000 * 1024 * 1024 && U::effectiveLimit() <= U::maxZip() && U::effectiveLimit() <= U::phpLimit());
+check('limits: default app cap is 5000MB and chunked total is independent of PHP request cap', U::maxZip() === 5000 * 1024 * 1024 && U::effectiveLimit() === U::maxZip());
+check('limits: per-file memory caps are enforced', U::MAX_ENTRY_BYTES === 128 * 1024 * 1024 && U::MAX_CODE_ENTRY_BYTES === 16 * 1024 * 1024);
 check('limits: chunk size is positive, <= 2MB and below the PHP limit', U::chunkBytes() >= 128 * 1024 && U::chunkBytes() <= 2 * 1024 * 1024 && (U::phpLimit() >= PHP_INT_MAX / 2 || U::chunkBytes() < U::phpLimit()));
 check('chunk plan: exact count and final partial chunk', U::expectedChunkCount(2500, 1000) === 3 && U::expectedChunkSize(2500, 1000, 2) === 500);
 check('chunk plan: invalid index and count rejected', U::expectedChunkSize(2500, 1000, 3) === 0 && U::validChunkPlan(2500, 1000, 3) && !U::validChunkPlan(2500, 1000, 4));
@@ -107,6 +108,8 @@ $lf = U::dir() . '/limits.json'; $lbak = is_file($lf) ? file_get_contents($lf) :
 check('limits save: out-of-range values are rejected', !U::saveLimits(['max_mb' => '9999', 'php_upload_mb' => '64', 'memory_mb' => '512', 'exec_s' => '300'])['ok'] && !U::saveLimits(['max_mb' => 'x', 'php_upload_mb' => '64', 'memory_mb' => '512', 'exec_s' => '300'])['ok']);
 $sv = U::saveLimits(['max_mb' => '١٢٠٠', 'php_upload_mb' => '64', 'memory_mb' => '1024', 'exec_s' => '600']);
 check('limits save: valid values (Persian digits ok) are saved, app cap changes at once', $sv['ok'] && U::maxZip() === 1200 * 1024 * 1024 && U::limitsEffective()['php_upload_mb'] === 64);
+$sv5 = U::saveLimits(['max_mb' => '5000', 'php_upload_mb' => '64', 'memory_mb' => '1024', 'exec_s' => '600']);
+check('limits save: 5000MB total package cap is accepted without requiring 5000MB PHP uploads', $sv5['ok'] && U::maxZip() === 5000 * 1024 * 1024 && U::chunkBytes() <= 2 * 1024 * 1024);
 $ini = (string) @file_get_contents(BASE_PATH . '/public/.user.ini');
 check('limits save: .user.ini written with upload/post/memory/time values', str_contains($ini, 'upload_max_filesize = 64M') && str_contains($ini, 'post_max_size = 72M') && str_contains($ini, 'memory_limit = 1024M') && str_contains($ini, 'max_execution_time = 600'));
 foreach ($bak as $f => $c) { if ($c === null) { @unlink($f); } else { file_put_contents($f, $c); } }

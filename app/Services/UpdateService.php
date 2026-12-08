@@ -20,16 +20,16 @@ use App\Core\UserError;
  */
 final class UpdateService
 {
-    public const MAX_ZIP = 3000 * 1024 * 1024;
+    public const MAX_ZIP = 5000 * 1024 * 1024;
 
-    /** سقف حجم بسته در برنامه: پیش‌فرض ۳۰۰۰ مگابایت؛ با UPDATE_MAX_MB در .env قابل تغییر است (حداکثر ۳۰۰۰). آپلود تکه‌ای به سقف PHP وابسته نیست. */
+    /** سقف حجم بسته در برنامه: پیش‌فرض ۵۰۰۰ مگابایت؛ با UPDATE_MAX_MB در .env قابل تغییر است (حداکثر ۵۰۰۰). آپلود تکه‌ای به سقف PHP وابسته نیست. */
     public static function maxZip(): int
     {
-        $mb = (int) (self::limits()['max_mb'] ?? Env::get('UPDATE_MAX_MB', '3000'));
-        return ($mb >= 1 ? min($mb, 3000) : 3000) * 1024 * 1024;
+        $mb = (int) (self::limits()['max_mb'] ?? Env::get('UPDATE_MAX_MB', '5000'));
+        return ($mb >= 1 ? min($mb, 5000) : 5000) * 1024 * 1024;
     }
 
-    public const LIMIT_DEFAULTS = ['max_mb' => 3000, 'php_upload_mb' => 256, 'memory_mb' => 512, 'exec_s' => 300];
+    public const LIMIT_DEFAULTS = ['max_mb' => 5000, 'php_upload_mb' => 256, 'memory_mb' => 512, 'exec_s' => 300];
 
     /** تنظیمات حجم که از پنل ذخیره شده (storage/updates/limits.json) @return array<string,int> */
     public static function limits(): array
@@ -48,7 +48,7 @@ final class UpdateService
     /** @param array<string,mixed> $in @return array{ok:bool,errors:list<string>,written:list<string>} اعتبارسنجی + ذخیره + نوشتن .user.ini */
     public static function saveLimits(array $in): array
     {
-        $rng = ['max_mb' => [1, 3000, 'سقف بسته‌ی بروزرسانی'], 'php_upload_mb' => [1, 4096, 'سقف آپلود PHP'], 'memory_mb' => [128, 4096, 'حافظه‌ی PHP'], 'exec_s' => [30, 3600, 'زمان اجرا (ثانیه)']];
+        $rng = ['max_mb' => [1, 5000, 'سقف بسته‌ی بروزرسانی'], 'php_upload_mb' => [1, 4096, 'سقف آپلود PHP'], 'memory_mb' => [128, 4096, 'حافظه‌ی PHP'], 'exec_s' => [30, 3600, 'زمان اجرا (ثانیه)']];
         $v = [];
         $errors = [];
         foreach ($rng as $k => [$lo, $hi, $label]) {
@@ -144,9 +144,12 @@ final class UpdateService
     /** سقف مؤثر آپلود = کمینه‌ی سقف برنامه و سقف PHP (بایت) */
     public static function effectiveLimit(): int
     {
-        return min(self::maxZip(), self::phpLimit());
+        return self::maxZip();
     }
-    public const MAX_UNPACKED = 3000 * 1024 * 1024;
+    public const MAX_UNPACKED = 5000 * 1024 * 1024;
+    // Per-entry caps keep ZipArchive reads below PHP memory limits while allowing a 5GB multi-file package.
+    public const MAX_ENTRY_BYTES = 128 * 1024 * 1024;
+    public const MAX_CODE_ENTRY_BYTES = 16 * 1024 * 1024;
     public const MAX_FILES = 2000;
     private const ROOTS = ['app/', 'resources/', 'routes/', 'public/assets/', 'database/migrations/', 'bin/', 'tests/', 'docs/'];
     private const EXACT = ['README.md', 'DEPLOY.md', 'CHANGELOG.md'];
@@ -548,6 +551,11 @@ final class UpdateService
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $st = $zip->statIndex($i);
                 $n = (string) ($st['name'] ?? '');
+                $entryBytes = (int) ($st['size'] ?? 0);
+                if ($entryBytes > self::MAX_ENTRY_BYTES) {
+                    $res['errors'][] = 'اندازه‌ی یک فایل داخل بسته از سقف ۱۲۸ مگابایت بیشتر است: ' . self::safe($n);
+                    continue;
+                }
                 if (isset($seenEntries[$n])) {
                     $res['errors'][] = 'ورودی تکراری در ZIP مجاز نیست: ' . self::safe($n);
                     continue;
@@ -556,7 +564,7 @@ final class UpdateService
                 if (str_ends_with($n, '/')) {
                     continue;
                 }
-                $unpacked += (int) ($st['size'] ?? 0);
+                $unpacked += $entryBytes;
                 $opsys = 0;
                 $attributes = 0;
                 if ($zip->getExternalAttributesIndex($i, $opsys, $attributes)
@@ -572,6 +580,10 @@ final class UpdateService
                     continue;
                 }
                 $relative = substr($n, 8);
+                if ((str_ends_with($relative, '.php') || str_ends_with($relative, '.sql')) && $entryBytes > self::MAX_CODE_ENTRY_BYTES) {
+                    $res['errors'][] = 'اندازه‌ی فایل کد یا مهاجرت از سقف ۱۶ مگابایت بیشتر است: ' . self::safe($relative);
+                    continue;
+                }
                 if ($relative === '' || isset($payload[$relative])) {
                     $res['errors'][] = 'مسیر فایل تکراری یا خالی در بسته: ' . self::safe($n);
                     continue;

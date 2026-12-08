@@ -71,7 +71,7 @@ $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back
     <form class="form" method="post" action="/updates/limits" novalidate>
         <?= csrf_field() ?>
         <div class="form-grid">
-            <div class="field"><label for="lim_max">سقف بسته‌ی بروزرسانی (مگابایت، حداکثر ۳۰۰۰)</label><input class="input input--ltr" id="lim_max" name="max_mb" inputmode="numeric" value="<?= (int) $lim['max_mb'] ?>" data-digits><small class="hint">با آپلود تکه‌ای فوراً اعمال می‌شود.</small></div>
+            <div class="field"><label for="lim_max">سقف بسته‌ی بروزرسانی (مگابایت، حداکثر ۵۰۰۰)</label><input class="input input--ltr" id="lim_max" name="max_mb" inputmode="numeric" value="<?= (int) $lim['max_mb'] ?>" data-digits><small class="hint">با آپلود تکه‌ای فوراً اعمال می‌شود.</small></div>
             <div class="field"><label for="lim_up">سقف آپلود PHP (مگابایت)</label><input class="input input--ltr" id="lim_up" name="php_upload_mb" inputmode="numeric" value="<?= (int) $lim['php_upload_mb'] ?>" data-digits><small class="hint">upload_max_filesize؛ post_max_size خودکار ۸ مگابایت بیشتر می‌شود.</small></div>
             <div class="field"><label for="lim_mem">حافظه‌ی PHP (مگابایت)</label><input class="input input--ltr" id="lim_mem" name="memory_mb" inputmode="numeric" value="<?= (int) $lim['memory_mb'] ?>" data-digits></div>
             <div class="field"><label for="lim_exec">حداکثر زمان اجرا (ثانیه)</label><input class="input input--ltr" id="lim_exec" name="exec_s" inputmode="numeric" value="<?= (int) $lim['exec_s'] ?>" data-digits></div>

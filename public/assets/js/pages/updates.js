@@ -4,7 +4,7 @@
     var form = document.querySelector('form[data-upd-chunk]');
     if (!form || !window.fetch || !window.FormData || !File.prototype.slice) { return; }
     var chunkSize = parseInt(form.getAttribute('data-upd-chunk'), 10) || 1048576;
-    var maxMb = parseInt(form.getAttribute('data-upd-max'), 10) || 3000;
+    var maxMb = parseInt(form.getAttribute('data-upd-max'), 10) || 5000;
     var input = form.querySelector('input[type=file]');
     var bar = form.querySelector('[data-upd-bar]');
     var status = form.querySelector('[data-upd-status]');
