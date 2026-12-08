@@ -14,6 +14,20 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_ROOT_HOST: "%"
+          MARIADB_DATABASE: diginilepay_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP 8.3
@@ -52,6 +66,11 @@ jobs:
           set -euo pipefail
           for test in \
             tests/update-mode-unit.php \
+            tests/update-upload-unit.php \
+            tests/backup_service_unit.php \
+            tests/full_backup_unit.php \
+            tests/mysql_backup_integration.php \
+            tests/provider_registry_unit.php \
             tests/update_unit.php \
             tests/builder_unit.php \
             tests/dp_modules_unit.php \

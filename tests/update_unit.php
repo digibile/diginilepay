@@ -26,6 +26,10 @@ check('migration 105: legacy 1.0.76 release source commit is backfilled', $backf
 DB::exec("DELETE FROM schema_migrations WHERE version = ?", ['105_persistent_update_release_archive.sql']);
 Migrator::run(BASE_PATH . '/database/migrations', ['105_persistent_update_release_archive.sql']);
 check('migration 105: backfill is idempotent', DB::scalar("SELECT json_extract(release_notes_json, '$.source_commit') FROM system_updates WHERE id = ?", [$legacyUpdateId]) === $backfilledCommit);
+// سیاست reconcile: فقط فایل‌های غایب، هرگز migration بسته‌ی قدیمی را اجرا نکن.
+const $policyVersion = \\App\\Core\\Version::CURRENT;
+check('version policy: reconcile never runs migrations from an older package', !U::shouldRunMigrations('reconcile', '1.0.0', $policyVersion));
+check('version policy: newer upgrade still runs migrations', U::shouldRunMigrations('upgrade', '999.0.0', $policyVersion));
 // مسیرهای مجاز
 check('path: app file ok', U::pathAllowed('app/Services/X.php'));
 check('path: traversal rejected', !U::pathAllowed('app/../.env') && !U::pathAllowed('../x.php') && !U::pathAllowed('app//x.php'));
@@ -58,6 +62,10 @@ $r = U::inspect($z);
 check('inspect: valid signed package ok', $r['ok'] && $r['signed'] && count($r['files']) === 2 && $r['migrations'] === ['990_probe.sql']);
 check('inspect: pending copy stored', $r['token'] !== '' && U::pendingPath($r['token']) !== null);
 check('inspect: unsigned rejected when key set', !U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]))['ok']);
+putenv('UPDATE_SIGNING_KEY=');
+$unsignedWithoutKey = U::inspect(mkzip([$rel => "<?php\n"], ['sign' => false]));
+check('inspect: missing signing key fails closed', !$unsignedWithoutKey['ok'] && !$unsignedWithoutKey['signed']);
+putenv('UPDATE_SIGNING_KEY=' . str_repeat('k', 40));
 check('inspect: wrong key rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['key' => str_repeat('z', 40)]))['ok']);
 check('inspect: tampered hash rejected', !U::inspect(mkzip([$rel => "<?php\n"], ['badhash' => str_repeat('0', 64)]))['ok']);
 check('inspect: php syntax error rejected', !U::inspect(mkzip([$rel => "<?php\nfunction ( {\n"]))['ok']);
@@ -91,6 +99,8 @@ check('rollback: release ZIP remains downloadable after rollback', is_file($rele
 check('limits: ini sizes parse (K/M/G/unlimited)', U::iniBytes('512K') === 524288 && U::iniBytes('64M') === 67108864 && U::iniBytes('1G') === 1073741824 && U::iniBytes('-1') === PHP_INT_MAX && U::iniBytes('0') === PHP_INT_MAX);
 check('limits: default app cap is 3000MB and effective limit never exceeds PHP or app cap', U::maxZip() === 3000 * 1024 * 1024 && U::effectiveLimit() <= U::maxZip() && U::effectiveLimit() <= U::phpLimit());
 check('limits: chunk size is positive, <= 2MB and below the PHP limit', U::chunkBytes() >= 128 * 1024 && U::chunkBytes() <= 2 * 1024 * 1024 && (U::phpLimit() >= PHP_INT_MAX / 2 || U::chunkBytes() < U::phpLimit()));
+check('chunk plan: exact count and final partial chunk', U::expectedChunkCount(2500, 1000) === 3 && U::expectedChunkSize(2500, 1000, 2) === 500);
+check('chunk plan: invalid index and count rejected', U::expectedChunkSize(2500, 1000, 3) === 0 && U::validChunkPlan(2500, 1000, 3) && !U::validChunkPlan(2500, 1000, 4));
 // تنظیمات حجم قابل تغییر از پنل
 $bak = []; foreach ([BASE_PATH . '/public/.user.ini', BASE_PATH . '/.user.ini'] as $f) { $bak[$f] = is_file($f) ? file_get_contents($f) : null; }
 $lf = U::dir() . '/limits.json'; $lbak = is_file($lf) ? file_get_contents($lf) : null;
