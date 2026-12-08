@@ -125,18 +125,31 @@ final class UpdateController extends Controller
         $id = (string) ($_POST['id'] ?? '');
         $i = (int) ($_POST['i'] ?? -1);
         $n = (int) ($_POST['n'] ?? 0);
+        $size = (int) ($_POST['size'] ?? 0);
+        $chunkBytes = max(1, UpdateService::chunkBytes());
+        $expectedChunks = UpdateService::expectedChunkCount($size, $chunkBytes);
         $f = $_FILES['part'] ?? null;
-        $maxChunks = (int) ceil(UpdateService::maxZip() / max(1, UpdateService::chunkBytes())) + 1;
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n || $n > $maxChunks) {
-            $out(['ok' => false, 'error' => 'پارامتر آپلود نامعتبر است.']);
+        $maxChunks = (int) ceil(UpdateService::maxZip() / $chunkBytes);
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $i < 0 || $n < 1 || $i >= $n || $n > $maxChunks
+            || $size < 100 || $size > UpdateService::maxZip() || $n !== $expectedChunks) {
+            $out(['ok' => false, 'error' => 'پارامتر یا اندازه‌ی کل آپلود نامعتبر است؛ فایل را دوباره انتخاب کنید.']);
         }
         if (!is_array($f) || (int) ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
             $out(['ok' => false, 'error' => 'تکه آپلود نشد (کد ' . (is_array($f) ? (int) ($f['error'] ?? 1) : 4) . '؛ سقف PHP: ' . ini_get('post_max_size') . ').']);
         }
-        if ((int) $f['size'] > UpdateService::chunkBytes() + 1024) {
-            $out(['ok' => false, 'error' => 'اندازه‌ی تکه بیش از حد مجاز است.']);
+        $expectedPartSize = UpdateService::expectedChunkSize($size, $chunkBytes, $i);
+        if ($expectedPartSize < 1 || (int) $f['size'] !== $expectedPartSize) {
+            $out(['ok' => false, 'error' => 'اندازه‌ی تکه با اندازه‌ی فایل اصلی هم‌خوانی ندارد؛ آپلود را دوباره شروع کنید.']);
         }
         $dir = UpdateService::dir('up-' . $id);
+        if (!is_dir($dir) || is_link($dir) || is_link($dir . '/.lock')) {
+            $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت معتبر نیست.']);
+        }
+        $uploadLock = @fopen($dir . '/.lock', 'c');
+        if (!$uploadLock || !flock($uploadLock, LOCK_EX | LOCK_NB)) {
+            if (is_resource($uploadLock)) fclose($uploadLock);
+            $out(['ok' => false, 'error' => 'این آپلود هم‌اکنون در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.']);
+        }
         // پاکسازی آپلودهای نیمه‌کاره‌ی قدیمی (بیش از یک روز)
         foreach (glob(UpdateService::dir() . '/up-*', GLOB_ONLYDIR) ?: [] as $old) {
             if (filemtime($old) < time() - 86400) {
@@ -149,6 +162,9 @@ final class UpdateController extends Controller
             $sum += (int) filesize($p);
         }
         $partPath = $dir . '/' . $i . '.part';
+        if (is_link($partPath)) {
+            $out(['ok' => false, 'error' => 'مسیر تکه‌ی آپلود معتبر نیست.']);
+        }
         $replacedSize = is_file($partPath) ? (int) filesize($partPath) : 0;
         if ($sum - $replacedSize + (int) $f['size'] > UpdateService::maxZip()) {
             $out(['ok' => false, 'error' => 'حجم بسته از سقف ' . (UpdateService::maxZip() >> 20) . ' مگابایت بیشتر شد.']);
@@ -170,55 +186,91 @@ final class UpdateController extends Controller
         if (!UpdateService::enabled()) {
             $out(['ok' => false, 'error' => 'قابلیت به‌روزرسانی روشن نیست.']);
         }
+
         $id = (string) ($_POST['id'] ?? '');
         $n = (int) ($_POST['n'] ?? 0);
         $size = (int) ($_POST['size'] ?? 0);
-        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1) {
-            $out(['ok' => false, 'error' => 'پارامتر نامعتبر است.']);
-        }
-        if ($size < 100 || $size > UpdateService::maxZip()
-            || $n !== max(1, (int) ceil($size / max(1, UpdateService::chunkBytes())))) {
+        $chunkBytes = max(1, UpdateService::chunkBytes());
+        $maxChunks = (int) ceil(UpdateService::maxZip() / $chunkBytes);
+        if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 1 || $n > $maxChunks
+            || $size < 100 || $size > UpdateService::maxZip()
+            || $n !== UpdateService::expectedChunkCount($size, $chunkBytes)) {
             $out(['ok' => false, 'error' => 'اندازه یا تعداد تکه‌های ارسالی با سقف مجاز هم‌خوانی ندارد.']);
         }
+
         $root = UpdateService::dir();
         $dir = $root . '/up-' . $id;
-        if (!is_dir($dir)) {
-            $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت پیدا نشد؛ آپلود را دوباره شروع کنید.']);
+        if (!is_dir($dir) || is_link($dir) || is_link($dir . '/.lock')) {
+            $out(['ok' => false, 'error' => 'پوشه‌ی آپلود موقت معتبر نیست؛ آپلود را دوباره شروع کنید.']);
         }
-        $asm = $root . '/asm-' . $id . '.zip';
-        $w = fopen($asm, 'xb');
-        if (!$w) {
-            $out(['ok' => false, 'error' => 'ساخت فایل موقت ممکن نشد.']);
+        $uploadLock = @fopen($dir . '/.lock', 'c');
+        if (!$uploadLock || !flock($uploadLock, LOCK_EX | LOCK_NB)) {
+            if (is_resource($uploadLock)) fclose($uploadLock);
+            $out(['ok' => false, 'error' => 'این آپلود در حال دریافت یا پردازش است؛ چند لحظه بعد دوباره تلاش کنید.']);
         }
-        $total = 0;
+        $parts = glob($dir . '/*.part') ?: [];
+        if (count($parts) !== $n) {
+            $out(['ok' => false, 'error' => 'تعداد تکه‌های دریافت‌شده کامل نیست؛ آپلود را از سر بگیرید.']);
+        }
         for ($k = 0; $k < $n; $k++) {
             $p = $dir . '/' . $k . '.part';
-            $r = is_file($p) ? fopen($p, 'rb') : false;
-            if (!$r) {
-                fclose($w);
-                @unlink($asm);
-                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' پیدا نشد؛ آپلود را دوباره شروع کنید.']);
+            $expected = UpdateService::expectedChunkSize($size, $chunkBytes, $k);
+            if (!is_file($p) || is_link($p) || (int) filesize($p) !== $expected) {
+                $out(['ok' => false, 'error' => 'تکه‌ی شماره‌ی ' . $k . ' ناقص یا نامعتبر است؛ آپلود را از سر بگیرید.']);
             }
-            $copied = stream_copy_to_stream($r, $w);
-            fclose($r);
-            if ($copied === false) {
-                fclose($w);
-                @unlink($asm);
-                $out(['ok' => false, 'error' => 'خواندن یکی از تکه‌ها ناموفق بود؛ آپلود را دوباره انجام دهید.']);
-            }
-            $total += (int) $copied;
         }
-        fclose($w);
-        array_map('unlink', glob($dir . '/*') ?: []);
-        @rmdir($dir);
-        if ($total !== $size) {
+
+        $asm = $root . '/asm-' . $id . '.zip';
+        $w = @fopen($asm, 'xb');
+        if (!$w) {
+            $out(['ok' => false, 'error' => 'این آپلود در حال پردازش است یا فایل موقت آن وجود دارد؛ چند لحظه بعد دوباره بررسی کنید.']);
+        }
+
+        try {
+            $total = 0;
+            for ($k = 0; $k < $n; $k++) {
+                $p = $dir . '/' . $k . '.part';
+                $expected = UpdateService::expectedChunkSize($size, $chunkBytes, $k);
+                $r = @fopen($p, 'rb');
+                if (!$r) {
+                    throw new \RuntimeException('خواندن تکه‌ی شماره‌ی ' . $k . ' ناموفق بود.');
+                }
+                try {
+                    $copied = stream_copy_to_stream($r, $w);
+                } finally {
+                    fclose($r);
+                }
+                if (!is_int($copied) || $copied !== $expected) {
+                    throw new \RuntimeException('کپی تکه‌ی شماره‌ی ' . $k . ' ناقص بود؛ تکه‌ها برای تلاش مجدد حفظ شدند.');
+                }
+                $total += $copied;
+            }
+            if ($total !== $size || !fflush($w)) {
+                throw new \RuntimeException('فایل نهایی کامل روی دیسک نوشته نشد؛ تکه‌ها حفظ شدند.');
+            }
+            if (!fclose($w)) {
+                $w = null;
+                throw new \RuntimeException('بستن فایل موقت بسته ناموفق بود.');
+            }
+            $w = null;
+
+            $r = UpdateService::inspect($asm);
             @unlink($asm);
-            $out(['ok' => false, 'error' => 'اندازه‌ی فایل جمع‌شده (' . $total . ') با اندازه‌ی اصلی (' . $size . ') نمی‌خواند؛ دوباره آپلود کنید.']);
+            array_map('unlink', glob($dir . '/*.part') ?: []);
+            flock($uploadLock, LOCK_UN);
+            fclose($uploadLock);
+            $uploadLock = null;
+            @unlink($dir . '/.lock');
+            @rmdir($dir);
+            Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors']), 'chunked' => true]);
+            $r['ok'] ? $out(['ok' => true, 'redirect' => '/updates/review?t=' . $r['token']]) : $out(['ok' => false, 'error' => implode(' | ', array_slice($r['errors'], 0, 6))]);
+        } catch (\Throwable $e) {
+            if (is_resource($w)) {
+                @fclose($w);
+            }
+            @unlink($asm);
+            $out(['ok' => false, 'error' => 'پردازش بسته ناموفق بود؛ تکه‌های آپلود حفظ شدند. ' . $e->getMessage()]);
         }
-        $r = UpdateService::inspect($asm);
-        @unlink($asm);
-        Audit::log('update.inspect', 'system', null, ['ok' => $r['ok'], 'sha256' => $r['sha256'], 'errors' => count($r['errors']), 'chunked' => true]);
-        $r['ok'] ? $out(['ok' => true, 'redirect' => '/updates/review?t=' . $r['token']]) : $out(['ok' => false, 'error' => implode(' | ', array_slice($r['errors'], 0, 6))]);
     }
 
     /** بررسی فایل ZIP که با FTP/File Manager در storage/updates/incoming گذاشته شده */
