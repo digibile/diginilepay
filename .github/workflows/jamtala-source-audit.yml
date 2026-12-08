@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - security/history-audit-v1.0.81
   pull_request:
     branches:
       - main
@@ -17,16 +18,145 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout complete history for tracked-file audit
+        id: checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Fetch every branch and tag before the all-ref audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --force --prune origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          echo "Fetched remote branches and tags for complete-history security scanning."
+
+      - name: Audit sensitive filenames across every fetched Git ref
+        id: filename_audit
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, re, subprocess, sys
+          raw = subprocess.check_output(["git", "log", "--all", "--format=", "--name-only", "-z"])
+          paths = {p.decode("utf-8", "replace") for p in raw.split(b"\0") if p}
+          patterns = [
+              re.compile(r"(^|/)\.env($|/)", re.I),
+              re.compile(r"(^|/)\.env\.(local|production|prod|staging|development)($|/)", re.I),
+              re.compile(r"(^|/)(id_rsa|id_ed25519|.*\.(pem|key|p12|pfx))$", re.I),
+              re.compile(r"(^|/)(backups?|backup|updates/backup)(/|$)", re.I),
+              re.compile(r"(^|/)[^/]*(backup|dump|export|transfer)[^/]*\.sql$", re.I),
+              re.compile(r"(^|/)jamtala_[^/]*\.sql$", re.I),
+          ]
+          suffixes = (".sql.gz", ".sql.zip", ".dump", ".bak", ".backup", ".zip", ".7z", ".rar", ".tar", ".tgz", ".gz")
+          bad = sorted(p for p in paths if not p.endswith(".env.example") and not (p.startswith("storage/") and p.endswith("/.htaccess")) and (any(rx.search(p) for rx in patterns) or p.lower().endswith(suffixes)))
+          with open("sensitive-path-audit.txt", "w", encoding="utf-8") as report:
+              report.write("Historical sensitive/operational path findings\n")
+              report.write(f"Distinct paths scanned: {len(paths)}\n")
+              report.write(f"Findings: {len(bad)}\n\n")
+              for item in bad:
+                  report.write(item + "\n")
+          if bad:
+              print(f"Historical sensitive/operational filenames found: {len(bad)} path(s).")
+              print("Exact paths are available only in the restricted workflow artifact.")
+              sys.exit(1)
+          print(f"Historical filename audit passed across {len(paths)} distinct paths.")
+          PY
+
+      - name: Install pinned Gitleaks
+        if: always() && steps.checkout.outcome == 'success'
+        id: install_gitleaks
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="8.24.3"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan every fetched Git ref for leaked credentials
+        if: always() && steps.checkout.outcome == 'success' && steps.install_gitleaks.outcome == 'success'
+        id: gitleaks
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          gitleaks git --redact --exit-code 2 --report-format sarif --report-path gitleaks-results.sarif --log-opts="--all"
+
+      - name: Safely expand historical archives and scan embedded files
+        if: always() && steps.checkout.outcome == 'success' && steps.install_gitleaks.outcome == 'success'
+        id: archive_scan
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/security/scan-history-archives.py
+          rm -rf /tmp/diginilepay-archive-scan
+          python3 scripts/security/scan-history-archives.py --output-dir /tmp/diginilepay-archive-scan
+          set +e
+          gitleaks dir --redact --exit-code 2 --report-format sarif --report-path gitleaks-archive-results.sarif /tmp/diginilepay-archive-scan
+          gitleaks_status=$?
+          set -e
+          if [ -f /tmp/diginilepay-archive-scan/embedded-env-findings.txt ]; then
+            cp /tmp/diginilepay-archive-scan/embedded-env-findings.txt archive-env-findings.txt
+          fi
+          if [ "$gitleaks_status" -ne 0 ] || [ -s archive-env-findings.txt ]; then
+            echo "Embedded archive scan found potential secrets; values are withheld."
+            exit 2
+          fi
+
+      - name: Upload redacted embedded-archive Gitleaks report
+        if: always() && hashFiles('gitleaks-archive-results.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-embedded-archive-results
+          path: gitleaks-archive-results.sarif
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload redacted embedded environment findings
+        if: always() && hashFiles('archive-env-findings.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: embedded-environment-findings
+          path: archive-env-findings.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload restricted historical filename findings
+        if: always() && steps.checkout.outcome == 'success' && hashFiles('sensitive-path-audit.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: sensitive-path-audit
+          path: sensitive-path-audit.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload redacted Gitleaks report
+        if: always() && hashFiles('gitleaks-results.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-full-history-results
+          path: gitleaks-results.sarif
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Set up PHP
+        if: always() && steps.checkout.outcome == 'success'
+        id: setup_php
+        continue-on-error: true
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: curl, gd, mbstring, pdo_mysql, zip
           coverage: none
+
       - name: Reject tracked secrets, database exports and archives
+        if: always() && steps.checkout.outcome == 'success'
+        id: tracked_audit
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -42,7 +172,11 @@ jobs:
           git check-ignore -q --no-index .env.production
           git check-ignore -q --no-index storage/backups/example.sql.gz
           echo "Tracked-file and ignore-policy security checks passed."
+
       - name: Lint integrated application PHP and JavaScript
+        if: always() && steps.checkout.outcome == 'success' && steps.setup_php.outcome == 'success'
+        id: app_lint
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -60,3 +194,26 @@ jobs:
           test -f database/migrations/104_checklist_item_key_length.sql
           test -f database/migrations/105_persistent_update_release_archive.sql
           echo "Approved additive migrations are present."
+
+      - name: Fail the audit if any independent check failed or was skipped
+        if: always()
+        env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          FILENAMES: ${{ steps.filename_audit.outcome }}
+          GITLEAKS: ${{ steps.gitleaks.outcome }}
+          GITLEAKS_INSTALL: ${{ steps.install_gitleaks.outcome }}
+          PHP_SETUP: ${{ steps.setup_php.outcome }}
+          TRACKED_FILES: ${{ steps.tracked_audit.outcome }}
+          APP_LINT: ${{ steps.app_lint.outcome }}
+          ARCHIVE_SCAN: ${{ steps.archive_scan.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'checkout=%s filenames=%s gitleaks_install=%s gitleaks=%s php_setup=%s tracked_files=%s app_lint=%s\n' "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT"
+          for result in "$CHECKOUT" "$FILENAMES" "$GITLEAKS_INSTALL" "$GITLEAKS" "$PHP_SETUP" "$TRACKED_FILES" "$APP_LINT" "$ARCHIVE_SCAN"; do
+            if [ "$result" != "success" ]; then
+              echo "Security audit failed: at least one independent check did not pass."
+              exit 1
+            fi
+          done
+          echo "All independent security and quality checks passed."

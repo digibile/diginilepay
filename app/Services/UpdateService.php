@@ -20,16 +20,16 @@ use App\Core\UserError;
  */
 final class UpdateService
 {
-    public const MAX_ZIP = 3000 * 1024 * 1024;
+    public const MAX_ZIP = 5000 * 1024 * 1024;
 
-    /** سقف حجم بسته در برنامه: پیش‌فرض ۳۰۰۰ مگابایت؛ با UPDATE_MAX_MB در .env قابل تغییر است (حداکثر ۳۰۰۰). آپلود تکه‌ای به سقف PHP وابسته نیست. */
+    /** سقف حجم بسته در برنامه: پیش‌فرض ۵۰۰۰ مگابایت؛ با UPDATE_MAX_MB در .env قابل تغییر است (حداکثر ۵۰۰۰). آپلود تکه‌ای به سقف PHP وابسته نیست. */
     public static function maxZip(): int
     {
-        $mb = (int) (self::limits()['max_mb'] ?? Env::get('UPDATE_MAX_MB', '3000'));
-        return ($mb >= 1 ? min($mb, 3000) : 3000) * 1024 * 1024;
+        $mb = (int) (self::limits()['max_mb'] ?? Env::get('UPDATE_MAX_MB', '5000'));
+        return ($mb >= 1 ? min($mb, 5000) : 5000) * 1024 * 1024;
     }
 
-    public const LIMIT_DEFAULTS = ['max_mb' => 3000, 'php_upload_mb' => 256, 'memory_mb' => 512, 'exec_s' => 300];
+    public const LIMIT_DEFAULTS = ['max_mb' => 5000, 'php_upload_mb' => 256, 'memory_mb' => 512, 'exec_s' => 3600];
 
     /** تنظیمات حجم که از پنل ذخیره شده (storage/updates/limits.json) @return array<string,int> */
     public static function limits(): array
@@ -48,7 +48,7 @@ final class UpdateService
     /** @param array<string,mixed> $in @return array{ok:bool,errors:list<string>,written:list<string>} اعتبارسنجی + ذخیره + نوشتن .user.ini */
     public static function saveLimits(array $in): array
     {
-        $rng = ['max_mb' => [1, 3000, 'سقف بسته‌ی بروزرسانی'], 'php_upload_mb' => [1, 4096, 'سقف آپلود PHP'], 'memory_mb' => [128, 4096, 'حافظه‌ی PHP'], 'exec_s' => [30, 3600, 'زمان اجرا (ثانیه)']];
+        $rng = ['max_mb' => [1, 5000, 'سقف بسته‌ی بروزرسانی'], 'php_upload_mb' => [1, 4096, 'سقف آپلود PHP'], 'memory_mb' => [128, 4096, 'حافظه‌ی PHP'], 'exec_s' => [30, 3600, 'زمان اجرا (ثانیه)']];
         $v = [];
         $errors = [];
         foreach ($rng as $k => [$lo, $hi, $label]) {
@@ -108,6 +108,27 @@ final class UpdateService
         return max(8 * 1024, min(2 * 1024 * 1024, (int) floor($php * 0.60)));
     }
 
+    /** تعداد تکه‌های لازم برای اندازه‌ی مشخص؛ تابع خالص برای آزمون و اعتبارسنجی سمت سرور. */
+    public static function expectedChunkCount(int $totalBytes, int $chunkBytes): int
+    {
+        if ($totalBytes < 1 || $chunkBytes < 1) return 0;
+        return intdiv($totalBytes + $chunkBytes - 1, $chunkBytes);
+    }
+
+    /** اندازه‌ی دقیق تکه‌ی شماره‌دار؛ برای اندیس خارج از محدوده صفر برمی‌گرداند. */
+    public static function expectedChunkSize(int $totalBytes, int $chunkBytes, int $index): int
+    {
+        $count = self::expectedChunkCount($totalBytes, $chunkBytes);
+        if ($count < 1 || $index < 0 || $index >= $count) return 0;
+        return min($chunkBytes, $totalBytes - ($index * $chunkBytes));
+    }
+
+    /** طرح آپلود معتبر است اگر تعداد تکه‌ها دقیقاً با اندازه‌ی کل فایل برابر باشد. */
+    public static function validChunkPlan(int $totalBytes, int $chunkBytes, int $count): bool
+    {
+        return $count > 0 && self::expectedChunkCount($totalBytes, $chunkBytes) === $count;
+    }
+
     /** فایل‌های ZIP گذاشته‌شده با FTP/File Manager در storage/updates/incoming @return list<array{name:string,size:int}> */
     public static function incoming(): array
     {
@@ -123,9 +144,12 @@ final class UpdateService
     /** سقف مؤثر آپلود = کمینه‌ی سقف برنامه و سقف PHP (بایت) */
     public static function effectiveLimit(): int
     {
-        return min(self::maxZip(), self::phpLimit());
+        return self::maxZip();
     }
-    public const MAX_UNPACKED = 3000 * 1024 * 1024;
+    public const MAX_UNPACKED = 5000 * 1024 * 1024;
+    // Per-entry caps keep ZipArchive reads below PHP memory limits while allowing a 5GB multi-file package.
+    public const MAX_ENTRY_BYTES = 128 * 1024 * 1024;
+    public const MAX_CODE_ENTRY_BYTES = 16 * 1024 * 1024;
     public const MAX_FILES = 2000;
     private const ROOTS = ['app/', 'resources/', 'routes/', 'public/assets/', 'database/migrations/', 'bin/', 'tests/', 'docs/'];
     private const EXACT = ['README.md', 'DEPLOY.md', 'CHANGELOG.md'];
@@ -276,7 +300,7 @@ final class UpdateService
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
                 CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
                 CURLOPT_CONNECTTIMEOUT => 20,
-                CURLOPT_TIMEOUT => 300,
+                CURLOPT_TIMEOUT => 3600,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_USERAGENT => 'DigiNilePay-Official-Updater',
@@ -486,7 +510,9 @@ final class UpdateService
     /** فقط مهاجرت‌های صریح همین بسته و ثبت‌نشده در schema_migrations اجرا می‌شوند. */
     public static function shouldRunMigrations(string $mode, string $packageVersion, string $installedVersion): bool
     {
-        return self::modeAllowed($mode, $packageVersion, $installedVersion);
+        // Reconcile only fills missing files from an older package; its migrations
+        // must never run against a newer installed database/application version.
+        return $mode !== 'reconcile' && self::modeAllowed($mode, $packageVersion, $installedVersion);
     }
 
     /**
@@ -525,6 +551,11 @@ final class UpdateService
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $st = $zip->statIndex($i);
                 $n = (string) ($st['name'] ?? '');
+                $entryBytes = (int) ($st['size'] ?? 0);
+                if ($entryBytes > self::MAX_ENTRY_BYTES) {
+                    $res['errors'][] = 'اندازه‌ی یک فایل داخل بسته از سقف ۱۲۸ مگابایت بیشتر است: ' . self::safe($n);
+                    continue;
+                }
                 if (isset($seenEntries[$n])) {
                     $res['errors'][] = 'ورودی تکراری در ZIP مجاز نیست: ' . self::safe($n);
                     continue;
@@ -533,7 +564,7 @@ final class UpdateService
                 if (str_ends_with($n, '/')) {
                     continue;
                 }
-                $unpacked += (int) ($st['size'] ?? 0);
+                $unpacked += $entryBytes;
                 $opsys = 0;
                 $attributes = 0;
                 if ($zip->getExternalAttributesIndex($i, $opsys, $attributes)
@@ -549,6 +580,10 @@ final class UpdateService
                     continue;
                 }
                 $relative = substr($n, 8);
+                if ((str_ends_with($relative, '.php') || str_ends_with($relative, '.sql')) && $entryBytes > self::MAX_CODE_ENTRY_BYTES) {
+                    $res['errors'][] = 'اندازه‌ی فایل کد یا مهاجرت از سقف ۱۶ مگابایت بیشتر است: ' . self::safe($relative);
+                    continue;
+                }
                 if ($relative === '' || isset($payload[$relative])) {
                     $res['errors'][] = 'مسیر فایل تکراری یا خالی در بسته: ' . self::safe($n);
                     continue;
@@ -586,17 +621,17 @@ final class UpdateService
                     $res['errors'][] = 'شماره‌ی نسخه‌ی manifest با app/Core/Version.php داخل ZIP یکسان نیست.';
                 }
             }
-            // امضا
+            // امضا اجباری است؛ نبود کلید معتبر نیز باید fail-closed باشد.
             $sig = $zip->getFromName('manifest.sig');
-            if (self::signingRequired()) {
+            if (!self::signingRequired()) {
+                $res['errors'][] = 'کلید امضای سرور (UPDATE_SIGNING_KEY) تنظیم نشده یا کمتر از ۳۲ نویسه است؛ نصب بسته متوقف شد.';
+            } else {
                 $calc = hash_hmac('sha256', (string) $raw, self::key());
                 if (!is_string($sig) || !hash_equals($calc, trim($sig))) {
                     $res['errors'][] = 'امضای بسته با کلید سرور (UPDATE_SIGNING_KEY) نمی‌خواند؛ بسته معتبر نیست.';
                 } else {
                     $res['signed'] = true;
                 }
-            } else {
-                $res['warnings'][] = 'امضا الزامی نیست (UPDATE_SIGNING_KEY در .env تنظیم نشده)؛ فقط بسته‌ی مطمئن نصب کنید.';
             }
             // فایل‌ها و هش‌ها
             $files = is_array($m['files'] ?? null) ? $m['files'] : [];

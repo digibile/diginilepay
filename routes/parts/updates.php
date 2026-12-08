@@ -9,6 +9,7 @@ return static function (\App\Core\Router $r): void {
     $r->get('/github-sync', [$g, 'index'], 'system.update');
     $r->post('/github-sync/settings', [$g, 'save'], 'system.update');
     $r->post('/github-sync/test', [$g, 'test'], 'system.update');
+    $r->post('/github-sync/fetch-package', [$g, 'fetchPackage'], 'system.update');
     $r->post('/github-sync/scan', [$g, 'scan'], 'system.update');
     $r->post('/github-sync/publish', [$g, 'publish'], 'system.update');
     $m = \App\Modules\Site\MaintenanceController::class;
