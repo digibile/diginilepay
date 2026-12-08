@@ -99,6 +99,7 @@ check('rollback: release ZIP remains downloadable after rollback', is_file($rele
 check('limits: ini sizes parse (K/M/G/unlimited)', U::iniBytes('512K') === 524288 && U::iniBytes('64M') === 67108864 && U::iniBytes('1G') === 1073741824 && U::iniBytes('-1') === PHP_INT_MAX && U::iniBytes('0') === PHP_INT_MAX);
 check('limits: default app cap is 5000MB and chunked total is independent of PHP request cap', U::maxZip() === 5000 * 1024 * 1024 && U::effectiveLimit() === U::maxZip());
 check('limits: per-file memory caps are enforced', U::MAX_ENTRY_BYTES === 128 * 1024 * 1024 && U::MAX_CODE_ENTRY_BYTES === 16 * 1024 * 1024);
+check('limits: large chunked transfers allow long processing windows', U::LIMIT_DEFAULTS['exec_s'] === 3600);
 check('limits: chunk size is positive, <= 2MB and below the PHP limit', U::chunkBytes() >= 128 * 1024 && U::chunkBytes() <= 2 * 1024 * 1024 && (U::phpLimit() >= PHP_INT_MAX / 2 || U::chunkBytes() < U::phpLimit()));
 check('chunk plan: exact count and final partial chunk', U::expectedChunkCount(2500, 1000) === 3 && U::expectedChunkSize(2500, 1000, 2) === 500);
 check('chunk plan: invalid index and count rejected', U::expectedChunkSize(2500, 1000, 3) === 0 && U::validChunkPlan(2500, 1000, 3) && !U::validChunkPlan(2500, 1000, 4));

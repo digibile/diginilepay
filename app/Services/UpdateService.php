@@ -29,7 +29,7 @@ final class UpdateService
         return ($mb >= 1 ? min($mb, 5000) : 5000) * 1024 * 1024;
     }
 
-    public const LIMIT_DEFAULTS = ['max_mb' => 5000, 'php_upload_mb' => 256, 'memory_mb' => 512, 'exec_s' => 300];
+    public const LIMIT_DEFAULTS = ['max_mb' => 5000, 'php_upload_mb' => 256, 'memory_mb' => 512, 'exec_s' => 3600];
 
     /** تنظیمات حجم که از پنل ذخیره شده (storage/updates/limits.json) @return array<string,int> */
     public static function limits(): array
@@ -300,7 +300,7 @@ final class UpdateService
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
                 CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
                 CURLOPT_CONNECTTIMEOUT => 20,
-                CURLOPT_TIMEOUT => 300,
+                CURLOPT_TIMEOUT => 3600,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_USERAGENT => 'DigiNilePay-Official-Updater',
