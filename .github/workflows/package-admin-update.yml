@@ -120,6 +120,7 @@ jobs:
               "app/Services/BackupService.php", "app/Services/FullBackupService.php",
               "app/Services/GithubSyncService.php", "app/Modules/Site/GithubSyncController.php",
               "docs/FULL-BACKUP.md", "docs/GITHUB-UPDATE.md", "docs/STAGING-RESTORE-RUNBOOK.md",
+              "docs/IMPLEMENTATION-STATUS-1.0.81.md",
               "tests/backup_service_unit.php", "tests/full_backup_unit.php",
               "tests/mysql_backup_integration.php", "tests/provider_registry_unit.php", "tests/update-upload-unit.php",
               "resources/views/dp/erp.php", "resources/views/dp/jobs.php",
