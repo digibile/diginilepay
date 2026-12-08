@@ -36,4 +36,16 @@ foreach ($cases as [$total, $chunk, $expectedCount, $expectedSizes]) {
 if (UpdateService::validChunkPlan(2500, 1024, 2)) {
     throw new RuntimeException('Incomplete chunk plan was accepted.');
 }
+$fiveGb = 5000 * 1024 * 1024;
+$twoMb = 2 * 1024 * 1024;
+if (UpdateService::expectedChunkCount($fiveGb, $twoMb) !== 2500
+    || !UpdateService::validChunkPlan($fiveGb, $twoMb, 2500)
+    || UpdateService::expectedChunkSize($fiveGb, $twoMb, 2499) !== $twoMb) {
+    throw new RuntimeException('Exact 5GB update chunk plan failed.');
+}
+$almostFiveGb = $fiveGb - 1;
+if (UpdateService::expectedChunkCount($almostFiveGb, $twoMb) !== 2500
+    || UpdateService::expectedChunkSize($almostFiveGb, $twoMb, 2499) !== $twoMb - 1) {
+    throw new RuntimeException('5GB update final partial chunk calculation failed.');
+}
 echo "Update upload sizing OK: " . count($cases) . " plans, {$checked} chunk sizes.\n";
