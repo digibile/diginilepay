@@ -2,6 +2,7 @@
 $tone = ['running' => 'warn', 'applied' => 'ok', 'failed' => 'bad', 'rolled_back' => 'muted'];
 ?>
 <section class="card">
+    <div class="card__head"><h2>مرکز به‌روزرسانی سامانه</h2><a class="btn btn--secondary btn--sm" href="/github-sync">دریافت نسخه از GitHub</a></div>
     <div class="card__head"><h2>نصب بسته‌ی به‌روزرسانی (ZIP)</h2></div>
     <div class="card__head"><a class="btn btn--primary btn--sm" href="#upload">بارگذاری به‌روزرسانی جدید</a></div>
     <div class="upd-tools">
